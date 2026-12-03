@@ -366,8 +366,8 @@ class UpdateService:
         if not isinstance(notes, str) or len(notes) > 50000 or not isinstance(published, str) or len(published) > 80:
             raise UpdateError('MANIFEST_INVALID', '版本说明无效。')
         localized = obj.get('notesByLocale', {})
-        if (not isinstance(localized, dict) or len(localized) > 3
-                or any(key not in ('zh-CN', 'en', 'ja') or not isinstance(value, str)
+        if (not isinstance(localized, dict) or len(localized) > len(NATIVE_MESSAGES)
+                or any(key not in NATIVE_MESSAGES or not isinstance(value, str)
                        or not value.strip() or len(value) > 50000 for key, value in localized.items())):
             raise UpdateError('MANIFEST_INVALID', '版本说明无效。')
         return Release(version, source, notes, published, parsed, dict(localized))

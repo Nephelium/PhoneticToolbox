@@ -3,7 +3,7 @@ import pytest
 from ptb_api.preferences import validate_values
 
 
-@pytest.mark.parametrize('code',['zh-CN','en','ja'])
+@pytest.mark.parametrize('code',['zh-CN','zh-Hant','yue','en','ja'])
 def test_supported_languages_are_accepted_without_changing_other_preferences(code):
     value={'uiLocale':code,'automaticAudioGain':False,'pageScale':125}
     assert validate_values('APP',value)==value

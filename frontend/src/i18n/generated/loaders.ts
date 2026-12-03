@@ -2,6 +2,8 @@
 import zh from './zh-CN.ts';
 export const chineseMessages=zh;
 export const catalogueLoaders={
+"zh-Hant":()=>import('./zh-Hant.ts').then(module=>module.default),
+"yue":()=>import('./yue.ts').then(module=>module.default),
 "en":()=>import('./en.ts').then(module=>module.default),
 "ja":()=>import('./ja.ts').then(module=>module.default)
 };
