@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {defaults,normalizeFonts,fontKey,figureFonts,quoteFamily,localeCjkCandidates,japaneseCandidates} from '../src/design/fonts.ts';
+import {defaults,normalizeFonts,fontKey,figureFonts,quoteFamily,localeCjkCandidates,japaneseCandidates,traditionalCandidates} from '../src/design/fonts.ts';
 test('F01/F02 fixed IPA survives imported preferences and English changes',()=>{
  const p=normalizeFonts({...defaults(),latin:'Times New Roman',ipa:'Arial'});
  assert.equal(p.ipa,'Doulos SIL');assert.equal(p.latin,'Times New Roman');
@@ -24,5 +24,8 @@ test('Japanese defaults prefer Japanese system faces without replacing custom fo
  const saved=defaults(),before=structuredClone(saved);
  assert.deepEqual(localeCjkCandidates('ja',saved.zh),japaneseCandidates);
  assert.deepEqual(localeCjkCandidates('ja','Noto Serif CJK JP'),[]);
+ assert.deepEqual(localeCjkCandidates('zh-Hant',saved.zh),traditionalCandidates);
+ assert.deepEqual(localeCjkCandidates('yue',saved.zh),traditionalCandidates);
+ assert.deepEqual(localeCjkCandidates('zh-Hant','Noto Sans TC'),[]);
  assert.deepEqual(localeCjkCandidates('en',saved.zh),[]);assert.deepEqual(saved,before);
 });

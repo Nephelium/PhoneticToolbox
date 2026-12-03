@@ -140,3 +140,20 @@ test('native preference recovers an unavailable browser choice and a failed nati
   await setLocale('en');assert.deepEqual(received,['ja','en']);assert.equal(locale.value,'en');
  }finally{bindNativeLocale(async()=>true);await initializeLocale({read:(_key,fallback)=>fallback,write:()=>true});}
 });
+
+test('Traditional Chinese (zh-Hant) and Cantonese (yue) load, react and preserve literal placeholders',async()=>{
+ try{
+  const {supportedLocales}=await import('../src/i18n/index.ts');
+  assert.equal(supportedLocales.find(item=>item.code==='zh-Hant')?.nativeName,'繁體中文');
+  assert.equal(supportedLocales.find(item=>item.code==='yue')?.nativeName,'粵語');
+  await setLocale('zh-Hant');
+  assert.equal(tr('common.actions.save'),'儲存');
+  assert.equal(tr('common.test.named',{name:'sample.wav',count:2}),'sample.wav：已選取 2 項');
+  assert.equal(tr('common.test.literal'),'name@example.com | {a + b}');
+  await setLocale('yue');
+  assert.equal(tr('common.actions.save'),'儲存');
+  assert.equal(tr('common.status.empty'),'暫時冇內容');
+  assert.equal(tr('common.test.named',{name:'sample.wav',count:2}),'sample.wav：已經揀咗 2 項');
+  assert.equal(tr('common.test.literal'),'name@example.com | {a + b}');
+ }finally{await setLocale('zh-CN');}
+});

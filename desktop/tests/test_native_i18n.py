@@ -15,6 +15,8 @@ class NativeLocaleTests(unittest.TestCase):
         self.assertEqual(language.text('papers.export'),'导出论文 PDF')
         language.select('en');self.assertEqual(language.text('papers.export'),'Export paper PDF')
         language.select('ja');self.assertEqual(language.text('papers.export'),'論文PDFを書き出す')
+        language.select('zh-Hant');self.assertEqual(language.text('papers.export'),'匯出論文 PDF')
+        language.select('yue');self.assertEqual(language.text('papers.export'),'匯出論文 PDF');self.assertEqual(language.text('close.no'),'返去編輯')
 
     def test_native_dialog_error_boundary_translates_complete_product_errors_only(self):
         from ptb_desktop.cache_location import DIRECTORY_NAME

@@ -1,0 +1,12 @@
+{
+  "modules.vocal-tract.acoustic_analysis": "聲學分析",
+  "modules.vocal-tract.controls": "操作面板",
+  "modules.vocal-tract.vocal_tract_request_failed": "聲道請求失敗",
+  "modules.vocal-tract.physiological_parameter_synthesis": "生理參數合成",
+  "modules.vocal-tract.the_server_vtl_engine_and_session_interface_are_still": "伺服器嘅 VTL 引擎同會話介面仲適配緊，網頁版暫時未接通。",
+  "modules.vocal-tract.vocal_tract_workspace": "聲道工作區",
+  "modules.vocal-tract.physiological_parameter_synthesis_web": "生理參數合成 · 網頁版",
+  "modules.vocal-tract.due_to_server_performance_limits_adjust_and_fix_the": "因為伺服器效能所限，請先調較好並固定構音姿態，再撳測試發聲試聽 0.5 秒。",
+  "modules.vocal-tract.the_web_version_does_not_yet_support_real_time": "網頁版暫時唔支援一路調較姿態一路即時合成語音。如果需要即時合成，請用桌面版。",
+  "modules.vocal-tract.got_it": "知道喇"
+}

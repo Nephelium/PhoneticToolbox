@@ -1,0 +1,4 @@
+{
+  "platform.recording.recovered_partial": "異常中斷復原，僅包含已寫入磁碟且雜湊驗證通過的前綴，結尾可能缺失",
+  "platform.recording.noise_nonstationary": "雜訊段統計變化較大，可能含語音或非定常雜訊，請試聽確認"
+}

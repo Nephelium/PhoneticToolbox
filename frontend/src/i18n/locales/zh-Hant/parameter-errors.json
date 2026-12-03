@@ -1,0 +1,14 @@
+{
+  "platform.parameter_table.preview_busy": "已有預覽正在讀取，請稍後重試。",
+  "platform.parameter_table.index_timeout": "參數表索引逾時，請優先開啟同名 SQLite 結果。",
+  "platform.parameter_table.input_budget": "參數檔案超過讀取預算，請優先開啟同名 SQLite 結果。",
+  "platform.parameter_table.invalid_structure": "參數檔案結構不支援或包含公式。",
+  "platform.parameter_table.process_incomplete": "參數讀取程序未完成，請重新開啟結果。",
+  "platform.parameter_table.window_failed": "參數視窗讀取失敗，請檢查本機任務服務。",
+  "platform.parameter_table.file_size_limit": "參數檔案超過 16 MB。",
+  "platform.parameter_table.read_timeout": "參數表讀取逾時，請使用較小的表。",
+  "platform.parameter_table.invalid_table": "參數表格式不支援、包含公式或超過顯示預算。原檔案未修改。",
+  "platform.parameter_table.subprocess_incomplete": "參數讀取子程序未能完成。請使用完整研究工作台修復版，原檔案未修改。",
+  "platform.parameter_table.platform_unverified": "此平台的參數讀取尚未驗證。",
+  "platform.parameter_table.service_failed": "參數讀取服務失敗。請檢查本機背景服務，不能據此判斷原參數檔案損壞。"
+}
