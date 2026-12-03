@@ -33,6 +33,16 @@ class _MockUpstreamServer:
             def log_message(self, format, *args):
                 return
 
+            def do_GET(self):
+                parent.requests.append((self.path, {}))
+                code, resp = handler_fn(self.path, {})
+                encoded = json.dumps(resp).encode('utf-8')
+                self.send_response(code)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Content-Length', str(len(encoded)))
+                self.end_headers()
+                self.wfile.write(encoded)
+
             def do_POST(self):
                 length = int(self.headers.get('Content-Length') or '0')
                 raw = self.rfile.read(length).decode('utf-8')
@@ -240,6 +250,80 @@ class AiBridgeTests(unittest.TestCase):
 
             server.stop()
             self.assertFalse(server.discovery_path.exists())
+
+    def test_master_switch_defaults_off_auto_enables_on_config_and_health_checks(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = AiConfigStore(root)
+            initial = store.public_config()
+            self.assertFalse(initial['isConfigured'])
+            self.assertFalse(initial['aiEnabled'])
+            self.assertFalse(initial['agentAutoStart'])
+
+            # Cannot stay enabled while unconfigured
+            forced = store.save({'aiEnabled': True})
+            self.assertFalse(forced['aiEnabled'])
+
+            # Configuring API auto-enables AI by default
+            configured = store.save({
+                'connectionMode': 'api',
+                'protocol': 'openai_compatible',
+                'baseUrl': 'http://127.0.0.1:9/v1',
+                'model': 'mock-model',
+                'apiKey': 'sk-1234567890',
+            })
+            self.assertTrue(configured['isConfigured'])
+            self.assertTrue(configured['aiEnabled'])
+
+            # Manual OFF stays OFF; manual ON restores ON
+            disabled = store.save({'aiEnabled': False})
+            self.assertTrue(disabled['isConfigured'])
+            self.assertFalse(disabled['aiEnabled'])
+            reenabled = store.save({'aiEnabled': True})
+            self.assertTrue(reenabled['aiEnabled'])
+
+            def health_handler(path: str, _body: dict):
+                if path == '/v1/models':
+                    return 200, {'data': [{'id': 'mock-model'}]}
+                return 401, {'error': 'unauthorized'}
+
+            client = AiApiClient(store)
+            with _MockUpstreamServer(health_handler) as mock:
+                store.save({'baseUrl': f'http://127.0.0.1:{mock.port}/v1'})
+                ok_health = client.check_health()
+                self.assertTrue(ok_health['connected'])
+                self.assertEqual(ok_health['model'], 'mock-model')
+
+                bad_health = client.check_health({'baseUrl': f'http://127.0.0.1:{mock.port}/bad'})
+                self.assertFalse(bad_health['connected'])
+                self.assertIn('401', bad_health['error'])
+
+            # Agent connection tracking: internal probe does not mark external agent connected
+            conn_events: list[dict] = []
+            server = AiAgentServer(root, on_agent_connection_changed=conn_events.append)
+            st = server.start(0)
+            self.addCleanup(server.stop)
+            probe1 = server.probe_health()
+            self.assertTrue(probe1['bridgeHealthy'])
+            self.assertFalse(probe1['agentConnected'])
+            self.assertEqual(len(conn_events), 0)
+
+            req = urllib.request.Request(
+                f"{st['baseUrl']}/agent/v1/context",
+                headers={'Authorization': f"Bearer {st['token']}"},
+            )
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+
+            probe2 = server.probe_health()
+            self.assertTrue(probe2['bridgeHealthy'])
+            self.assertTrue(probe2['agentConnected'])
+            self.assertGreaterEqual(len(conn_events), 1)
+
+            server.stop()
+            probe3 = server.probe_health()
+            self.assertFalse(probe3['running'])
+            self.assertFalse(probe3['agentConnected'])
 
 
 if __name__ == '__main__':

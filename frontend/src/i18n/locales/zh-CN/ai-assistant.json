@@ -68,5 +68,20 @@
   "ai-assistant.notice_switched_right": "权限已滑至【右侧 · 接管软件】：AI 现可在您的指引下操作并调试软件内容。",
   "ai-assistant.agent_prompt_queued": "已将当前界面上下文与请求推送至外部 Agent 收件箱（编号 {id}），正在等待 Agent 回复…",
   "ai-assistant.action_completed_no_text": "已完成上述软件操作。",
-  "ai-assistant.quick_analyze_prompt": "请结合当前页面上下文与界面截图，专业、清晰地分析模块 {moduleId}（{moduleTitle}）当前呈现的语音学/声学现象、关键参数特征以及可能需要注意的调试建议。"
+  "ai-assistant.quick_analyze_prompt": "请结合当前页面上下文与界面截图，专业、清晰地分析模块 {moduleId}（{moduleTitle}）当前呈现的语音学/声学现象、关键参数特征以及可能需要注意的调试建议。",
+  "ai-assistant.master_switch_label": "AI 总开关（关闭时自动断联，开启时自动重连）",
+  "ai-assistant.master_on": "已开启 AI",
+  "ai-assistant.master_off": "已关闭 AI",
+  "ai-assistant.bulb_connected_api": "已连接 AI（{target} · {ms} ms）",
+  "ai-assistant.bulb_connected_agent": "外部 Agent 已连接（端口 {port}）",
+  "ai-assistant.bulb_waiting_agent": "桥接就绪，等待外部 Agent 接入（端口 {port}）",
+  "ai-assistant.bulb_checking": "正在检测 AI 连通性…",
+  "ai-assistant.bulb_disabled": "AI 开关已关闭，已断开连接",
+  "ai-assistant.bulb_unconfigured": "尚未配置 AI，默认关闭（气泡已收起）",
+  "ai-assistant.bulb_error": "未连接 AI：{error}",
+  "ai-assistant.recheck_connection": "重新检测 AI 连通性",
+  "ai-assistant.enable_requires_config": "请先配置有效的 AI API 或启动 Agent 桥接后再开启 AI 开关。",
+  "ai-assistant.notice_disabled_cannot_send": "AI 当前处于关闭状态，请先打开 AI 总开关或完成接入配置。",
+  "ai-assistant.bubble_dormant_tooltip": "AI 语音学助理当前已收起（未配置或已关闭），点击展开配置",
+  "ai-assistant.bubble_dormant_label": "AI 收起"
 }

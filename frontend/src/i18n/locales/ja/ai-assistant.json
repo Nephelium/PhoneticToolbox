@@ -68,5 +68,20 @@
   "ai-assistant.notice_switched_right": "権限を【右 · ソフト操作】へ切り替えました：ご指示のもとで AI がソフト操作とデバッグを実行できます。",
   "ai-assistant.agent_prompt_queued": "現在のコンテキストと依頼を外部 Agent 受信箱（ID: {id}）へ送信しました。応答を待機中です…",
   "ai-assistant.action_completed_no_text": "ソフトウェア操作が完了しました。",
-  "ai-assistant.quick_analyze_prompt": "現在のモジュール情報とスクリーンショットをもとに、{moduleId}（{moduleTitle}）に表示されている音声学的・音響的現象、主要パラメータの特徴、調整・確認のポイントをわかりやすく分析してください。"
+  "ai-assistant.quick_analyze_prompt": "現在のモジュール情報とスクリーンショットをもとに、{moduleId}（{moduleTitle}）に表示されている音声学的・音響的現象、主要パラメータの特徴、調整・確認のポイントをわかりやすく分析してください。",
+  "ai-assistant.master_switch_label": "AI メインスイッチ（オフで自動切断、オンで自動再接続）",
+  "ai-assistant.master_on": "AI 有効",
+  "ai-assistant.master_off": "AI 無効",
+  "ai-assistant.bulb_connected_api": "AI 接続済み（{target} · {ms} ms）",
+  "ai-assistant.bulb_connected_agent": "外部 Agent 接続済み（ポート {port}）",
+  "ai-assistant.bulb_waiting_agent": "ブリッジ待機中・外部 Agent の接続待ち（ポート {port}）",
+  "ai-assistant.bulb_checking": "AI 接続を確認中…",
+  "ai-assistant.bulb_disabled": "AI スイッチはオフです（切断中）",
+  "ai-assistant.bulb_unconfigured": "AI 未設定のためデフォルトでオフ（バブル格納中）",
+  "ai-assistant.bulb_error": "AI 未接続：{error}",
+  "ai-assistant.recheck_connection": "AI 接続を再チェック",
+  "ai-assistant.enable_requires_config": "先に有効な AI API または Agent ブリッジを設定してから AI を有効にしてください。",
+  "ai-assistant.notice_disabled_cannot_send": "AI は現在オフです。先に AI スイッチをオンにするか設定を完了してください。",
+  "ai-assistant.bubble_dormant_tooltip": "AI 音声学アシスタントは格納中です（未設定またはオフ）。クリックして展開",
+  "ai-assistant.bubble_dormant_label": "AI 待機"
 }

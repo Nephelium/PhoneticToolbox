@@ -308,14 +308,33 @@ class AiConfigStore:
             'baseUrl': 'https://api.deepseek.com/v1',
             'model': 'deepseek-chat',
             'apiKeyEncrypted': '',
+            'apiConfigured': False,
+            'agentConfigured': False,
+            'aiEnabled': False,
             'temperature': 0.3,
             'maxTokens': 2048,
             'systemPrompt': '',
             'sendScreenshot': True,
             'timeoutSec': 60,
-            'agentAutoStart': True,
+            'agentAutoStart': False,
             'agentPreferredPort': 0,
         }
+
+    def _is_local_url(self, base_url: str) -> bool:
+        clean = (base_url or '').strip().lower()
+        return '127.0.0.1' in clean or 'localhost' in clean
+
+    def _is_configured(self, raw: dict[str, Any], api_key: str) -> bool:
+        mode = 'agent' if raw.get('connectionMode') == 'agent' else 'api'
+        if mode == 'agent':
+            return bool(raw.get('agentConfigured', False))
+        base_url = str(raw.get('baseUrl') or '').strip()
+        model = str(raw.get('model') or '').strip()
+        if not base_url or not model:
+            return False
+        if api_key:
+            return True
+        return bool(raw.get('apiConfigured', False) and self._is_local_url(base_url))
 
     def load_raw(self) -> dict[str, Any]:
         with self._lock:
@@ -336,6 +355,8 @@ class AiConfigStore:
     def public_config(self) -> dict[str, Any]:
         raw = self.load_raw()
         api_key = _dpapi_unprotect(str(raw.get('apiKeyEncrypted') or ''))
+        is_configured = self._is_configured(raw, api_key)
+        ai_enabled = bool(raw.get('aiEnabled', False)) and is_configured
         return {
             'connectionMode': 'agent' if raw.get('connectionMode') == 'agent' else 'api',
             'preset': str(raw.get('preset') or 'deepseek'),
@@ -344,12 +365,16 @@ class AiConfigStore:
             'model': str(raw.get('model') or 'deepseek-chat').strip(),
             'hasApiKey': bool(api_key),
             'apiKeyMask': mask_secret(api_key),
+            'apiConfigured': bool(raw.get('apiConfigured', False) or bool(api_key)),
+            'agentConfigured': bool(raw.get('agentConfigured', False)),
+            'isConfigured': is_configured,
+            'aiEnabled': ai_enabled,
             'temperature': float(raw.get('temperature', 0.3)),
             'maxTokens': int(raw.get('maxTokens', 2048)),
             'systemPrompt': str(raw.get('systemPrompt') or ''),
             'sendScreenshot': bool(raw.get('sendScreenshot', True)),
             'timeoutSec': max(10, min(180, int(raw.get('timeoutSec', 60)))),
-            'agentAutoStart': bool(raw.get('agentAutoStart', True)),
+            'agentAutoStart': bool(raw.get('agentAutoStart', False)),
             'agentPreferredPort': max(0, int(raw.get('agentPreferredPort', 0))),
             'presets': DEFAULT_PROVIDER_PRESETS,
         }
@@ -357,6 +382,9 @@ class AiConfigStore:
     def save(self, patch: dict[str, Any]) -> dict[str, Any]:
         with self._lock:
             current = self.load_raw()
+            prev_key = _dpapi_unprotect(str(current.get('apiKeyEncrypted') or ''))
+            was_configured = self._is_configured(current, prev_key)
+
             if 'connectionMode' in patch:
                 current['connectionMode'] = 'agent' if patch['connectionMode'] == 'agent' else 'api'
             for key in ('preset', 'baseUrl', 'model', 'systemPrompt'):
@@ -376,10 +404,36 @@ class AiConfigStore:
                 current['agentAutoStart'] = bool(patch['agentAutoStart'])
             if 'agentPreferredPort' in patch and patch['agentPreferredPort'] is not None:
                 current['agentPreferredPort'] = max(0, min(65535, int(patch['agentPreferredPort'])))
+            if 'agentConfigured' in patch:
+                current['agentConfigured'] = bool(patch['agentConfigured'])
+            elif patch.get('configureAgent'):
+                current['agentConfigured'] = True
+
             if patch.get('clearApiKey'):
                 current['apiKeyEncrypted'] = ''
+                current['apiConfigured'] = bool(patch.get('apiConfigured', False)) and self._is_local_url(str(current.get('baseUrl') or ''))
             elif isinstance(patch.get('apiKey'), str) and patch['apiKey'].strip():
                 current['apiKeyEncrypted'] = _dpapi_protect(patch['apiKey'].strip())
+                current['apiConfigured'] = True
+            elif (
+                current.get('connectionMode') == 'api'
+                and ('baseUrl' in patch or 'model' in patch or 'preset' in patch)
+                and self._is_local_url(str(current.get('baseUrl') or ''))
+                and str(current.get('model') or '').strip()
+            ):
+                current['apiConfigured'] = True
+
+            new_key = _dpapi_unprotect(str(current.get('apiKeyEncrypted') or ''))
+            now_configured = self._is_configured(current, new_key)
+            if 'aiEnabled' in patch:
+                current['aiEnabled'] = bool(patch['aiEnabled']) and now_configured
+            elif now_configured and not was_configured:
+                current['aiEnabled'] = True
+            elif not now_configured:
+                current['aiEnabled'] = False
+            else:
+                current['aiEnabled'] = bool(current.get('aiEnabled', False)) and now_configured
+
             self.root.mkdir(parents=True, exist_ok=True)
             self.path.write_text(json.dumps(current, ensure_ascii=False, indent=2), encoding='utf-8')
             return self.public_config()
@@ -524,6 +578,93 @@ class AiApiClient:
             'replyPreview': (result.get('text') or '')[:160],
             'hasApiKey': bool(api_key),
         }
+
+    def check_health(self, override: dict[str, Any] | None = None) -> dict[str, Any]:
+        cfg, api_key = self._effective_config(override)
+        protocol = cfg['protocol']
+        base_url = cfg['baseUrl']
+        model = cfg['model']
+        timeout_sec = min(10, int(cfg.get('timeoutSec', 60)))
+        is_local_ollama = '127.0.0.1' in base_url or 'localhost' in base_url
+        if protocol in ('openai_compatible', 'anthropic', 'gemini') and not api_key and not is_local_ollama:
+            return {
+                'connected': False,
+                'protocol': protocol,
+                'model': model,
+                'latencyMs': 0,
+                'error': 'API Key is missing',
+            }
+
+        started = time.perf_counter()
+        try:
+            if protocol == 'anthropic':
+                headers = {'x-api-key': api_key, 'anthropic-version': '2023-06-01', 'Accept': 'application/json'}
+                try:
+                    req = urllib.request.Request(_join_url(base_url, '/v1/models'), headers=headers, method='GET')
+                    with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+                        resp.read(256)
+                except urllib.error.HTTPError as exc:
+                    if exc.code in (404, 405):
+                        self._http_json(
+                            _join_url(base_url, '/v1/messages'),
+                            {'model': model, 'max_tokens': 1, 'messages': [{'role': 'user', 'content': 'ping'}]},
+                            {'x-api-key': api_key, 'anthropic-version': '2023-06-01'},
+                            timeout_sec,
+                        )
+                    else:
+                        detail = exc.read().decode('utf-8', errors='replace')
+                        raise RuntimeError(f'HTTP {exc.code}: {detail[:200]}') from exc
+            elif protocol == 'gemini':
+                clean_base = (base_url or '').strip().rstrip('/')
+                model_path = model if model.startswith('models/') else f'models/{model}'
+                url = f'{clean_base}/{model_path}?key={urllib.parse.quote(api_key)}'
+                req = urllib.request.Request(url, headers={'Accept': 'application/json'}, method='GET')
+                with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+                    resp.read(256)
+            else:
+                headers = {'Accept': 'application/json'}
+                if api_key:
+                    headers['Authorization'] = f'Bearer {api_key}'
+                try:
+                    req = urllib.request.Request(_join_url(base_url, '/models'), headers=headers, method='GET')
+                    with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+                        resp.read(256)
+                except urllib.error.HTTPError as exc:
+                    if exc.code in (404, 405):
+                        self._http_json(
+                            _join_url(base_url, '/chat/completions'),
+                            {'model': model, 'max_tokens': 1, 'messages': [{'role': 'user', 'content': 'ping'}]},
+                            {'Authorization': f'Bearer {api_key}'} if api_key else {},
+                            timeout_sec,
+                        )
+                    else:
+                        detail = exc.read().decode('utf-8', errors='replace')
+                        raise RuntimeError(f'HTTP {exc.code}: {detail[:200]}') from exc
+            elapsed_ms = int((time.perf_counter() - started) * 1000)
+            return {
+                'connected': True,
+                'protocol': protocol,
+                'model': model,
+                'latencyMs': elapsed_ms,
+                'error': '',
+            }
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode('utf-8', errors='replace')
+            return {
+                'connected': False,
+                'protocol': protocol,
+                'model': model,
+                'latencyMs': int((time.perf_counter() - started) * 1000),
+                'error': f'HTTP {exc.code}: {detail[:200]}',
+            }
+        except Exception as exc:
+            return {
+                'connected': False,
+                'protocol': protocol,
+                'model': model,
+                'latencyMs': int((time.perf_counter() - started) * 1000),
+                'error': str(exc),
+            }
 
     def chat_turn(
         self,

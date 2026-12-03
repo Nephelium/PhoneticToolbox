@@ -1,6 +1,18 @@
 export type AiPermissionMode='analyze_only'|'takeover';
 export type AiConnectionMode='api'|'agent';
 export type AiProtocol='openai_compatible'|'anthropic'|'gemini';
+export type AiHealthState='unconfigured'|'disabled'|'checking'|'connected'|'waiting_agent'|'error';
+
+export interface AiConnectionHealth {
+  state:AiHealthState;
+  connected:boolean;
+  mode:AiConnectionMode;
+  target?:string;
+  port?:number;
+  latencyMs?:number;
+  error?:string;
+  checkedAt:number;
+}
 
 export interface AiProviderPreset {
   id:string;
@@ -17,6 +29,10 @@ export interface AiPublicConfig {
   model:string;
   hasApiKey:boolean;
   apiKeyMask:string;
+  apiConfigured:boolean;
+  agentConfigured:boolean;
+  isConfigured:boolean;
+  aiEnabled:boolean;
   temperature:number;
   maxTokens:number;
   systemPrompt:string;
@@ -36,6 +52,9 @@ export interface AiAgentStatus {
   discoveryPath:string;
   permissionMode:AiPermissionMode;
   startedAt:string;
+  agentConnected?:boolean;
+  lastAgentSeenAt?:string;
+  sseClients?:number;
   unreadInboxCount:number;
   inboxCount:number;
   locale?:string;

@@ -3,6 +3,7 @@ import type {
   AiAgentReplyEvent,
   AiAgentStatus,
   AiChatTurnResponse,
+  AiConnectionHealth,
   AiContextSnapshot,
   AiPermissionMode,
   AiStatePayload,
@@ -19,7 +20,9 @@ export interface AiChannel {
 export type AiChannelEvent =
   | {type:'agent_reply';payload:AiAgentReplyEvent}
   | {type:'action_request';payload:AiAgentActionEvent}
-  | {type:'permission_changed';payload:{permissionMode:AiPermissionMode}};
+  | {type:'permission_changed';payload:{permissionMode:AiPermissionMode}}
+  | {type:'agent_connection_changed';payload:AiAgentStatus}
+  | {type:'ai_enabled_changed';payload:{aiEnabled:boolean}};
 
 let channel:AiChannel|undefined;
 let sequence=0;
@@ -43,7 +46,13 @@ function onReady(id:string,raw:string){
 function onEvent(eventType:string,raw:string){
   try{
     const payload=JSON.parse(raw||'{}');
-    if(eventType==='agent_reply'||eventType==='action_request'||eventType==='permission_changed'){
+    if(
+      eventType==='agent_reply'
+      ||eventType==='action_request'
+      ||eventType==='permission_changed'
+      ||eventType==='agent_connection_changed'
+      ||eventType==='ai_enabled_changed'
+    ){
       const evt={type:eventType,payload} as AiChannelEvent;
       for(const fn of listeners)fn(evt);
     }
@@ -116,6 +125,12 @@ export const desktopAiPort={
   },
   saveConfig(patch:Record<string,unknown>):Promise<AiStatePayload>{
     return callDesktopAi<AiStatePayload>('saveConfig',patch,15000);
+  },
+  setAiEnabled(enabled:boolean,locale:string):Promise<AiStatePayload>{
+    return callDesktopAi<AiStatePayload>('setAiEnabled',{enabled,locale},15000);
+  },
+  checkConnection(locale:string):Promise<Omit<AiConnectionHealth,'checkedAt'>>{
+    return callDesktopAi<Omit<AiConnectionHealth,'checkedAt'>>('checkConnection',{locale},20000);
   },
   testConnection(config?:Record<string,unknown>):Promise<{ok:boolean;protocol:string;model:string;replyPreview:string}> {
     return callDesktopAi('testConnection',config?{config}:{},45000);

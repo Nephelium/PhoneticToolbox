@@ -57093,5 +57093,80 @@
     "zh-CN": "f555c2a281b18739764c41e44104f8db9e69ba768139e67ec3cea7c79d711d9f",
     "en": "8204f42ba8a0d803a396f4fd1b3c55cbe8928f8fd82d4a881eedeaa384d36ff8",
     "ja": "74063ac1543413ae5ad64fc9a5bcb1e3cbf5904a2164a6d437732f78aa46c2ba"
+  },
+  "ai-assistant.master_switch_label": {
+    "zh-CN": "61f5d8f7b2798784eb14a1803d9c1aa29ee29d120f038e26a4a5b133c8b94f29",
+    "en": "77511288060a6208a7807892a0ee768f651192dfbf73a00463cdd85026a01d33",
+    "ja": "9c6ad9761e697b6f4a8a29b7304051aa6cd310e81c295014555f7e8a1fbbf958"
+  },
+  "ai-assistant.master_on": {
+    "zh-CN": "a7c365e5155664c17428d2d79b81417485da401c877b43267d18c00e0bdbd475",
+    "en": "0561d95284816bcb47c2d4f57b87d3accaeede681599d8ce3bb85bbaffc5d8db",
+    "ja": "bb6776f853bb7672680e92e986776e03064d91528f738387f1eb7ff177da911f"
+  },
+  "ai-assistant.master_off": {
+    "zh-CN": "77151031e9e68650709f904dc55a6c78943abe11698fe69767a62d20a0ee6387",
+    "en": "5527abc142b74972ba0a5a6ee7ea3080176dfe1d3342a9d13ec6e0ca9762b6d9",
+    "ja": "b392c9a60f2a6e1b564b3c20eb70cc17a4f9a1f79dda4eb73116d997b8530883"
+  },
+  "ai-assistant.bulb_connected_api": {
+    "zh-CN": "e72e341e0d985fb81d09b08fbf0ed4126230fa91be69fb9a65df99f9877f7072",
+    "en": "df6dcbcdf9f87b485982b5a753515b5cadb55ec1dfab51947701285f83d92261",
+    "ja": "fa858b8314869ba834d91f0aff83767b9e19e2f88777db372e97c38f28f8ca91"
+  },
+  "ai-assistant.bulb_connected_agent": {
+    "zh-CN": "7df018dbf38708a8012c4f8e685b23abb974ead9d615b3b78317864e356d0b53",
+    "en": "31f3a561b007fa2a05064dda3e926c4cc0f25e23c3023bc840a4413b7df2c54b",
+    "ja": "eda75fca10134879c69bda96a19db75f6d864aeb541cac66319d119dc2476649"
+  },
+  "ai-assistant.bulb_waiting_agent": {
+    "zh-CN": "535b1f4b5899efec4e9851202350f2128631988729510323cf4df9a826516a16",
+    "en": "6b1d3b30f09f4880209a7b79ea0decd1a196baa609afd5cef5f2da05b1e47f78",
+    "ja": "0f3e4edce42d83475215dc01f0095e1c47030acc417f7c6b0be31558e5f43857"
+  },
+  "ai-assistant.bulb_checking": {
+    "zh-CN": "5a706efb1ed8b1a87f60fdb53a23ba1ae103dadc8119aad6677a856ceec8f6d0",
+    "en": "088b0c8eef627b990df733e88dbc508df12914fc52f24d66cd4694adfdd67621",
+    "ja": "ced005434ab6e1b496bfb6fdcbd665d61ae478f85fd2f73c139e9ca18628ad2a"
+  },
+  "ai-assistant.bulb_disabled": {
+    "zh-CN": "fdb8550aca0a9caae07cef7acab3e19dcaab9020047be1835cd6c199a07370dd",
+    "en": "6375e1ee459b175b48a628222655ab1605692151415a3ed017d2b99d15534dc8",
+    "ja": "d04fbdfd62a3926ab6c78cb91d80ff4403cbba85976d2d91956404704847563e"
+  },
+  "ai-assistant.bulb_unconfigured": {
+    "zh-CN": "8343e06c7aac7fcb46ba917ccc8943b105220fa1414127f2ad5a38b671ad332a",
+    "en": "2aed2b6108a4532d8e9928463f2c0cdce4f0770433264055bbc60e1157ea2185",
+    "ja": "095417c9e85b22699900e4ccd119343d5fd5b3a221bd6490ce0d1463ef09e6d6"
+  },
+  "ai-assistant.bulb_error": {
+    "zh-CN": "647f61cae2ef08c8d324a7e8a7193c36ad2c681ca9bf09281410e73ec2bc92fd",
+    "en": "8ca6efdeda65c66c05e54dc3d2ce1e323807ab9fc0a4a17ebae793f9cf06c9cb",
+    "ja": "c2a03aea3b7a325eb158667d13562d016fdeb9faf61f750aa4ba347e80fe7af4"
+  },
+  "ai-assistant.recheck_connection": {
+    "zh-CN": "056113e801f603212843e58a8f9d726ac96eaed5df454d8610ba07b443abf2ec",
+    "en": "16b321c3ab133a3dd9ced0ca7116afd99933bdc14be8f8bf23a66fabfdd154c2",
+    "ja": "92e16b8147c0ed0e16637ecf36b437d0876a67f9cf08e91c13d0fa1580fa9c2d"
+  },
+  "ai-assistant.enable_requires_config": {
+    "zh-CN": "3d088ce7bba55f796c2aa40b7c56555029d1e2ee0fa4e67d90e28e78364eba77",
+    "en": "0e5be50489172ea0e1803279f3d6e90d9117c727c7f48e0d409a0a56896885fd",
+    "ja": "952a58c19a0b9505c9cec80f92e6bec804364971cf39375bb599255d93b13f31"
+  },
+  "ai-assistant.notice_disabled_cannot_send": {
+    "zh-CN": "49347476f0134a20463a4cba0df8751e540b0fceb3c3798e8574c7c050b027c3",
+    "en": "5e7479ea672887198e6069e39ec86c07e894a40f68e3e312aa55a60332deb5cb",
+    "ja": "40cac63f5edaf4e8e55db8dc879596dd705f510d9327e64eb37dfc23ab200e69"
+  },
+  "ai-assistant.bubble_dormant_tooltip": {
+    "zh-CN": "e4a3e14d381e75e8e1263de72ecfd8e5d51489a780115432634d7715252a78b5",
+    "en": "a7039e699ebe7ea628a42d0d9bb47dc40a625cc32b7b7afa7be76fc836680ed4",
+    "ja": "3e81f84e1956bb9cc96b27420e7bf9bc85e06a58fe91b82497e41a633dc55e3d"
+  },
+  "ai-assistant.bubble_dormant_label": {
+    "zh-CN": "1828aa398755bb8f7d3b0c6d7f9c84fb56016746c583cfc9ba539197ab7b9402",
+    "en": "11fb682be0a0233d5fb899721ecfc1827d20f0d2ff2e093310efa61efca8af1c",
+    "ja": "e085e35397b45cc39b53eb6757366159ac80b219ef2547dbf6b456236ae2ba3f"
   }
 }

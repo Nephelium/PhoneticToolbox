@@ -13,6 +13,7 @@ import type {
   AiActionLogEntry,
   AiAgentStatus,
   AiChatMessage,
+  AiConnectionHealth,
   AiPermissionMode,
   AiPublicConfig,
 } from './types.ts';
@@ -25,12 +26,16 @@ const DEFAULT_CONFIG:AiPublicConfig={
   model:'deepseek-chat',
   hasApiKey:false,
   apiKeyMask:'',
+  apiConfigured:false,
+  agentConfigured:false,
+  isConfigured:false,
+  aiEnabled:false,
   temperature:0.3,
   maxTokens:2048,
   systemPrompt:'',
   sendScreenshot:true,
   timeoutSec:60,
-  agentAutoStart:true,
+  agentAutoStart:false,
   agentPreferredPort:0,
   presets:[],
 };
@@ -44,11 +49,21 @@ const DEFAULT_AGENT:AiAgentStatus={
   discoveryPath:'',
   permissionMode:'analyze_only',
   startedAt:'',
+  agentConnected:false,
+  lastAgentSeenAt:'',
+  sseClients:0,
   unreadInboxCount:0,
   inboxCount:0,
   universalPrompt:'',
   mcpConfig:'',
   pythonOneLiner:'',
+};
+
+const DEFAULT_HEALTH:AiConnectionHealth={
+  state:'unconfigured',
+  connected:false,
+  mode:'api',
+  checkedAt:0,
 };
 
 const MAX_TOOL_STEPS=8;
@@ -64,6 +79,7 @@ export const aiState=reactive({
   permissionMode:'analyze_only' as AiPermissionMode,
   config:{...DEFAULT_CONFIG} as AiPublicConfig,
   agent:{...DEFAULT_AGENT} as AiAgentStatus,
+  health:{...DEFAULT_HEALTH} as AiConnectionHealth,
   messages:[] as AiChatMessage[],
   lastError:'',
   desktopAvailable:false,
@@ -90,6 +106,137 @@ function resolveScreenshotDataUrl():Promise<string> {
   return desktopAiPort.captureScreenshot()
     .then(res=>res?.dataUrl||canvasUrl)
     .catch(()=>canvasUrl);
+}
+
+export function isAiBubbleDormant():boolean {
+  return !aiState.config.isConfigured||!aiState.config.aiEnabled;
+}
+
+export function getHealthStatusText():string {
+  const h=aiState.health;
+  if(h.state==='checking')return tr('ai-assistant.bulb_checking');
+  if(!aiState.config.isConfigured||h.state==='unconfigured')return tr('ai-assistant.bulb_unconfigured');
+  if(!aiState.config.aiEnabled||h.state==='disabled')return tr('ai-assistant.bulb_disabled');
+  if(h.state==='connected'){
+    if(h.mode==='agent'){
+      return tr('ai-assistant.bulb_connected_agent',{port:h.port||aiState.agent.port||''});
+    }
+    return tr('ai-assistant.bulb_connected_api',{
+      target:h.target||aiState.config.model,
+      ms:h.latencyMs??0,
+    });
+  }
+  if(h.state==='waiting_agent'){
+    return tr('ai-assistant.bulb_waiting_agent',{port:h.port||aiState.agent.port||''});
+  }
+  return tr('ai-assistant.bulb_error',{error:h.error||'Connection failed'});
+}
+
+export async function checkAiConnection():Promise<AiConnectionHealth> {
+  if(!aiState.config.isConfigured){
+    aiState.health={
+      state:'unconfigured',
+      connected:false,
+      mode:aiState.config.connectionMode,
+      checkedAt:Date.now(),
+    };
+    return aiState.health;
+  }
+  if(!aiState.config.aiEnabled){
+    aiState.health={
+      state:'disabled',
+      connected:false,
+      mode:aiState.config.connectionMode,
+      checkedAt:Date.now(),
+    };
+    return aiState.health;
+  }
+  aiState.health={
+    ...aiState.health,
+    state:'checking',
+    mode:aiState.config.connectionMode,
+  };
+  if(!isDesktopAiAvailable()){
+    aiState.health={
+      state:'error',
+      connected:false,
+      mode:aiState.config.connectionMode,
+      error:tr('ai-assistant.desktop_required'),
+      checkedAt:Date.now(),
+    };
+    return aiState.health;
+  }
+  try{
+    const res=await desktopAiPort.checkConnection(locale.value);
+    aiState.health={
+      ...res,
+      mode:res.mode||aiState.config.connectionMode,
+      checkedAt:Date.now(),
+    };
+  }catch(err){
+    aiState.health={
+      state:'error',
+      connected:false,
+      mode:aiState.config.connectionMode,
+      error:err instanceof Error?err.message:String(err),
+      checkedAt:Date.now(),
+    };
+  }
+  return aiState.health;
+}
+
+export async function setAiEnabled(enabled:boolean):Promise<boolean> {
+  if(enabled&&!aiState.config.isConfigured){
+    aiState.lastError=tr('ai-assistant.enable_requires_config');
+    aiState.health={
+      state:'unconfigured',
+      connected:false,
+      mode:aiState.config.connectionMode,
+      checkedAt:Date.now(),
+    };
+    return false;
+  }
+  aiState.lastError='';
+  if(!isDesktopAiAvailable()){
+    aiState.config.aiEnabled=enabled&&aiState.config.isConfigured;
+    if(!aiState.config.aiEnabled){
+      aiState.activeRunId+=1;
+      aiState.busy=false;
+      aiState.permissionMode='analyze_only';
+      aiState.agent.running=false;
+      aiState.agent.agentConnected=false;
+      aiState.health={
+        state:aiState.config.isConfigured?'disabled':'unconfigured',
+        connected:false,
+        mode:aiState.config.connectionMode,
+        checkedAt:Date.now(),
+      };
+    }else{
+      await checkAiConnection();
+    }
+    return true;
+  }
+  const res=await desktopAiPort.setAiEnabled(enabled,locale.value);
+  aiState.config=res.config;
+  aiState.agent=res.agent;
+  if(!aiState.config.aiEnabled){
+    aiState.activeRunId+=1;
+    aiState.busy=false;
+    aiState.permissionMode='analyze_only';
+    syncDesktopPermissionMode('analyze_only');
+    for(const msg of aiState.messages){
+      if(msg.pending)msg.pending=false;
+    }
+    aiState.health={
+      state:aiState.config.isConfigured?'disabled':'unconfigured',
+      connected:false,
+      mode:aiState.config.connectionMode,
+      checkedAt:Date.now(),
+    };
+  }else{
+    await checkAiConnection();
+  }
+  return true;
 }
 
 export async function refreshAiState():Promise<void> {
@@ -136,6 +283,13 @@ export async function saveAiConfig(patch:Record<string,unknown>):Promise<void> {
   const res=await desktopAiPort.saveConfig({...patch,locale:locale.value});
   aiState.config=res.config;
   aiState.agent=res.agent;
+  if(!aiState.config.isConfigured){
+    aiState.health={state:'unconfigured',connected:false,mode:aiState.config.connectionMode,checkedAt:Date.now()};
+  }else if(!aiState.config.aiEnabled){
+    aiState.health={state:'disabled',connected:false,mode:aiState.config.connectionMode,checkedAt:Date.now()};
+  }else{
+    void checkAiConnection();
+  }
 }
 
 export async function testAiConnection(override?:Record<string,unknown>):Promise<{ok:boolean;protocol:string;model:string;replyPreview:string}> {
@@ -150,6 +304,7 @@ export async function startAgentBridge():Promise<void> {
   const res=await desktopAiPort.startAgentBridge(locale.value);
   aiState.config=res.config;
   aiState.agent=res.agent;
+  await checkAiConnection();
 }
 
 export async function stopAgentBridge():Promise<void> {
@@ -157,6 +312,16 @@ export async function stopAgentBridge():Promise<void> {
   const res=await desktopAiPort.stopAgentBridge(locale.value);
   aiState.config=res.config;
   aiState.agent=res.agent;
+  if(!aiState.config.aiEnabled){
+    aiState.permissionMode='analyze_only';
+    syncDesktopPermissionMode('analyze_only');
+    aiState.health={
+      state:aiState.config.isConfigured?'disabled':'unconfigured',
+      connected:false,
+      mode:aiState.config.connectionMode,
+      checkedAt:Date.now(),
+    };
+  }
 }
 
 export async function rotateAgentToken():Promise<void> {
@@ -175,6 +340,14 @@ export function syncCurrentContextToDesktop():void {
 export async function sendAiPrompt(promptText:string,includeScreenshot=aiState.config.sendScreenshot):Promise<void> {
   const text=promptText.trim();
   if(!text)return;
+  if(!aiState.config.isConfigured||!aiState.config.aiEnabled){
+    const notice=aiState.config.isConfigured
+      ?tr('ai-assistant.notice_disabled_cannot_send')
+      :tr('ai-assistant.enable_requires_config');
+    aiState.lastError=notice;
+    appendSystemNotice(notice,true);
+    return;
+  }
   aiState.lastError='';
   const ctx=collectActiveContext(true);
   const runId=++aiState.activeRunId;
@@ -337,6 +510,26 @@ export function initAiStore():void {
       aiState.permissionMode=evt.payload.permissionMode==='takeover'?'takeover':'analyze_only';
       return;
     }
+    if(evt.type==='ai_enabled_changed'){
+      await refreshAiState();
+      await checkAiConnection();
+      return;
+    }
+    if(evt.type==='agent_connection_changed'){
+      aiState.agent={...aiState.agent,...evt.payload};
+      if(aiState.config.connectionMode==='agent'){
+        if(!aiState.config.aiEnabled){
+          aiState.health={state:aiState.config.isConfigured?'disabled':'unconfigured',connected:false,mode:'agent',checkedAt:Date.now()};
+        }else if(evt.payload.running&&evt.payload.agentConnected){
+          aiState.health={state:'connected',connected:true,mode:'agent',port:evt.payload.port,checkedAt:Date.now()};
+        }else if(evt.payload.running){
+          aiState.health={state:'waiting_agent',connected:false,mode:'agent',port:evt.payload.port,checkedAt:Date.now()};
+        }else{
+          aiState.health={state:'error',connected:false,mode:'agent',error:'bridge_stopped',checkedAt:Date.now()};
+        }
+      }
+      return;
+    }
     if(evt.type==='agent_reply'){
       for(const msg of aiState.messages){
         if(msg.pending&&msg.source==='agent')msg.pending=false;
@@ -374,7 +567,10 @@ export function initAiStore():void {
       });
     }
   });
-  void refreshAiState();
+  void (async()=>{
+    await refreshAiState();
+    await checkAiConnection();
+  })();
 }
 
 export function disposeAiStore():void {

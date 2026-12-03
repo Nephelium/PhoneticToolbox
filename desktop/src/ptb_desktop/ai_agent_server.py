@@ -11,6 +11,7 @@ import socketserver
 import threading
 import time
 import urllib.parse
+import urllib.request
 import uuid
 from pathlib import Path
 from typing import Any, Callable
@@ -43,6 +44,7 @@ class AiAgentServer:
         on_agent_reply: Callable[[dict[str, Any]], None] | None = None,
         on_action_request: Callable[[dict[str, Any]], None] | None = None,
         on_capture_screenshot: Callable[[], dict[str, Any] | None] | None = None,
+        on_agent_connection_changed: Callable[[dict[str, Any]], None] | None = None,
     ):
         self.root = Path(root)
         self.discovery_path = self.root / 'agent-bridge.json'
@@ -50,12 +52,16 @@ class AiAgentServer:
         self.on_agent_reply = on_agent_reply
         self.on_action_request = on_action_request
         self.on_capture_screenshot = on_capture_screenshot
+        self.on_agent_connection_changed = on_agent_connection_changed
 
         self._lock = threading.RLock()
         self._permission_mode = PERMISSION_ANALYZE_ONLY
         self._token = secrets.token_urlsafe(32)
         self._port = 0
+        self._last_port = 0
         self._started_at = ''
+        self._agent_connected = False
+        self._last_agent_seen_at = ''
         self._server: _ThreadedHttpServer | None = None
         self._thread: threading.Thread | None = None
 
@@ -101,10 +107,19 @@ class AiAgentServer:
             if self._server is not None:
                 return self.status()
             bind_port = self.preferred_port if port is None else max(0, int(port))
+            if port is None and bind_port == 0 and self._last_port > 0:
+                bind_port = self._last_port
             handler_cls = self._build_handler()
-            server = _ThreadedHttpServer(('127.0.0.1', bind_port), handler_cls)
+            try:
+                server = _ThreadedHttpServer(('127.0.0.1', bind_port), handler_cls)
+            except OSError:
+                if bind_port != 0:
+                    server = _ThreadedHttpServer(('127.0.0.1', 0), handler_cls)
+                else:
+                    raise
             self._server = server
             self._port = int(server.server_address[1])
+            self._last_port = self._port
             self._started_at = _now_iso()
             self._write_discovery_file()
             thread = threading.Thread(target=server.serve_forever, daemon=True, name='ptb-ai-agent-bridge')
@@ -115,9 +130,13 @@ class AiAgentServer:
     def stop(self) -> dict[str, Any]:
         with self._lock:
             server = self._server
+            was_running = server is not None
+            was_connected = self._agent_connected
             self._server = None
             self._port = 0
-            self._fail_pending_actions('bridge_stopped')
+            self._agent_connected = False
+            self._last_agent_seen_at = ''
+            self._fail_pending_actions('ai_disabled')
             clients = list(self._sse_clients)
             self._sse_clients.clear()
         for q in clients:
@@ -132,7 +151,13 @@ class AiAgentServer:
             except Exception:
                 pass
         self._remove_discovery_file()
-        return self.status()
+        st = self.status()
+        if (was_running or was_connected) and self.on_agent_connection_changed:
+            try:
+                self.on_agent_connection_changed(st)
+            except Exception:
+                pass
+        return st
 
     def rotate_token(self) -> dict[str, Any]:
         with self._lock:
@@ -222,8 +247,71 @@ class AiAgentServer:
                 'discoveryPath': str(self.discovery_path),
                 'permissionMode': self._permission_mode,
                 'startedAt': self._started_at,
+                'agentConnected': self._agent_connected,
+                'lastAgentSeenAt': self._last_agent_seen_at,
+                'sseClients': len(self._sse_clients),
                 'unreadInboxCount': unread,
                 'inboxCount': len(self._inbox),
+            }
+
+    def mark_external_activity(self) -> None:
+        changed = False
+        with self._lock:
+            if not self._agent_connected:
+                changed = True
+            self._agent_connected = True
+            self._last_agent_seen_at = _now_iso()
+            st = self.status()
+        if changed and self.on_agent_connection_changed:
+            try:
+                self.on_agent_connection_changed(st)
+            except Exception:
+                pass
+
+    def probe_health(self) -> dict[str, Any]:
+        with self._lock:
+            running = self._server is not None and self._port > 0
+            port = self._port
+            token = self._token
+            agent_connected = self._agent_connected
+        if not running:
+            return {
+                'running': False,
+                'bridgeHealthy': False,
+                'agentConnected': False,
+                'port': 0,
+                'latencyMs': 0,
+                'error': 'bridge_stopped',
+            }
+        started = time.perf_counter()
+        try:
+            req = urllib.request.Request(
+                f'http://127.0.0.1:{port}/agent/v1/health',
+                headers={
+                    'Authorization': f'Bearer {token}',
+                    'X-PTB-Internal-Probe': '1',
+                },
+                method='GET',
+            )
+            with urllib.request.urlopen(req, timeout=3) as resp:
+                data = json.loads(resp.read().decode('utf-8'))
+            latency_ms = int((time.perf_counter() - started) * 1000)
+            return {
+                'running': True,
+                'bridgeHealthy': bool(data.get('ok')),
+                'agentConnected': agent_connected,
+                'port': port,
+                'latencyMs': latency_ms,
+                'error': '',
+            }
+        except Exception as exc:
+            return {
+                'running': True,
+                'bridgeHealthy': False,
+                'agentConnected': False,
+                'port': port,
+                'latencyMs': int((time.perf_counter() - started) * 1000),
+                'error': str(exc),
             }
 
     def snippets(self, locale: str = 'zh-CN') -> dict[str, Any]:
@@ -544,6 +632,8 @@ class AiAgentServer:
                 if not bridge._verify_auth(self.headers.get('Authorization', '')):
                     self._send_json(401, {'ok': False, 'error': 'unauthorized', 'message': 'Missing or invalid Bearer token.'})
                     return False
+                if self.headers.get('X-PTB-Internal-Probe') != '1':
+                    bridge.mark_external_activity()
                 return True
 
             def do_GET(self) -> None:

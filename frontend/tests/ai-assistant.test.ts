@@ -2,7 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {aiState,clearAiHistory,setPermissionMode} from '../src/ai/store.ts';
+import {
+  aiState,
+  checkAiConnection,
+  clearAiHistory,
+  disposeAiStore,
+  getHealthStatusText,
+  initAiStore,
+  isAiBubbleDormant,
+  sendAiPrompt,
+  setAiEnabled,
+  setPermissionMode,
+} from '../src/ai/store.ts';
+import {installAiChannel,type AiChannel} from '../src/platform/ai.ts';
+import {setLocale} from '../src/i18n/index.ts';
 import {
   collectActiveContext,
   isProtectedAiElement,
@@ -113,5 +126,119 @@ test('ai-assistant i18n keys match across all configured languages',()=>{
   for(const code of codes){
     const current=JSON.parse(fs.readFileSync(path.join(root,code,'ai-assistant.json'),'utf8')) as Record<string,string>;
     assert.deepEqual(Object.keys(current),Object.keys(base),`Locale ${code} keys must match zh-CN`);
+  }
+});
+
+test('unconfigured bubble stays collapsed/disabled, manual OFF disconnects, and startup probe updates localized green/red bulb',async()=>{
+  clearAiHistory();
+  aiState.open=false;
+  assert.equal(aiState.config.isConfigured,false);
+  assert.equal(aiState.config.aiEnabled,false);
+  assert.equal(isAiBubbleDormant(),true);
+
+  const blockedEnable=await setAiEnabled(true);
+  assert.equal(blockedEnable,false);
+  assert.equal(aiState.config.aiEnabled,false);
+  assert.equal(aiState.health.state,'unconfigured');
+
+  let storedEnabled=true;
+  let agentRunning=false;
+  let healthOk=true;
+  const readyListeners=new Set<(id:string,payload:string)=>void>();
+  const mockChannel:AiChannel={
+    ready:{
+      connect:fn=>readyListeners.add(fn),
+      disconnect:fn=>readyListeners.delete(fn),
+    },
+    event:{
+      connect:()=>{},
+      disconnect:()=>{},
+    },
+    request(id,raw){
+      const parsed=JSON.parse(raw) as {action:string;args:Record<string,unknown>};
+      const emit=(ok:boolean,data:unknown,error='')=>{
+        const body=JSON.stringify({ok,data,error});
+        queueMicrotask(()=>{for(const fn of readyListeners)fn(id,body);});
+      };
+      const buildState=()=>({
+        config:{
+          ...aiState.config,
+          connectionMode:'api',
+          hasApiKey:true,
+          isConfigured:true,
+          aiEnabled:storedEnabled,
+          model:'deepseek-chat',
+        },
+        permissionMode:aiState.permissionMode,
+        agent:{...aiState.agent,running:agentRunning},
+      });
+      if(parsed.action==='getState'){
+        emit(true,buildState());
+      }else if(parsed.action==='setAiEnabled'){
+        storedEnabled=Boolean(parsed.args.enabled);
+        agentRunning=false;
+        emit(true,buildState());
+      }else if(parsed.action==='checkConnection'){
+        if(!storedEnabled){
+          emit(true,{state:'disabled',connected:false,mode:'api',error:'ai_disabled'});
+        }else if(healthOk){
+          emit(true,{state:'connected',connected:true,mode:'api',target:'deepseek-chat',latencyMs:42,error:''});
+        }else{
+          emit(true,{state:'error',connected:false,mode:'api',target:'deepseek-chat',latencyMs:15,error:'HTTP 401'});
+        }
+      }else{
+        emit(true,{});
+      }
+    },
+  };
+
+  try{
+    installAiChannel(mockChannel);
+    initAiStore();
+    await new Promise(r=>setTimeout(r,30));
+
+    // Startup auto-check turned bulb green and activated configured bubble
+    assert.equal(aiState.config.isConfigured,true);
+    assert.equal(aiState.config.aiEnabled,true);
+    assert.equal(isAiBubbleDormant(),false);
+    assert.equal(aiState.health.state,'connected');
+    assert.equal(aiState.health.connected,true);
+    assert.match(getHealthStatusText(),/deepseek-chat/);
+
+    // Turning AI OFF disconnects immediately, locks takeover, collapses bubble, and blocks prompts
+    setPermissionMode('takeover');
+    const offOk=await setAiEnabled(false);
+    assert.equal(offOk,true);
+    assert.equal(aiState.config.aiEnabled,false);
+    assert.equal(aiState.permissionMode,'analyze_only');
+    assert.equal(isAiBubbleDormant(),true);
+    assert.equal(aiState.health.state,'disabled');
+
+    const beforeMsgs=aiState.messages.length;
+    await sendAiPrompt('Should be blocked when OFF');
+    assert.equal(aiState.messages.length,beforeMsgs+1);
+    assert.equal(aiState.messages.at(-1)?.role,'system');
+
+    // Turning AI back ON reconnects and shows red bulb when connectivity fails, with localized text
+    healthOk=false;
+    await setAiEnabled(true);
+    assert.equal(aiState.config.aiEnabled,true);
+    assert.equal(aiState.health.connected,false);
+    assert.equal(aiState.health.state,'error');
+
+    await setLocale('en');
+    assert.match(getHealthStatusText(),/AI disconnected/i);
+    await setLocale('zh-CN');
+    assert.match(getHealthStatusText(),/未连接 AI/);
+
+    // Redo probe after network recovers -> green bulb again
+    healthOk=true;
+    const rec=await checkAiConnection();
+    assert.equal(rec.connected,true);
+    assert.equal(rec.state,'connected');
+  }finally{
+    disposeAiStore();
+    installAiChannel(undefined);
+    await setLocale('zh-CN');
   }
 });

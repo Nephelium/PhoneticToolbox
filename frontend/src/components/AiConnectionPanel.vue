@@ -4,8 +4,11 @@ import {tr} from '../i18n/index.ts';
 import {copyText} from '../platform/clipboard.ts';
 import {
   aiState,
+  checkAiConnection,
+  getHealthStatusText,
   rotateAgentToken,
   saveAiConfig,
+  setAiEnabled,
   startAgentBridge,
   stopAgentBridge,
   testAiConnection,
@@ -52,6 +55,22 @@ const activeSnippet=computed(()=>{
   if(snippetTab.value==='python')return aiState.agent.pythonOneLiner||'';
   return aiState.agent.universalPrompt||'';
 });
+
+const bulbClass=computed(()=>{
+  if(aiState.health.state==='checking')return 'checking';
+  return aiState.health.connected?'on':'off';
+});
+const healthStatusText=computed(()=>getHealthStatusText());
+
+async function toggleMasterSwitch(){
+  statusText.value='';
+  statusError.value=false;
+  const ok=await setAiEnabled(!aiState.config.aiEnabled);
+  if(!ok&&aiState.lastError){
+    statusError.value=true;
+    statusText.value=aiState.lastError;
+  }
+}
 
 function setMode(mode:AiConnectionMode){
   statusText.value='';
@@ -136,6 +155,27 @@ async function handleCopySnippet(){
 
 <template>
 <div class="ptb-ai-conn" data-ptb-ai-root data-ai-protected="true">
+  <div class="ptb-ai-master-card">
+    <button
+      type="button"
+      role="switch"
+      class="ptb-ai-master-switch"
+      :class="{on:aiState.config.aiEnabled}"
+      :aria-checked="aiState.config.aiEnabled"
+      :aria-label="tr('ai-assistant.master_switch_label')"
+      :disabled="!aiState.config.isConfigured"
+      @click="toggleMasterSwitch"
+    >
+      <span class="ptb-ai-master-knob"/>
+      <span>{{aiState.config.aiEnabled?tr('ai-assistant.master_on'):tr('ai-assistant.master_off')}}</span>
+    </button>
+    <div class="ptb-ai-bulb-row">
+      <span class="ptb-ai-bulb" :class="bulbClass" aria-hidden="true"/>
+      <span class="ptb-ai-bulb-msg">{{healthStatusText}}</span>
+      <button type="button" class="ptb-ai-recheck-btn" :title="tr('ai-assistant.recheck_connection')" :disabled="aiState.health.state==='checking'" @click="checkAiConnection">↻</button>
+    </div>
+  </div>
+
   <div class="ptb-ai-mode-tabs" role="tablist" :aria-label="tr('ai-assistant.connection_mode')">
     <button
       type="button"
@@ -266,6 +306,19 @@ async function handleCopySnippet(){
 
 <style scoped>
 .ptb-ai-conn{display:flex;flex-direction:column;gap:10px;font-size:.9rem}
+.ptb-ai-master-card{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--app)}
+.ptb-ai-master-switch{display:inline-flex;align-items:center;gap:7px;padding:4px 12px 4px 5px;border:1px solid var(--border);border-radius:999px;background:var(--panel);color:var(--muted);cursor:pointer;font-size:.8rem;font-weight:600;transition:all .15s ease}
+.ptb-ai-master-switch.on{border-color:#16a34a;background:rgba(22,163,74,.12);color:#15803d}
+.ptb-ai-master-switch:disabled{opacity:.55;cursor:not-allowed}
+.ptb-ai-master-knob{width:14px;height:14px;border-radius:999px;background:var(--muted)}
+.ptb-ai-master-switch.on .ptb-ai-master-knob{background:#22c55e}
+.ptb-ai-bulb-row{display:flex;align-items:center;gap:7px;min-width:0;flex:1;justify-content:flex-end}
+.ptb-ai-bulb{width:11px;height:11px;border-radius:999px;flex:none;display:inline-block}
+.ptb-ai-bulb.on{background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,.75)}
+.ptb-ai-bulb.off{background:#ef4444;box-shadow:0 0 7px rgba(239,68,68,.65)}
+.ptb-ai-bulb.checking{background:#f59e0b;box-shadow:0 0 7px rgba(245,158,11,.7)}
+.ptb-ai-bulb-msg{font-size:.8rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ptb-ai-recheck-btn{padding:3px 8px;border:1px solid var(--border);border-radius:6px;background:var(--panel);color:var(--text);cursor:pointer;font-size:.8rem}
 .ptb-ai-mode-tabs{display:flex;gap:6px;flex-wrap:wrap}
 .ptb-ai-mode-tabs button{padding:6px 12px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);cursor:pointer;font-weight:600}
 .ptb-ai-mode-tabs button.active{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}

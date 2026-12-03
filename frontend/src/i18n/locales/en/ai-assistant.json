@@ -68,5 +68,20 @@
   "ai-assistant.notice_switched_right": "Switched RIGHT (Takeover): AI can now operate and debug controls under your guidance.",
   "ai-assistant.agent_prompt_queued": "Pushed current context and request to external Agent inbox ({id}). Waiting for Agent reply…",
   "ai-assistant.action_completed_no_text": "Requested software action completed.",
-  "ai-assistant.quick_analyze_prompt": "Using the current module context and screenshot, analyze the phonetic and acoustic phenomena shown in {moduleId} ({moduleTitle}), summarize key measurements, and suggest any useful inspection or tuning tips."
+  "ai-assistant.quick_analyze_prompt": "Using the current module context and screenshot, analyze the phonetic and acoustic phenomena shown in {moduleId} ({moduleTitle}), summarize key measurements, and suggest any useful inspection or tuning tips.",
+  "ai-assistant.master_switch_label": "AI Master Switch (disconnects when OFF, reconnects when ON)",
+  "ai-assistant.master_on": "AI Enabled",
+  "ai-assistant.master_off": "AI Disabled",
+  "ai-assistant.bulb_connected_api": "AI connected ({target} · {ms} ms)",
+  "ai-assistant.bulb_connected_agent": "External Agent connected (Port {port})",
+  "ai-assistant.bulb_waiting_agent": "Bridge ready, waiting for Agent connection (Port {port})",
+  "ai-assistant.bulb_checking": "Checking AI connectivity…",
+  "ai-assistant.bulb_disabled": "AI switch is OFF (disconnected)",
+  "ai-assistant.bulb_unconfigured": "AI not configured yet; OFF & collapsed by default",
+  "ai-assistant.bulb_error": "AI disconnected: {error}",
+  "ai-assistant.recheck_connection": "Recheck AI connectivity",
+  "ai-assistant.enable_requires_config": "Configure a valid AI API or Agent bridge before turning AI ON.",
+  "ai-assistant.notice_disabled_cannot_send": "AI is currently OFF. Turn ON the AI switch or complete setup first.",
+  "ai-assistant.bubble_dormant_tooltip": "AI Phonetic Assistant is collapsed (unconfigured or OFF); click to expand",
+  "ai-assistant.bubble_dormant_label": "AI"
 }

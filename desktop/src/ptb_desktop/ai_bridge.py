@@ -46,8 +46,9 @@ class AiBridge(QObject):
             on_agent_reply=self._on_agent_reply,
             on_action_request=self._on_action_request,
             on_capture_screenshot=self._capture_screenshot_from_any_thread,
+            on_agent_connection_changed=self._on_agent_connection_changed,
         )
-        if cfg.get('agentAutoStart', True):
+        if cfg.get('connectionMode') == 'agent' and cfg.get('aiEnabled') and cfg.get('isConfigured'):
             try:
                 self.agent_server.start()
             except Exception:
@@ -69,6 +70,9 @@ class AiBridge(QObject):
 
     def _on_action_request(self, action_obj: dict[str, Any]) -> None:
         self._emit_event('action_request', action_obj)
+
+    def _on_agent_connection_changed(self, status_obj: dict[str, Any]) -> None:
+        self._emit_event('agent_connection_changed', status_obj)
 
     def _grab_view_png(self) -> dict[str, Any]:
         view = getattr(self.window, 'view', None) if self.window is not None else None
@@ -156,16 +160,90 @@ class AiBridge(QObject):
                     locale = str(args.get('locale') or 'zh-CN')
                     cfg = self.store.save(args)
                     self.agent_server.preferred_port = int(cfg.get('agentPreferredPort', 0))
-                    if cfg.get('agentAutoStart', True) and not self.agent_server.is_running:
-                        self.agent_server.start()
+                    if cfg.get('connectionMode') == 'agent' and cfg.get('aiEnabled') and cfg.get('isConfigured'):
+                        if not self.agent_server.is_running:
+                            self.agent_server.start()
+                    elif not cfg.get('aiEnabled') and self.agent_server.is_running:
+                        self.agent_server.stop()
                     self._emit_ready(request_id, True, self._state_payload(locale))
+                elif action == 'setAiEnabled':
+                    locale = str(args.get('locale') or 'zh-CN')
+                    enabled = bool(args.get('enabled', False))
+                    current_cfg = self.store.public_config()
+                    if enabled and not current_cfg.get('isConfigured'):
+                        self._emit_ready(request_id, False, error='ai_not_configured')
+                        return
+                    cfg = self.store.save({'aiEnabled': enabled})
+                    if not cfg.get('aiEnabled'):
+                        if self.agent_server.is_running:
+                            self.agent_server.stop()
+                        self.setPermissionMode(PERMISSION_ANALYZE_ONLY)
+                    elif cfg.get('connectionMode') == 'agent' and not self.agent_server.is_running:
+                        self.agent_server.start()
+                    state = self._state_payload(locale)
+                    self._emit_event('ai_enabled_changed', {'aiEnabled': bool(cfg.get('aiEnabled'))})
+                    self._emit_ready(request_id, True, state)
+                elif action == 'checkConnection':
+                    cfg = self.store.public_config()
+                    mode = cfg.get('connectionMode', 'api')
+                    if not cfg.get('isConfigured'):
+                        self._emit_ready(request_id, True, {
+                            'state': 'unconfigured',
+                            'connected': False,
+                            'mode': mode,
+                            'error': 'not_configured',
+                        })
+                        return
+                    if not cfg.get('aiEnabled'):
+                        self._emit_ready(request_id, True, {
+                            'state': 'disabled',
+                            'connected': False,
+                            'mode': mode,
+                            'error': 'ai_disabled',
+                        })
+                        return
+                    if mode == 'agent':
+                        if not self.agent_server.is_running:
+                            self.agent_server.start()
+                        probe = self.agent_server.probe_health()
+                        if not probe.get('bridgeHealthy'):
+                            health_state = 'error'
+                            connected = False
+                        elif probe.get('agentConnected'):
+                            health_state = 'connected'
+                            connected = True
+                        else:
+                            health_state = 'waiting_agent'
+                            connected = False
+                        self._emit_ready(request_id, True, {
+                            'state': health_state,
+                            'connected': connected,
+                            'mode': 'agent',
+                            'port': probe.get('port', 0),
+                            'latencyMs': probe.get('latencyMs', 0),
+                            'error': probe.get('error', ''),
+                        })
+                        return
+                    res = self.client.check_health()
+                    self._emit_ready(request_id, True, {
+                        'state': 'connected' if res.get('connected') else 'error',
+                        'connected': bool(res.get('connected')),
+                        'mode': 'api',
+                        'target': res.get('model') or cfg.get('model', ''),
+                        'latencyMs': res.get('latencyMs', 0),
+                        'error': res.get('error', ''),
+                    })
                 elif action == 'testConnection':
                     res = self.client.test_connection(args.get('config') if isinstance(args.get('config'), dict) else None)
                     self._emit_ready(request_id, True, res)
                 elif action == 'chatTurn':
+                    cfg = self.store.public_config()
+                    if not cfg.get('aiEnabled'):
+                        self._emit_ready(request_id, False, error='ai_disabled')
+                        return
                     messages = args.get('messages') if isinstance(args.get('messages'), list) else []
                     context = args.get('context') if isinstance(args.get('context'), dict) else None
-                    include_shot = bool(args.get('includeScreenshot', self.store.public_config().get('sendScreenshot', True)))
+                    include_shot = bool(args.get('includeScreenshot', cfg.get('sendScreenshot', True)))
                     shot_url = str(args.get('screenshotDataUrl') or '')
                     if include_shot and not shot_url:
                         shot = self._capture_screenshot_from_any_thread()
@@ -179,11 +257,16 @@ class AiBridge(QObject):
                     )
                     self._emit_ready(request_id, True, res)
                 elif action == 'startAgentBridge':
+                    self.store.save({'connectionMode': 'agent', 'agentConfigured': True, 'aiEnabled': True})
                     port = args.get('port')
                     self.agent_server.start(int(port) if port is not None else None)
+                    self._emit_event('ai_enabled_changed', {'aiEnabled': True})
                     self._emit_ready(request_id, True, self._state_payload(str(args.get('locale') or 'zh-CN')))
                 elif action == 'stopAgentBridge':
                     self.agent_server.stop()
+                    self.store.save({'aiEnabled': False})
+                    self.setPermissionMode(PERMISSION_ANALYZE_ONLY)
+                    self._emit_event('ai_enabled_changed', {'aiEnabled': False})
                     self._emit_ready(request_id, True, self._state_payload(str(args.get('locale') or 'zh-CN')))
                 elif action == 'rotateAgentToken':
                     self.agent_server.rotate_token()
@@ -196,6 +279,10 @@ class AiBridge(QObject):
                     self.agent_server.update_context(ctx, shot_url or None)
                     self._emit_ready(request_id, True, {'ok': True})
                 elif action == 'enqueueAgentPrompt':
+                    cfg = self.store.public_config()
+                    if not cfg.get('aiEnabled'):
+                        self._emit_ready(request_id, False, error='ai_disabled')
+                        return
                     prompt = str(args.get('prompt') or '')
                     ctx = args.get('context') if isinstance(args.get('context'), dict) else {}
                     shot_url = str(args.get('screenshotDataUrl') or '')
