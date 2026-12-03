@@ -3,6 +3,7 @@ import {tr,bindNativeLocale,isAppLocale} from '../i18n/index.ts';
 import {installPapersChannel,type PapersChannel} from './papers.ts';
 import {ref} from 'vue';
 import {installFeedbackChannel,type FeedbackChannel} from './feedback.ts';
+import {installAiChannel,type AiChannel} from './ai.ts';
 import { browser } from './browser.ts';
 import {installClipboardWriter} from './clipboard.ts';
 import {serialRequests} from './serial-requests.ts';
@@ -24,7 +25,7 @@ import type {Grant} from '../modules/mfa/port.ts';
 import type { HostCapabilities } from './types.ts';
 import type { DirectoryGrant,ResearchFiles,Spectrogram,ResearchTasks } from './research.ts';
 type Bridge={invoke:(body:string,callback:(value:string)=>void)=>void;preview:(id:string,body:string)=>void;previewReady:{connect:(fn:(id:string,body:string)=>void)=>void};task:(id:string,body:string)=>void;taskReady:{connect:(fn:(id:string,body:string)=>void)=>void}};
-declare global {interface Window {qt?:{webChannelTransport:unknown};QWebChannel?:new(transport:unknown,callback:(channel:{objects:{files:Bridge;updates?:UpdatesChannel;papers?:PapersChannel;feedback?:FeedbackChannel}})=>void)=>unknown}}
+declare global {interface Window {qt?:{webChannelTransport:unknown};QWebChannel?:new(transport:unknown,callback:(channel:{objects:{files:Bridge;updates?:UpdatesChannel;papers?:PapersChannel;feedback?:FeedbackChannel;ai?:AiChannel}})=>void)=>unknown}}
 let active:HostCapabilities=browser;
 export let desktopFiles:ResearchFiles|undefined;
 export let desktopSession='';
@@ -36,7 +37,7 @@ export let vocalRequest:((op:string,body?:unknown)=>Promise<unknown>)|undefined;
 export let manualPacksRequest:((action:string,payload:Record<string,unknown>)=>Promise<unknown>)|undefined;
 export async function initializePlatform(){
   if(!window.qt?.webChannelTransport||!window.QWebChannel)return;
-  const bridge=await new Promise<Bridge>((resolve,reject)=>{const timer=setTimeout(()=>reject(uiError(uiMessage('platform.the_desktop_connection_timed_out'))),15000);new window.QWebChannel!(window.qt!.webChannelTransport,channel=>{clearTimeout(timer);installUpdatesChannel(channel.objects.updates);installPapersChannel(channel.objects.papers);installFeedbackChannel(channel.objects.feedback);resolve(channel.objects.files);});});
+  const bridge=await new Promise<Bridge>((resolve,reject)=>{const timer=setTimeout(()=>reject(uiError(uiMessage('platform.the_desktop_connection_timed_out'))),15000);new window.QWebChannel!(window.qt!.webChannelTransport,channel=>{clearTimeout(timer);installUpdatesChannel(channel.objects.updates);installPapersChannel(channel.objects.papers);installFeedbackChannel(channel.objects.feedback);installAiChannel(channel.objects.ai);resolve(channel.objects.files);});});
   const call=<T>(op:string,extra:Record<string,string>={}):Promise<T>=>new Promise((resolve,reject)=>bridge.invoke(JSON.stringify({op,...extra}),text=>{try{const result=JSON.parse(text);if(!result.ok)throw responseError(result.error,result.display);resolve(result.value);}catch(e){reject(e);}}));
   const hello=await call<{kind:string;session:string;api_version:string;tasks?:boolean;integrated_titlebar?:boolean;window_maximized?:boolean;ui_locale?:unknown}>('hello');
   if(hello.kind!=='desktop'||hello.api_version!=='1.1.0'||!hello.session)throw uiError(uiMessage('platform.the_desktop_interface_version_does_not_match'));

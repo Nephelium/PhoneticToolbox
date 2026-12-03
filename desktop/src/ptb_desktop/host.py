@@ -450,6 +450,10 @@ class Workbench(QMainWindow):
         self.feedback_bridge=FeedbackBridge(feedback_root,self,client_info={
             'source':'desktop','version':update_version,'packageKind':kind if frozen else 'source'})
         self.channel.registerObject('feedback',self.feedback_bridge)
+        from .ai_bridge import AiBridge
+        ai_root=updates_root/'ai-qa' if test else user_data_root()/'ai'
+        self.ai_bridge=AiBridge(ai_root,self)
+        self.channel.registerObject('ai',self.ai_bridge)
         if not test:self.papers_bridge.start_maintenance()
         self.page.setWebChannel(self.channel)
         self.page.windowCloseRequested.connect(self.accept_close)
@@ -644,6 +648,7 @@ class Workbench(QMainWindow):
         if hasattr(self,'updates_bridge'):self.updates_bridge.close()
         self.papers_bridge.close()
         self.feedback_bridge.close()
+        if hasattr(self,'ai_bridge'):self.ai_bridge.close()
         self.bridge.tasks.close()
         self.bridge.vocal_files.close();self.vocal.close();self.provider.close();self.service.close();event.accept()
 

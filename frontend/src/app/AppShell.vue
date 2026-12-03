@@ -71,7 +71,17 @@ import {installWebFeedback} from '../platform/feedback-web.ts';
 import FontSettings from '../components/FontSettings.vue';
 import LanguageSwitch from '../components/LanguageSwitch.vue';
 import LanguageSettings from '../components/LanguageSettings.vue';
-import {tr,message,messageRef} from '../i18n/index.ts';
+import AiAssistantBubble from '../components/AiAssistantBubble.vue';
+import AiSettings from '../components/AiSettings.vue';
+import {tr,message,messageRef,locale,setLocale,isAppLocale} from '../i18n/index.ts';
+import {
+  aiState,
+  disposeAiStore,
+  initAiStore,
+  syncCurrentContextToDesktop,
+} from '../ai/store.ts';
+import {setAppStateProvider} from '../ai/context-collector.ts';
+import {setAppControlCallbacks} from '../ai/action-executor.ts';
 import {localized,uiErrorMessage} from '../modules/module-localization.ts';
 import {selectFontOwner} from '../state/fonts.ts';
 import {installPageZoom} from '../state/pageZoom.ts';
@@ -98,8 +108,9 @@ const previewKey=(id:string)=>props.research?researchContext.value.key.replace(/
 const m01=computed(()=>m01State(researchContext.value.key));
 const m10Dirty=ref(false);
 const settingsPage=ref<{save:()=>Promise<boolean>}>(),settingsDirty=ref(false);
-const settingsSections=localized(()=>[{id:'language',label:tr('common.language.label')},{id:'appearance',label:tr('workbench.appearance')},{id:'fonts',label:tr('workbench.fonts')},{id:'icons',label:tr('workbench.icons')},{id:'audio',label:tr('workbench.audio')},{id:'storage',label:tr('workbench.local_storage_and_automatic_cleanup')}] as const);
+const settingsSections=localized(()=>[{id:'language',label:tr('common.language.label')},{id:'appearance',label:tr('workbench.appearance')},{id:'fonts',label:tr('workbench.fonts')},{id:'icons',label:tr('workbench.icons')},{id:'audio',label:tr('workbench.audio')},{id:'ai',label:tr('ai-assistant.settings_tab')},{id:'storage',label:tr('workbench.local_storage_and_automatic_cleanup')}] as const);
 const settingsSection=ref<(typeof settingsSections)[number]['id']>('appearance');
+function openSettingsAi(){settingsSection.value='ai';open('settings');}
 function navigateSettings(event:KeyboardEvent,index:number){
  const offset=event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:0;
  if(!offset&&event.key!=='Home'&&event.key!=='End')return;
@@ -211,6 +222,56 @@ function titleDoubleClick(event:MouseEvent){if(!(event.target as HTMLElement).cl
 function tabKey(event:KeyboardEvent){let n=tabs.value.indexOf(active.value);if(event.key==='ArrowRight')n=(n+1)%tabs.value.length;else if(event.key==='ArrowLeft')n=(n-1+tabs.value.length)%tabs.value.length;else if(event.key==='Home')n=0;else if(event.key==='End')n=tabs.value.length-1;else return;event.preventDefault();open(tabs.value[n]);void nextTick(()=>document.getElementById('tab-'+active.value)?.focus());}
 function beforeUnload(event:BeforeUnloadEvent){if(dirty(m01.value)||tabs.value.some(id=>moduleDirty(id))){event.preventDefault();event.returnValue='';}}
 onMounted(()=>window.addEventListener('beforeunload',beforeUnload));onUnmounted(()=>window.removeEventListener('beforeunload',beforeUnload));
+const aiDiagnostics=ref<string[]>([]);
+function recordAiDiagnostic(entry:string){if(!entry)return;aiDiagnostics.value=[...aiDiagnostics.value.slice(-14),entry];}
+function onAiWindowError(event:ErrorEvent){recordAiDiagnostic(`window.error: ${event.message||'unknown'}`);}
+function onAiRejection(event:PromiseRejectionEvent){recordAiDiagnostic(`unhandledrejection: ${String(event.reason||'unknown')}`);}
+onMounted(()=>{
+ window.addEventListener('error',onAiWindowError);
+ window.addEventListener('unhandledrejection',onAiRejection);
+ setAppStateProvider(()=>({
+  activeId:active.value,
+  activeTitle:tabTitle(active.value),
+  activeTabId:active.value,
+  openTabs:tabs.value.map(id=>({id,title:tabTitle(id)})),
+  theme:theme.value,
+  palette:palette.value,
+  locale:locale.value,
+  permissionMode:aiState.permissionMode,
+  diagnostics:[...(webSettingsError.value?[String(webSettingsError.value)]:[]),...(notice.value?[String(notice.value)]:[]),...aiDiagnostics.value],
+ }));
+ setAppControlCallbacks({
+  openTarget:target=>{
+   const clean=target.trim();
+   const lower=clean.toLowerCase();
+   if(lower==='home'){open('home');return {ok:true,message:'Opened home.'};}
+   if(lower==='settings'){open('settings');return {ok:true,message:'Opened settings.'};}
+   if(lower==='help'){openManual(current.value?.id);return {ok:true,message:'Opened help.'};}
+   const matched=modules.find(m=>m.id.toLowerCase()===lower);
+   if(matched){open(matched.id);return {ok:true,message:`Opened ${matched.id} (${matched.title}).`};}
+   return {ok:false,message:`Unknown target module: ${target}`};
+  },
+  setSetting:async args=>{
+   const applied:string[]=[];
+   if(args.theme==='light'||args.theme==='dark'||args.theme==='system'){theme.value=args.theme;applied.push(`theme=${args.theme}`);}
+   if(args.palette){palette.value=normalizePalette(args.palette);applied.push(`palette=${palette.value}`);}
+   if(args.locale&&isAppLocale(args.locale)){await setLocale(args.locale);applied.push(`locale=${args.locale}`);}
+   if(args.settingsSection){
+    const valid=settingsSections.find(s=>s.id===args.settingsSection);
+    if(valid){settingsSection.value=valid.id;open('settings');applied.push(`settingsSection=${valid.id}`);}
+   }
+   return applied.length?{ok:true,message:`Applied ${applied.join(', ')}.`}:{ok:false,message:'No valid settings specified.'};
+  },
+  getDiagnostics:()=>[...(webSettingsError.value?[String(webSettingsError.value)]:[]),...(notice.value?[String(notice.value)]:[]),...aiDiagnostics.value],
+ });
+ initAiStore();
+});
+watch([active,tabs],()=>syncCurrentContextToDesktop(),{flush:'post'});
+onUnmounted(()=>{
+ window.removeEventListener('error',onAiWindowError);
+ window.removeEventListener('unhandledrejection',onAiRejection);
+ disposeAiStore();
+});
 const modalTitle=computed(()=>({update:updateCheck.value?.candidate?tr('workbench.a_new_version_is_available'):tr('workbench.check_for_updates'),about:tr('workbench.about_phonetictoolbox'),feedback:tr('workbench.feedback'),references:tr('workbench.software_and_academic_acknowledgements'),'font-license':tr('workbench.bundled_font_licenses')}[modal.value]||''));
 </script>
 <template>
@@ -365,6 +426,7 @@ const modalTitle=computed(()=>({update:updateCheck.value?.candidate?tr('workbenc
 <div id="settings-panel-fonts" v-show="settingsSection==='fonts'" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-fonts" tabindex="0"><FontSettings ref="settingsPage" @dirty="settingsDirty=$event"/></div>
 <div id="settings-panel-icons" v-show="settingsSection==='icons'" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-icons" tabindex="0"><IconSettings :active="settingsSection==='icons'"/></div>
 <div id="settings-panel-audio" v-show="settingsSection==='audio'" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-audio" tabindex="0"><AudioSettings/></div>
+<div id="settings-panel-ai" v-show="settingsSection==='ai'" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-ai" tabindex="0"><AiSettings/></div>
 <div id="settings-panel-storage" v-show="settingsSection==='storage'" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-storage" tabindex="0"><StorageSettings v-if="storageAvailable"/><p v-else class="settings-card muted" role="status">{{tr('workbench.local_storage_management_and_automatic_cleanup_are_available_in')}}</p></div>
 </ModuleFrame>
 <HelpPage v-if="tabs.includes('help')" v-show="active==='help'" :active="active==='help'" :target="manualTarget" :request-key="manualRequest" :playback-allowed="!m16Recording&&!m15Focus" :return-label="manualOrigin?tr('workbench.return_to')+tabTitle(manualOrigin):undefined" @return-tool="returnFromManual"/>
@@ -422,6 +484,7 @@ const modalTitle=computed(()=>({update:updateCheck.value?.candidate?tr('workbenc
 <FontLicenses v-else-if="modal==='font-license'"/>
 <MethodReferences v-else-if="modal==='references'" :module-id="referencesId"/>
 </ModalDialog>
+<AiAssistantBubble @open-settings="openSettingsAi"/>
 </template>
 <style scoped>
 .announcement-entry{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;margin-bottom:8px;border:1px solid var(--border);border-radius:var(--radius);background:var(--panel);color:var(--text);text-align:left}.announcement-entry svg{width:18px;height:18px;flex:none}.announcement-entry small{margin-left:auto;min-width:20px;text-align:center;border-radius:12px;background:var(--selected);color:var(--accent)}.app-shell.collapsed .announcement-entry span,.app-shell.collapsed .announcement-entry small{display:none}
