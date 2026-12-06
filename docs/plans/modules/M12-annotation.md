@@ -13,9 +13,9 @@
 ## 现有代码与目标文件
 现有路径均已确认存在；目录内逐函数对应由实施第一步记录，避免把旧类名机械套给新实现。
 
-- [phonetic_toolbox/services/web_praat_server.py](../../../phonetic_toolbox/services/web_praat_server.py)
-- [phonetic_toolbox/gui/resources/web_praat_editor](../../../phonetic_toolbox/gui/resources/web_praat_editor)
-- [phonetic_toolbox/services/io/lip.py](../../../phonetic_toolbox/services/io/lip.py)
+- `phonetic_toolbox/services/web_praat_server.py`
+- `phonetic_toolbox/gui/resources/web_praat_editor`
+- `phonetic_toolbox/services/io/lip.py`
 
 实际实现路径（替代原拟建 state.ts/API module/e2e 路径，使用现有统一宿主和文件能力）：
 

@@ -37,7 +37,7 @@ def verify(bundle, out, natural_manifest=None):
         database, cache = prepare_workspace(out / 'state', bundle / 'backend/migrations')
         reaper = bundle / 'resources/research/reaper.exe'
         if not reaper.exists():
-            reaper = bundle / 'phonetic_toolbox/core/acoustic/reaper.exe'
+            reaper = bundle / 'resources/research/reaper.exe'
         fixture_root = bundle / 'preview-fixtures'
         # Fail with a precise local traceback if the document dependency or
         # its default template is absent from the frozen package.

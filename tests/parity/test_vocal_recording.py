@@ -12,7 +12,6 @@ from phonetic_core.vocal_tract.animation import prepare_animation
 from phonetic_core.vocal_tract.envelope import sequence_envelope, attack_envelope
 from ptb_desktop.vocal_tract.runtime import Runtime
 from ptb_desktop.vocal_tract.files import VocalFiles
-from ptb_desktop.vocal_tract.video import VideoSession
 from ptb_desktop.vocal_tract.audio_output import audition_samples
 
 ROOT=Path(__file__).resolve().parents[2]
@@ -105,7 +104,7 @@ def test_cache_identical_replay_after_stop_and_each_material_edit(runtime):
         f=modified['frames'][0]
         if edit=='curve':modified['pitch_curve']=[[0,180],[1,190]]
         elif edit=='params':f['params'][8]+=.1
-        else:f[edit]={'f0':170,'duration':.3,'lip_width':1.2,'manual_root':True,'name':'renamed','source':{'mode':'whisper'}}[edit]
+        else:f[edit]={'f0':170,'duration':.3,'lip_width':1.2,'manual_root':True,'name':'renamed','source':{'mode':'h'}}[edit]
         result=runtime.invoke('animation/prepare',modified)
         assert not result['cached'],edit
         assert runtime.invoke('animation/prepare',modified)['cached'],edit
@@ -124,8 +123,10 @@ def test_posterior_targets_stop_at_actual_model_wall(runtime):
 
 def test_whisper_compensation_is_audible_and_keeps_closure_quiet(runtime):
     e=runtime.engine
+    # Values an earlier session stored for the retired whisper preset. They are kept as written.
+    whisper={'mode':'whisper','pressure_pa':800.,'opening_mm':.05,'posterior_gap_mm2':4.,'vibration':0.,'audition_gain_db':24.}
     def prepared(preset):
-        f={'params':e.presets[preset],'duration':.5,'source':{'mode':'whisper'}}
+        f={'params':e.presets[preset],'duration':.5,'source':whisper}
         return prepare_animation(e,[f,f],pictures_enabled=False)
     a=prepared('a');tail=a['audition_audio'][-20000:]
     assert np.std(audition_samples(tail,.8,0))>.005
@@ -176,11 +177,3 @@ def test_r5_clear_invalidates_old_prepared_recording(runtime):
         runtime.invoke('animation/audio',{'id':prepared['id']})
     restored=runtime.invoke('animation/prepare',{'frames':frames(runtime)})
     assert not restored['cached'] and restored['id']!=prepared['id']
-
-
-def test_incomplete_video_and_cancel_preserve_target(tmp_path):
-    target=tmp_path/'video.webm';target.write_bytes(b'original')
-    session=VideoSession(target,dict(width=1280,height=720,fps=30,duration=1))
-    with pytest.raises(ValueError,match='不完整'):session.finish()
-    session.cancel();assert target.read_bytes()==b'original'
-    with pytest.raises(ValueError,match='结束'):session.append({'packets':[]})

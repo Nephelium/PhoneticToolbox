@@ -65,3 +65,32 @@ def test_multiple_pause_boundaries_do_not_drift_with_independent_rounding(rate):
     assert len(audio) == round(.3 * rate)
     for start, end in c['silence']:
         assert not np.any(audio[round(start * rate):round(end * rate)])
+
+
+@pytest.mark.parametrize('rate',[16000,44100,48000])
+@pytest.mark.parametrize('duration',[.013,.025,.16713])
+def test_spectral_filter_preserves_sample_locations_and_edge_levels(rate,duration):
+    from phonetic_core.synthesis.klatt.spectral_filter import SpectralFilter
+    signal=np.zeros(round(rate*duration))
+    indices=[0,round(len(signal)*.4),len(signal)-50,len(signal)-1]
+    signal[indices]=[.11,-.24,.35,-.46]
+    zeros=np.zeros_like(signal)
+    result=SpectralFilter(rate).process(signal,zeros,zeros,zeros,zeros)
+    np.testing.assert_allclose(result,signal,rtol=0,atol=1e-11)
+
+
+def test_synthesis_harmonic_slope_uses_same_linear_khz_axis_in_both_directions():
+    from phonetic_core.synthesis.klatt.spectral_filter import SpectralFilter
+    fs=32000
+    time=np.arange(fs//3)/fs
+    fundamental=500.
+    harmonics=np.arange(1,11)*fundamental
+    signal=sum(10**((-3*hz/1000)/20)*np.sin(2*np.pi*hz*time) for hz in harmonics)*.04
+    filt=SpectralFilter(fs)
+    def measure(y):
+        return filt.measure_slope(y,np.array([fundamental,0]),np.array([.12,.16]),np.array([True,False]))
+    measured=measure(signal)
+    assert measured[0]==pytest.approx(-3,abs=.2) and np.isnan(measured[1])
+    def curve(value): return np.full_like(signal,value)
+    result=filt.process(signal,curve(fundamental),curve(4.),curve(-8.),curve(60.))
+    assert measure(result)[0]==pytest.approx(-8,abs=.35)

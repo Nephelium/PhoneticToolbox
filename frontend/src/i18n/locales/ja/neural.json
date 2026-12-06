@@ -1,0 +1,11 @@
+{
+  "modules.neural.processing": "DPDFNet で {name} を処理中。初回はコンポーネントをダウンロードします…",
+  "modules.neural.batch_done": "ノイズ除去済みコピーを {count} 個作成しました",
+  "modules.neural.batch_denoise": "選択した音声のノイズ除去",
+  "modules.neural.cancel_batch": "現在のファイル完了後に中止",
+  "modules.neural.use_denoised": "ノイズ除去済みコピーを使用",
+  "modules.neural.denoise_method": "ノイズ除去方式",
+  "modules.neural.spectral": "スペクトル減算",
+  "modules.neural.model_help": "DPDFNet はノイズ区間を必要としません。初回に CPU コンポーネントとモデルを取得し、その後はオフラインで使用できます。",
+  "modules.neural.missing_copy": "{name} のノイズ除去済みコピーがありません。ノイズ除去を実行するか、コピーの使用を解除してください。"
+}

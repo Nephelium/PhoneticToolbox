@@ -1,3 +1,4 @@
+import {downloadFactoryPack} from './vocal-factory.ts';
 import {joinMessages,uiErrorMessage,messageSnapshot} from '../modules/module-localization.ts';
 import {uiMessage,uiError,localized} from '../modules/module-localization.ts';
 import {tr,messageText,type MessageDescriptor} from '../i18n/index.ts';
@@ -111,8 +112,19 @@ export function webVocalPort(transport:Transport,project:string,storageKey:strin
   return meta;
  }
  const mutations=new Set(['keyframes','presets/save','favorites/save','audio/settings','library/save','library/edit','library/import','speaker/select']);
+ function savedMaleSets(speaker:string) {
+  const source=profile.models?.[speaker]??(speaker==='JD2'?profile:{});
+  if(source.library)return source.library.sets.map((s:any)=>({...s,factory_seeded:!!source.library.factory_seeded}));
+  if(source.presets||source.favorites)return [{id:'default',name:'默认构型',presets:source.presets??[],favorites:source.favorites??['a','i','u','e','o','E','y','2','l','n','t']}];
+  return [];
+ }
  async function persist(op:string,body:any){
   const meta=await hydrate();const next=structuredClone(profile),speaker=profile.speaker||'JD2';
+  if(op==='library/edit'&&body.action==='adapt-male'){
+   const sourceSpeaker=speaker==='W02-2D'?'JD2-2D':'JD2';
+   const source=savedMaleSets(sourceSpeaker).find((s:any)=>s.id===body.id);
+   if(source)body={...body,source_snapshot:{speaker:sourceSpeaker,set:source}};
+  }
   const previousLibrary=await remote('library/load'),previousSequence=await remote('keyframes/load');
   const previousAudio=profile.audio??meta.audio_settings??{volume:.8,gain_db:0,device:'browser'};let applied=false;
   try{
@@ -136,7 +148,10 @@ export function webVocalPort(transport:Transport,project:string,storageKey:strin
  const route=(id:string)=>'vocal/sessions/'+id+'?project_id='+encodeURIComponent(project);
  async function server(op:string,body:any={}){
   if(closed)throw uiError(uiMessage('platform.the_vocal_tract_workspace_is_closed'));
-  session??=transport('POST','vocal/sessions?project_id='+encodeURIComponent(project),{});
+  if(!session){
+   const pending=transport('POST','vocal/sessions?project_id='+encodeURIComponent(project),{}).catch(error=>{if(session===pending)session=null;throw error;});
+   session=pending;
+  }
   const {id}=await session;sessionId=id;return transport('POST',route(id),{op,body});
  }
  async function remote(op:string,body:any={}){
@@ -155,6 +170,11 @@ export function webVocalPort(transport:Transport,project:string,storageKey:strin
  const playbackBody=()=>({position:player.position(),completed:player.completed,playback_generation:streamGeneration});
  const state=(s:any)=>({...s,active:player.active,buffering:player.buffering,mode:player.mode,audio_error:player.error||s.audio_error,...(player.errorDescriptor?{audio_error_display:messageSnapshot(player.errorDescriptor)}:{}),audio:{...s.audio,...player.levels(),underflows:player.underflows,device:tr('platform.browser_audio_output')}});
  async function request(op:string,body:any={}){
+  if(op==='factory/download')return downloadFactoryPack(body.speaker,body.kind);
+  if(op==='animation/clock'){
+   const lead=player.active&&!player.buffering&&player.context?Math.max(0,player.start-player.context.currentTime):null;
+   return {time:player.position(),lead,active:player.active,completed:player.completed,audio_error:player.error};
+  }
   if(op==='profile/recovery'){await readProfile().catch(()=>{});if(recoveryRaw===undefined)throw uiError(uiMessage('platform.no_saved_data_is_available_for_export'));download(recoveryRaw,'声道保存记录-恢复副本.json','application/json');return {saved:true};}
   const starts=['preview','animation/play','audio/test'].includes(op)||op==='live'&&body.active;
   const run=starts?++playGeneration:playGeneration;
@@ -173,6 +193,11 @@ export function webVocalPort(transport:Transport,project:string,storageKey:strin
    }
    return {...meta,host:'web',output_devices:devices,audio_settings:{device:'browser',volume:profile.audio?.volume??.8,gain_db:profile.audio?.gain_db??0}};
   }
+  if(op==='library/male-sets')return serialized(async()=>{
+   await readProfile();
+   const result=await remote(op,body),stored=savedMaleSets(result.speaker);
+   return stored.length?{...result,sets:stored.map((s:any)=>({id:s.id,name:s.name}))}:result;
+  });
   if(op==='document/open'||op==='preset-pack/open'){
    const pack=op==='preset-pack/open',file=await openDocument(pack);if(!file)return {cancelled:true};if(file.size>8_000_000)throw uiError(uiMessage('platform.the_keyframe_file_exceeds_8_mb'));
    return {document:await remote(pack?'preset-pack/validate':'document/validate',JSON.parse((await file.text()).replace(/^\uFEFF/,''))),name:file.name};
@@ -195,7 +220,10 @@ export function webVocalPort(transport:Transport,project:string,storageKey:strin
    body={...body,device:'browser'};
   }
   if(['heartbeat','status','animation/frame','audio/monitor'].includes(op))body={...body,...playbackBody()};
-  if(op==='speaker/select'){++playGeneration;player.stop();}
+  if(op==='speaker/select'){
+   ++playGeneration;player.stop();
+   player.completed=false;player.positionAtStop=0;
+  }
   let result=mutations.has(op)?await serialized(()=>persist(op,body)):
    ['keyframes/load','presets/load','favorites/load','library/load'].includes(op)?await serialized(()=>remote(op,body)):await remote(op,body);
   if(closed)throw uiError(uiMessage('platform.the_vocal_tract_workspace_is_closed'));

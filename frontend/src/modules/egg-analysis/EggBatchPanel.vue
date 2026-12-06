@@ -20,8 +20,8 @@ const settings=ref({...props.config}),selected=ref(props.files.map(f=>f.id));con
       <label><input v-model="settings.flip_channels" type="checkbox"/>{{tr('modules.egg-analysis.swap_egg_audio_channels')}}</label>
       <label><input v-model="settings.generate_images" type="checkbox"/>{{tr('modules.egg-analysis.also_export_three_images')}}</label>
       <label><input v-model="settings.keep_praat_f0" type="checkbox"/>Praat F0</label>
-      <label><input v-model="settings.keep_gci_f0" type="checkbox"/>GCI F0</label>
-      <label :title="tr('modules.egg-analysis.audio_reaper_search_range_30_800_hz')"><input v-model="settings.keep_reaper_f0" type="checkbox"/>REAPER F0</label>
+      <label><input v-model="settings.keep_gci_f0" type="checkbox"/>EGG F0 (Praat)</label>
+      <label :title="tr('modules.egg-analysis.audio_reaper_search_range_30_800_hz')"><input v-model="settings.keep_reaper_f0" type="checkbox"/>REAPER F0</label><label title="46.875–2093.75 Hz · 16 ms"><input v-model="settings.keep_swift_f0" type="checkbox"/>SwiftF0</label>
     </div><label class="batch-silence">{{tr('modules.egg-analysis.silence_threshold')}}<input v-model.number="settings.silence_threshold" type="number" min="0" max="1" step=".001"/></label>
     <p class="hint">{{tr('modules.egg-analysis.20_ms_mean_absolute_amplitude_masking_csv_only_batch')}}</p></section>
   </fieldset>

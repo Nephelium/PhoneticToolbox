@@ -32,7 +32,6 @@ def enhance(audio,sr,config):
 
 def reconstruct(gray, config):
     from phonetic_core.spec2wav.adaptive import reconstruct_calibrated, auto_gain
-    from vocoder_child import synthesize
     applied=dict(config)
     # Prediction is supplied by the application's built-in NumPy model.
     if config.get('auto_parameters',False):raise ValueError('invalid_spectrogram_config')

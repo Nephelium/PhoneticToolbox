@@ -81,11 +81,18 @@ class AcousticBatches:
         if row['cancel_requested'] or pending is None:
             tx.execute(f'UPDATE {self.table("batches")} SET closed_at=?,updated_at=? WHERE id=?',(now,now,row['id']))
             return
+        if self.jobs.postgres and getattr(getattr(self.jobs.files,'storage',None),'workspaces',None) is not None:
+            ws=tx.execute('''SELECT w.state,w.expires_at FROM ptb_web.workspaces w
+                JOIN ptb_web.workspace_projects p ON p.workspace_id=w.id
+                WHERE p.project_id=?''',(row['project_id'],)).fetchone()
+            if ws and (ws['state']!='active' or ws['expires_at']<=now):
+                tx.execute(f'UPDATE {self.table("batches")} SET cancel_requested=true,closed_at=?,updated_at=? WHERE id=?',(now,now,row['id']))
+                return
         common=json.loads(row['config_snapshot']);inputs=json.loads(pending['input_snapshot'])
         key=f'm01-{row["id"]}-{pending["ordinal"]}-{pending["attempt"]}'
         source_error=None
         try:resolved=self.resources.validate_batch_input(tx,str(row['owner_id']),str(row['project_id']),inputs,now)
-        except (JobError,ValueError) as exc:
+        except (JobError,ValueError):
             resolved=[];source_error='input_unavailable'
         # Resource implementations normalize source failures into JobError above.
         snapshot=dict(operation=row['operation'],project_id=str(row['project_id']),retry_of=None,
@@ -170,6 +177,7 @@ class AcousticBatches:
                 if existing['request_hash']!=digest:raise JobError('idempotency_conflict')
                 return public(dict(existing))
             if self.jobs.capacity_used(tx,owner)>=1000:raise JobError('job_limit_reached')
+            self.jobs.check_web_queue(tx,owner)
             item=tx.execute(f'SELECT * FROM {self.table("items")} WHERE child_job_id=?',(job_id,)).fetchone()
             if not item or item['attempt']>=99:raise JobError('job_not_current')
             batch=self._row(tx,item['batch_id'],owner)

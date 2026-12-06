@@ -104,7 +104,7 @@ class LocalRetention:
 
     def status(self, *, now=None):
         now = time.time() if now is None else now
-        with self.files.batch_transaction() as tx:
+        with self.files.batch_transaction():
             state = self.files.state; value = self._load(state)
             before=canonical(value)
             self._observe(state, value, now)

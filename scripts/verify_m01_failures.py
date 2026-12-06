@@ -31,7 +31,7 @@ def main():
         ('empty',{'audio':wav(0)},'no_parameter_frames'),
         ('long',{'audio':wav(2_000_001)},'analysis_sample_limit'),
         ('good',{'audio':raw},None)]
-    options=dict(local_files_root=cache,reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe')
+    options=dict(local_files_root=cache,reaper_binary=ROOT/'resources/research/reaper.exe')
     rows=[];batch_ids=[]
     with LocalService(ROOT/'output/validation/p06/local-state.sqlite3',**options) as service:
         try:

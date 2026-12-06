@@ -1,5 +1,4 @@
 import numpy as np
-import sys
 
 # Use pure NumPy implementations to avoid PyInstaller issues with scipy.signal
 # scipy.signal.stft/istft can cause crashes in packaged executables
@@ -15,8 +14,10 @@ def _numpy_stft(x, fs, nperseg, noverlap, nfft, window='hann'):
         win = np.ones(nperseg)
     
     # Pad signal
-    pad_len = nfft // 2
-    x_padded = np.pad(x, (pad_len, pad_len), mode='reflect')
+    pad_len = nperseg // 2
+    # Anchor frame zero at original sample zero and include the final partial hop.
+    right_pad = nperseg - pad_len + (-len(x)) % hop
+    x_padded = np.pad(x, (pad_len, right_pad), mode='reflect')
     
     # Calculate number of frames
     num_frames = 1 + (len(x_padded) - nperseg) // hop
@@ -66,29 +67,7 @@ def _numpy_istft(Zxx, fs, nperseg, noverlap, nfft, window='hann'):
         x[start:start + nperseg] += frame
         window_sum[start:start + nperseg] += win ** 2
     
-    # Normalize by window sum (COLA condition)
-    # For Hann window with 75% overlap, the sum of squared windows should be ~0.375 * nperseg / hop
-    # We need to normalize to preserve original amplitude
-    
-    # Calculate the expected COLA normalization factor
-    # For proper COLA, sum(win^2) over overlapping windows should be constant
-    # The theoretical value for Hann window is: sum(win^2) / hop ≈ 1.5 for 75% overlap
-    
-    # Find the stable region (middle part where overlap-add is complete)
-    stable_start = nperseg
-    stable_end = max(stable_start + 1, output_len - nperseg)
-    
-    if stable_end > stable_start:
-        # Use the median of window_sum in stable region as normalization factor
-        stable_window_sum = window_sum[stable_start:stable_end]
-        norm_factor = np.median(stable_window_sum)
-        if norm_factor > 1e-10:
-            x = x / norm_factor
-    else:
-        # Fallback: normalize by window_sum directly
-        window_sum = np.maximum(window_sum, 1e-10)
-        x = x / window_sum
-    
+    np.divide(x, window_sum, out=x, where=window_sum > 0)
     return None, x
 
 def _numpy_uniform_filter1d(arr, size):
@@ -151,32 +130,44 @@ class SpectralFilter:
         
         return audio * gain_smooth
 
-    def apply_shimmer(self, audio, shimmer_arr):
+    def apply_shimmer(self, audio, shimmer_arr, f0_arr=None, seed=0):
         """
         Apply Shimmer as Amplitude Modulation (Post-processing).
         shimmer_arr: Array of shimmer values in %.
+        f0_arr: Optional F0 contour (Hz) for glottal-cycle-synchronous modulation.
+        seed: Fixed PRNG seed for deterministic output.
         """
-        if len(audio) == 0:
+        n = len(audio)
+        if n == 0 or len(shimmer_arr) == 0:
             return audio
-        if len(shimmer_arr) == 0:
-            return audio
-            
-        if len(audio) != len(shimmer_arr):
-            # Resize shimmer_arr
+
+        if len(shimmer_arr) != n:
             if len(shimmer_arr) < 2:
-                shimmer_arr = np.full(len(audio), shimmer_arr[0] if len(shimmer_arr) > 0 else 0.0)
+                shimmer_arr = np.full(n, shimmer_arr[0] if len(shimmer_arr) > 0 else 0.0)
             else:
                 x_old = np.linspace(0, 1, len(shimmer_arr))
-                x_new = np.linspace(0, 1, len(audio))
+                x_new = np.linspace(0, 1, n)
                 shimmer_arr = _numpy_interp1d(x_old, shimmer_arr, x_new)
-            
-        # Noise generator: Uniform [-1, 1]
-        noise = np.random.uniform(-1.0, 1.0, size=len(audio))
-        
-        # Modulation: 1 + (noise * percentage / 100)
-        # Shimmer is usually mean abs diff, but for synthesis we use it as modulation depth.
+
+        rng = np.random.default_rng(seed)
+        if f0_arr is not None and len(f0_arr) > 0:
+            if len(f0_arr) != n:
+                if len(f0_arr) < 2:
+                    f0_arr = np.full(n, float(f0_arr[0]))
+                else:
+                    x_old = np.linspace(0, 1, len(f0_arr))
+                    x_new = np.linspace(0, 1, n)
+                    f0_arr = _numpy_interp1d(x_old, f0_arr, x_new)
+            safe_f0 = np.where(np.isfinite(f0_arr) & (f0_arr > 0.0), np.clip(f0_arr, 40.0, 600.0), 120.0)
+            phase = np.cumsum(safe_f0 / float(self.fs))
+            num_cycles = int(np.ceil(float(phase[-1]))) + 1
+            cycle_knots = np.arange(num_cycles + 1, dtype=np.float64)
+            cycle_gains = rng.uniform(-1.0, 1.0, size=cycle_knots.size)
+            noise = np.interp(phase, cycle_knots, cycle_gains)
+        else:
+            noise = rng.uniform(-1.0, 1.0, size=n)
+
         mod = 1.0 + noise * (shimmer_arr / 100.0)
-        
         return audio * mod
 
     def apply_jitter(self, audio, jitter_arr, f0_arr):
@@ -252,7 +243,7 @@ class SpectralFilter:
             audio: 1D numpy array of waveform.
             f0_contour: 1D array of F0 values (time-aligned with STFT frames ideally, or sampled).
             h1h2_contour: 1D array of target H1-H2 values (dB).
-            slope_contour: 1D array of target Slope values (dB).
+            slope_contour: 1D array of target harmonic slope (dB/kHz).
             hnr_contour: 1D array of HNR parameter values (dB).
             
         Returns:
@@ -294,7 +285,7 @@ class SpectralFilter:
         
         # Input contours are likely sample-wise (len = len(audio))
         # We pick values at frame centers
-        frame_indices = (t_frames * self.fs).astype(int)
+        frame_indices = np.rint(t_frames * self.fs).astype(int)
         
         # Ensure contours are long enough - resize if needed
         def safe_index(contour, indices):
@@ -314,7 +305,8 @@ class SpectralFilter:
         # Modify frames
         for i in range(num_frames):
             f0 = f0_frames[i]
-            if f0 <= 0: continue # Skip unvoiced/silence processing if F0 is invalid
+            if not np.isfinite(f0) or f0 <= 0:
+                continue  # Skip unvoiced/silence processing if F0 is invalid
             
             curr_log_mag = log_mag[:, i]
             
@@ -358,70 +350,15 @@ class SpectralFilter:
                     ratio = 1.0 - (dist / (0.3 * f0))
                     h1h2_gain_mask[mask_trans] = required_gain * ratio
             
-            # --- 2. Spectral Slope Adjustment ---
-            # Regression on harmonics -> Current Slope
-            # Diff = Target - Current
-            # Mask = Diff * freq
-            
-            # Identify harmonics
-            # We can use peaks near n*F0
-            harmonics_freqs = []
-            harmonics_mags = []
-            
-            n = 1
-            while True:
-                target_f = n * f0
-                if target_f > freqs[-1] or target_f > 5000: # Limit to 5k for regression? 
-                    # User says "adjustment... linear change cutoff at 5000Hz".
-                    # Regression should probably use valid harmonics up to some point.
-                    # Let's use up to 4000-5000Hz for estimation.
-                    break
-                
-                pidx = self._find_peak(curr_log_mag, freqs, target_f, search_ratio=0.15)
-                if pidx is not None:
-                    harmonics_freqs.append(freqs[pidx])
-                    harmonics_mags.append(curr_log_mag[pidx])
-                n += 1
-            
+            # Legacy curves target dB/kHz up to 5 kHz, with half the tilt above,
+            # bounded within the internal Klatt 10 kHz Nyquist ceiling.
+            current_slope = self._harmonic_slope(curr_log_mag, freqs, f0)
             slope_gain_mask = np.zeros_like(freqs)
-            
-            if len(harmonics_freqs) >= 2:
-                # Linear regression: Mag = Slope * Freq + Intercept
-                # Freq in Hz? Or kHz? Usually dB/kHz is easier to read.
-                # Let's use kHz for numerical stability and common units.
-                x = np.array(harmonics_freqs) / 1000.0
-                y = np.array(harmonics_mags)
-                
-                A = np.vstack([x, np.ones(len(x))]).T
-                m, c = np.linalg.lstsq(A, y, rcond=None)[0]
-                
-                current_slope = m # dB/kHz
-                
-                # Target Slope from parameter
-                # Assuming parameter is also dB/kHz? 
-                # If parameter range is -50 to 20, dB/kHz fits well (e.g. -6dB/oct is ~-20dB/dec ~ -6dB/oct).
-                # Spectral tilt is often negative.
-                target_slope = slope_frames[i] 
-                
-                slope_diff = target_slope - current_slope # dB/kHz
-                
-                # Construct mask
-                # "adjustment increases linearly with frequency... cutoff at 5000Hz"
-                # Updated logic:
-                # 0-5000Hz: Adjustment(f) = slope_diff * (f / 1000.0)
-                # >5000Hz: Adjustment(f) = Adj(5000) + (slope_diff / 2) * ((f - 5000) / 1000.0)
-                
-                mask_low = freqs <= 5000
-                mask_high = freqs > 5000
-                
-                # 0-5000Hz
-                slope_gain_mask[mask_low] = slope_diff * (freqs[mask_low] / 1000.0)
-                
-                # >5000Hz
-                adj_5k = slope_diff * (5000.0 / 1000.0)
-                slope_gain_mask[mask_high] = adj_5k + (slope_diff / 2.0) * ((freqs[mask_high] - 5000.0) / 1000.0)
-                
-            
+            if np.isfinite(current_slope) and np.isfinite(slope_frames[i]):
+                bounded_freqs = np.minimum(freqs, 10000.0)
+                effective_khz = (np.minimum(bounded_freqs, 5000) + 0.5 * np.maximum(bounded_freqs - 5000, 0)) / 1000
+                slope_gain_mask = (slope_frames[i] - current_slope) * effective_khz
+
             # --- 3. HNR Adjustment ---
             # Parameter range: -70 (clean) to -10 (noisy)
             # We map this to a gain boost for the gaps.
@@ -485,7 +422,7 @@ class SpectralFilter:
             
             
             # --- Apply All Gains ---
-            total_gain = h1h2_gain_mask + slope_gain_mask + hnr_gain_mask
+            total_gain = np.clip(h1h2_gain_mask + slope_gain_mask + hnr_gain_mask, -80.0, 80.0)
             
             # Update magnitude
             new_log_mag = curr_log_mag + total_gain
@@ -500,13 +437,42 @@ class SpectralFilter:
         
         _, audio_rec = _numpy_istft(Zxx_new, self.fs, nperseg, noverlap, nfft, window='hann')
         
-        # Match length
-        if len(audio_rec) > len(audio):
-            audio_rec = audio_rec[:len(audio)]
-        elif len(audio_rec) < len(audio):
-            audio_rec = np.pad(audio_rec, (0, len(audio) - len(audio_rec)))
-            
-        return audio_rec
+        start = nperseg // 2
+        return audio_rec[start:start + len(audio)]
+
+    def _harmonic_slope(self, log_mag, freqs, f0):
+        """Fit harmonic peak levels against kHz using the Klatt control's band."""
+        if not np.isfinite(f0) or f0 <= 0:
+            return np.nan
+        limit = min(5000., freqs[-1])
+        harmonics = f0 * np.arange(1, int(limit / f0) + 1)
+        peaks = [self._find_peak(log_mag, freqs, hz, search_ratio=0.15) for hz in harmonics]
+        indices = [index for index in peaks if index is not None]
+        if len(indices) < 2:
+            return np.nan
+        x = freqs[indices] / 1000.
+        x = x - x.mean()
+        variance = x @ x
+        return float(x @ log_mag[indices] / variance) if variance > 0 else np.nan
+
+    def measure_slope(self, audio, f0, times, voiced):
+        """Measure the synthesis control on the extraction grid; invalid frames stay NaN."""
+        result = np.full(len(times), np.nan)
+        if not len(audio):
+            return result
+        size = int(0.025 * self.fs)
+        nfft = 1 << (size - 1).bit_length()
+        padded = np.pad(audio, (size // 2, size - size // 2), mode='reflect')
+        window = np.hanning(size)
+        freqs = np.fft.rfftfreq(nfft, 1 / self.fs)
+        for i in np.flatnonzero(voiced):
+            center = round(times[i] * self.fs)
+            if not 0 <= center < len(audio):
+                continue
+            magnitude = np.abs(np.fft.rfft(padded[center:center + size] * window, n=nfft))
+            if magnitude.max() > 0:
+                result[i] = self._harmonic_slope(20 * np.log10(magnitude + 1e-10), freqs, f0[i])
+        return result
 
     def _find_peak(self, log_mag, freqs, target_f, search_ratio=0.1):
         """
@@ -517,13 +483,8 @@ class SpectralFilter:
         f_min = target_f - delta
         f_max = target_f + delta
         
-        # Indices
-        mask = (freqs >= f_min) & (freqs <= f_max)
-        if not np.any(mask):
+        left = int(np.searchsorted(freqs, f_min, side='left'))
+        right = int(np.searchsorted(freqs, f_max, side='right'))
+        if left >= right:
             return None
-            
-        indices = np.where(mask)[0]
-        # Find max in this region
-        sub_mag = log_mag[indices]
-        argmax = np.argmax(sub_mag)
-        return indices[argmax]
+        return left + int(np.argmax(log_mag[left:right]))

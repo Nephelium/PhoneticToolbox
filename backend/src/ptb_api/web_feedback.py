@@ -31,7 +31,7 @@ class WebFeedbackGateway:
         except HTTPError as exc:
             try:code=json.loads(exc.read(4096)).get('detail')
             except ValueError:code=None
-            safe={'invalid_image','invalid_message','message_key_conflict','message_rate_limited','conversation_budget','invalid_mail_preference'}
+            safe={'invalid_image','invalid_message','message_key_conflict','message_rate_limited','conversation_budget','attachment_budget','invalid_mail_preference','invalid_request'}
             raise HTTPException(exc.code if code in safe else 503,code if code in safe else 'feedback_service_unavailable') from None
         except (OSError,URLError,ValueError):raise HTTPException(503,'feedback_service_unavailable') from None
 

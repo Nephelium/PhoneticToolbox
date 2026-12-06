@@ -4,7 +4,8 @@ import {tint} from './theme.js';
 import {zoomMonitor,monitorRange,monitorTimeLabel,waveformLimit} from './monitor-view.mjs';
 export function setupMonitor(post,isClosed){
   const $=id=>document.getElementById(id);let latest=null,pending=false,visible=false,lastKey='',active=true,outputGeneration,requestKey='';
-  document.addEventListener('m10-output-state',event=>{if(active&&!event.detail.active)requestKey='';active=event.detail.active;outputGeneration=event.detail.generation;});
+  const onOutputState=event=>{if(active&&!event.detail.active)requestKey='';active=event.detail.active;outputGeneration=event.detail.generation;};
+  document.addEventListener('m10-output-state',onOutputState);
   const panel=$('monitorPanel'),home=$('monitorHome'),dialog=$('monitorDialog');
   let view={span:+$('monitorSeconds').value,lag:0};
   function resetZoom(){view={span:+$('monitorSeconds').value,lag:0};lastKey='';draw();poll();}
@@ -23,7 +24,7 @@ export function setupMonitor(post,isClosed){
   $('monitorCollapse').onclick=()=>select('acoustics');
   $('monitorExpand').onclick=()=>{dialog.querySelector('.monitor-dialog-body').append(panel);dialog.showModal();draw();};
   $('monitorClose').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{home.append(panel);draw();});
-  $('monitorStop').onclick=async()=>{if(!$('stopFrames').disabled)$('stopFrames').click();try{await post('deactivate');}catch(e){bindText($('monitorStatus'),()=>join(()=>msg("modules.vocal-tract-frame.text.stop_failed_165"),()=>e.message));}};
+  $('monitorStop').onclick=async()=>{try{await post('deactivate');}catch(e){bindText($('monitorStatus'),()=>join(()=>msg("modules.vocal-tract-frame.text.stop_failed_165"),()=>e.message));}};
   $('monitorSeconds').onchange=resetZoom;
   $('monitorAmplitude').onchange=draw;
   for(const id of ['monitorWindow','monitorHop'])$(id).onchange=()=>{lastKey='';poll();};
@@ -78,6 +79,7 @@ export function setupMonitor(post,isClosed){
     }catch(e){bindText($('monitorStatus'),()=>join(()=>msg("modules.vocal-tract-frame.text.analysis_not_updated_189"),()=>e.message));}finally{pending=false;}
   }
   document.addEventListener('m10-theme',draw);
-  onLocaleChange(()=>{if(!latest?.spectrogram?.length)draw();}); // Empty-state label only; retain cached spectra.
-  new ResizeObserver(draw).observe(panel);setInterval(poll,180);select('acoustics');
+  const stopLocale=onLocaleChange(()=>{if(!latest?.spectrogram?.length)draw();}); // Empty-state label only; retain cached spectra.
+  const observer=new ResizeObserver(draw);observer.observe(panel);const timer=setInterval(poll,180);select('acoustics');
+  return {dispose(){clearInterval(timer);observer.disconnect();document.removeEventListener('m10-output-state',onOutputState);document.removeEventListener('m10-theme',draw);if(typeof stopLocale==='function')stopLocale();}};
 }

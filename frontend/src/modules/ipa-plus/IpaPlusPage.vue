@@ -3,7 +3,7 @@ import {ipaTextFilename} from './filename.ts';
 import {uiErrorMessage as displayErrorValue} from '../module-localization.ts';
 
 import {tr,message as localizedMessage,messageRef} from '../../i18n/index.ts';
-import {useWebSettings,settingsFields} from '../../state/web-settings.ts';
+import {useWebSettings,settingsFields,applyingWebSettings} from '../../state/web-settings.ts';
 import {syncNumberInput} from '../../design/numeric-input.ts';
 import AppIcon from '../../components/AppIcon.vue';
 import {computed,nextTick,onBeforeUnmount,onMounted,reactive,ref,watch} from 'vue';
@@ -12,7 +12,8 @@ import ModuleToolbar from '../../components/ModuleToolbar.vue';
 import ModuleStatus from '../../components/ModuleStatus.vue';
 import ChartView from './ChartView.vue';
 import SymbolDetails from './SymbolDetails.vue';
-import SymbolPlayback from './SymbolPlayback.vue';
+import ReferencePlayback from './ReferencePlayback.vue';
+import ModalDialog from '../../components/ModalDialog.vue';
 import {placeHover,type HoverTarget} from './hover-position.ts';
 import {catalog,systems} from './catalog.ts';
 import {EditorHistory,insertSymbol} from './editor.ts';
@@ -46,7 +47,7 @@ const selectedCodes=computed(()=>{
   return points.join(' ');
 });
 watch(dirty,v=>emit('dirty',v),{immediate:true});
-function changed(){if(!loaded.value)return;dirty.value=true;clearTimeout(saveTimer);if(!blocked.value)saveTimer=setTimeout(()=>void save(),450);}
+function changed(){if(!loaded.value||applyingWebSettings(props.stateKey))return;dirty.value=true;clearTimeout(saveTimer);if(!blocked.value)saveTimer=setTimeout(()=>void save(),450);}
 watch(()=>[draft.system,draft.introductions,draft.textSize,draft.editorHeight],changed);
 watch(()=>draft.introductions,clearHover);
 watch(()=>props.active,value=>{if(!value){clearHover();playing.value=false;}});
@@ -75,7 +76,7 @@ function keydown(event:KeyboardEvent){
 function beforeInput(event:InputEvent){if(event.inputType==='historyUndo'||event.inputType==='historyRedo'){event.preventDefault();event.stopPropagation();event.inputType==='historyUndo'?undo():redo();}}
 function activate(entry:SymbolEntry){
   if(playOnClick.value){
-   const preserved=snapshot();selected.value=entry;detailsOpen.value=true;playing.value=true;playRequest.value++;clearHover();
+   const preserved=snapshot();selected.value=entry;detailsOpen.value=false;playing.value=true;playRequest.value++;clearHover();
    // Native WebEngine can reset textarea selection when the media panel mounts.
    void nextTick(()=>{draft.start=preserved.start;draft.end=preserved.end;editor.value?.setSelectionRange(preserved.start,preserved.end);});return;
   }
@@ -145,7 +146,7 @@ useWebSettings(props.stateKey,{...settingsFields(draft,['system','introductions'
 </script>
 <template>
  <ModuleFrame :label="tr('modules.ipa-plus.text.79bb75c4a4e7')" class="ipa-plus-page" :style="{'--m17-font-size':draft.textSize+'px'}" fit>
-  <template #toolbar><ModuleToolbar :label="tr('modules.ipa-plus.text.4a89e0135494')"><div class="m17-tabs" role="group" :aria-label="tr('modules.ipa-plus.text.3eb3ed6e05cd')"><button v-for="system in systems" :key="system.id" type="button" :aria-pressed="draft.system===system.id" :class="{primary:draft.system===system.id}" @click="draft.system=system.id;hovered=undefined">{{system.label}}</button></div><input v-model="query" class="m17-search" :aria-label="tr('modules.ipa-plus.text.1508528b129b')" :placeholder="tr('modules.ipa-plus.text.e031d718828f')"><label class="m17-size-control">{{tr('modules.ipa-plus.text.f71561b5af0a')}} <input v-model.lazy.number="textSizeInput" @change="syncNumberInput($event,textSizeInput)" type="number" min="18" max="54" step="1" :aria-label="tr('modules.ipa-plus.text.4dbb035fe149')"></label><label class="m17-toggle"><input v-model="draft.introductions" type="checkbox">{{tr('modules.ipa-plus.text.c7939737e6ae')}}</label><label class="m17-toggle m17-toggle-unavailable" :title="tr('modules.ipa-plus.text.fd30e8f09aa8')"><input v-model="playOnClick" type="checkbox" disabled>{{tr('modules.ipa-plus.text.864ead58a317')}}</label><template #actions><button type="button" @click="helpOpen=!helpOpen">{{tr('modules.ipa-plus.text.a57cfcb8428d')}}</button><button type="button" @click="emit('references')"><AppIcon name="book"/>{{tr('modules.ipa-plus.text.7eaa43419522')}}</button></template></ModuleToolbar></template>
+  <template #toolbar><ModuleToolbar :label="tr('modules.ipa-plus.text.4a89e0135494')"><div class="m17-tabs" role="group" :aria-label="tr('modules.ipa-plus.text.3eb3ed6e05cd')"><button v-for="system in systems" :key="system.id" type="button" :aria-pressed="draft.system===system.id" :class="{primary:draft.system===system.id}" @click="draft.system=system.id;hovered=undefined">{{system.label}}</button></div><input v-model="query" class="m17-search" :aria-label="tr('modules.ipa-plus.text.1508528b129b')" :placeholder="tr('modules.ipa-plus.text.e031d718828f')"><label class="m17-size-control">{{tr('modules.ipa-plus.text.f71561b5af0a')}} <input v-model.lazy.number="textSizeInput" @change="syncNumberInput($event,textSizeInput)" type="number" min="18" max="54" step="1" :aria-label="tr('modules.ipa-plus.text.4dbb035fe149')"></label><label class="m17-toggle"><input v-model="draft.introductions" type="checkbox">{{tr('modules.ipa-plus.text.c7939737e6ae')}}</label><label class="m17-toggle"><input v-model="playOnClick" type="checkbox">{{tr('modules.ipa-plus.text.864ead58a317')}}</label><template #actions><button type="button" @click="helpOpen=!helpOpen">{{tr('modules.ipa-plus.text.a57cfcb8428d')}}</button><button type="button" @click="emit('references')"><AppIcon name="book"/>{{tr('modules.ipa-plus.text.7eaa43419522')}}</button></template></ModuleToolbar></template>
   <div ref="page" class="m17-body" :data-font-ready="fontReady" :data-loaded="loaded">
    <ModuleStatus v-if="fontError" kind="error" :message="fontError"/>
    <ModuleStatus v-if="error" kind="error" :message="error"><button class="primary" type="button" @click="forkDraft">{{tr('modules.ipa-plus.text.8d0eb8782a94')}}</button></ModuleStatus>
@@ -157,7 +158,8 @@ useWebSettings(props.stateKey,{...settingsFields(draft,['system','introductions'
    <div class="m17-editor-area" :style="{height:draft.editorHeight+'px'}"><textarea ref="editor" :value="draft.text" class="m17-editor m17-ipa" :style="{fontSize:draft.textSize+'px'}" :aria-label="tr('modules.ipa-plus.text.bf6f767d83cc')" spellcheck="false" autocomplete="off" autocapitalize="off" :disabled="!loaded" :placeholder="tr('modules.ipa-plus.text.6cd087f49d34')" @input="input" @select="captureSelection" @keyup="captureSelection" @pointerup="captureSelection" @blur="captureSelection" @keydown="keydown" @beforeinput="beforeInput" @compositionstart="compositionStart" @compositionend="compositionEnd"/></div>
    <div class="m17-editor-toolbar"><button type="button" class="primary" @click="copyAll">{{tr('modules.ipa-plus.text.75c393923f87')}}</button><button type="button" @click="selectAll">{{tr('modules.ipa-plus.text.3a5040b68abf')}}</button><button type="button" :disabled="!canUndo" @click="undo">{{tr('modules.ipa-plus.text.926a50b98ece')}}</button><button type="button" :disabled="!canRedo" @click="redo">{{tr('modules.ipa-plus.text.03717b6f1070')}}</button><button class="primary" type="button" @click="exportText">{{tr('modules.ipa-plus.text.5dd6704c1e9a')}}</button><button type="button" :disabled="!draft.text" @click="clear">{{tr('modules.ipa-plus.text.1ef3de06b32e')}}</button><span class="m17-save-state" role="status">{{!loaded?tr('modules.ipa-plus.text.97ddb9bc838a'):dirty?tr('modules.ipa-plus.text.ce2e52454c5f'):tr('modules.ipa-plus.text.dbd49f29603d')}}</span></div>
    <div class="m17-status" role="status"><span>{{notice||tr('modules.ipa-plus.text.7f471c4d1c3f',{v0:Array.from(draft.text).length,v1:fontReady?tr('modules.ipa-plus.text.d142bcb1226c'):tr('modules.ipa-plus.text.498023064041')})}}</span><code v-if="draft.end>draft.start&&selectedCodes">{{selectedCodes}}</code><span v-if="suspicious.length">{{tr('modules.ipa-plus.text.0259eebf57c8')}} {{suspicious.length}} {{tr('modules.ipa-plus.text.e3651f462d02')}}{{suspicious.slice(0,4).map(c=>tr('modules.ipa-plus.text.aa94f28ad11b',{v0:c.code,v1:c.position})).join('、')}}</span></div>
-   <aside v-if="detailsOpen&&selected" class="m17-detail-panel" :aria-label="tr('modules.ipa-plus.text.920cc94666ac')"><div class="m17-panel-actions"><button type="button" @click="activate(selected)">{{playOnClick?tr('modules.ipa-plus.text.b325ea00e74b'):tr('modules.ipa-plus.text.075b42b82b51')}}</button><button type="button" @click="detailsOpen=false;playing=false">{{tr('modules.ipa-plus.text.afd4b783536b')}}</button></div><SymbolPlayback v-if="playing&&active" :key="playRequest" :entry="selected" :request="playRequest"/><SymbolDetails :entry="selected"/></aside>
+   <ModalDialog wide v-if="playing&&active&&selected" :title="selected.display+' · '+tr('modules.ipa-plus.text.864ead58a317')" @close="playing=false"><ReferencePlayback :key="playRequest" :entry="selected" :request="playRequest"/></ModalDialog>
+   <aside v-if="detailsOpen&&selected" class="m17-detail-panel" :aria-label="tr('modules.ipa-plus.text.920cc94666ac')"><div class="m17-panel-actions"><button type="button" @click="activate(selected)">{{playOnClick?tr('modules.ipa-plus.text.b325ea00e74b'):tr('modules.ipa-plus.text.075b42b82b51')}}</button><button type="button" @click="detailsOpen=false;playing=false">{{tr('modules.ipa-plus.text.afd4b783536b')}}</button></div><SymbolDetails :entry="selected"/></aside>
    <aside ref="hoverPanel" v-if="hovered&&draft.introductions&&!detailsOpen" class="m17-hover-panel" :style="hoverStyle" :aria-label="tr('modules.ipa-plus.text.b89a88edf218')" role="tooltip" @mouseenter="keepHover" @mouseleave="hover(null)"><SymbolDetails :entry="hovered" compact/></aside>
    <aside v-if="helpOpen" class="m17-help-panel" :aria-label="tr('modules.ipa-plus.text.6397772a6b0c')"><button type="button" class="m17-help-close" @click="helpOpen=false">{{tr('modules.ipa-plus.text.b222169bce16')}}</button><h3>{{tr('modules.ipa-plus.text.b89d27a1c92f')}}</h3><p>{{tr('modules.ipa-plus.text.e29e145a3a1e')}}</p><p>{{tr('modules.ipa-plus.text.730f371bdc16')}}</p><p>{{tr('modules.ipa-plus.text.f15d5bc7f5cd')}}</p><p>{{tr('modules.ipa-plus.text.f50455d33d7c')}}</p><p>{{tr('modules.ipa-plus.text.ac3b6cca7894')}}</p><p>{{tr('modules.ipa-plus.text.c468f01851c1')}}</p><p>{{tr('modules.ipa-plus.text.f6a4989f3e63')}}</p><p>{{tr('modules.ipa-plus.text.ce2f539f3077')}}</p><details class="m17-font-license"><summary>{{tr('modules.ipa-plus.text.ab225400e587')}}</summary><pre>{{fontLicense}}
 
@@ -167,7 +169,6 @@ useWebSettings(props.stateKey,{...settingsFields(draft,['system','introductions'
 </template>
 <style scoped>
 .ipa-plus-page{gap:4px;padding-top:4px;overflow:hidden}.ipa-plus-page :deep(.module-toolbar){padding-bottom:2px}.m17-tabs{display:flex;gap:3px}.m17-tabs button{min-width:61px;padding:4px 9px}.m17-search{width:190px;flex:1;max-width:350px}.m17-size-control{display:flex;align-items:center;gap:4px;font-size:0.857143rem;white-space:nowrap}.m17-size-control input{width:58px;min-height:29px;padding:3px 5px}.m17-toggle{display:flex;align-items:center;gap:5px;font-size:0.857143rem;white-space:nowrap}
-.m17-toggle-unavailable{color:var(--muted);cursor:not-allowed}.m17-toggle-unavailable input{pointer-events:none}
 .m17-body{position:relative;display:flex;flex-direction:column;flex:1;min-height:0;gap:0}.m17-chart-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:24px;font-size:0.785714rem;color:var(--muted)}
 .m17-chart-viewport{flex:1;min-height:120px;overflow:auto;overscroll-behavior:contain;scrollbar-width:auto;scrollbar-color:var(--muted) var(--app);scrollbar-gutter:stable;padding-bottom:1px}
 .m17-divider{height:8px;flex:none;display:flex;align-items:center;justify-content:center;cursor:row-resize;touch-action:none}.m17-divider span{height:3px;width:52px;border-radius:3px;background:var(--border)}.m17-divider:hover span{background:var(--accent)}

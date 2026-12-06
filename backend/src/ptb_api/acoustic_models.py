@@ -11,7 +11,7 @@ from pydantic import Field, field_validator, model_validator, model_serializer
 from .acoustic_extended import AcousticExtended
 from phonetic_core.catalog import PARAMETER_MAPPING
 from .models import WireModel, Hash, Identifier, IdempotencyKey
-from .storage_policy import (QUOTA_BYTES, RETENTION_SECONDS, LEGACY_QUOTA_BYTES,
+from .storage_policy import (QUOTA_BYTES, LEGACY_QUOTA_BYTES, RETENTION_SECONDS as RETENTION_SECONDS,
                              LEGACY_POLICY_VERSION, POLICY_VERSION, PolicyVersion, retention_seconds)
 
 ParameterKey = Literal[tuple(PARAMETER_MAPPING)]
@@ -48,7 +48,7 @@ class AcousticSettings(WireModel):
 
 class AcousticSelection(WireModel):
     mode: Literal['catalog','legacy_service'] = 'catalog'
-    keys: list[ParameterKey] = Field(default_factory=lambda:list(PARAMETER_MAPPING),max_length=80)
+    keys: list[ParameterKey] = Field(default_factory=lambda:list(PARAMETER_MAPPING),max_length=120)
 
     @model_validator(mode='after')
     def valid_selection(self):
@@ -125,14 +125,15 @@ class AcousticDecodedAudio(WireModel):
 
 
 class AcousticBackendObservation(WireModel):
-    stage: Literal['reaper','wm_f0']
-    actual: Literal['native_reaper','reaper_python','irapt1','praat_fallback','unavailable','disabled']
+    stage: Literal['reaper','wm_f0','swift']
+    actual: Literal['native_reaper','reaper_python','irapt1','praat_fallback','unavailable','disabled','swift-f0/0.3.0']
+    details: dict | None = None
     reason: Code | None = None
     resource_sha256: Hash | None = None
 
     @model_validator(mode='after')
     def backend_identity(self):
-        allowed={'reaper':{'native_reaper','reaper_python','unavailable','disabled'},
+        allowed={'swift':{'swift-f0/0.3.0'},'reaper':{'native_reaper','reaper_python','unavailable','disabled'},
                  'wm_f0':{'irapt1','praat_fallback','unavailable'}}
         if self.actual not in allowed[self.stage]:raise ValueError('Backend does not implement this stage')
         if (self.actual=='native_reaper')!=(self.resource_sha256 is not None):raise ValueError('Only actual native execution carries a binary hash')
@@ -141,12 +142,12 @@ class AcousticBackendObservation(WireModel):
 
 
 class AcousticMetadata(WireModel):
-    computation_revision: Literal['acoustic/1','acoustic/2','acoustic/3'] = 'acoustic/1'
+    computation_revision: Literal['acoustic/1','acoustic/2','acoustic/3','acoustic/4'] = 'acoustic/1'
     schema_version: Literal['m01/1'] = SCHEMA_VERSION
     algorithm_id: Literal['m01.parameter_estimation'] = 'm01.parameter_estimation'
-    algorithm_version: Literal['legacy-numeric/1','reviewed-numeric/1'] = 'legacy-numeric/1'
+    algorithm_version: Literal['legacy-numeric/1','reviewed-numeric/1','reviewed-numeric/2'] = 'legacy-numeric/1'
     adapter_version: Literal['m01-adapter/1'] = 'm01-adapter/1'
-    core_version: str = Field(min_length=1,max_length=80)
+    core_version: str = Field(min_length=1,max_length=120)
     project_id: Identifier
     inputs: list[AcousticInputSnapshot] = Field(min_length=1,max_length=3)
     decoded: AcousticDecodedAudio
@@ -173,7 +174,7 @@ class AcousticMetadata(WireModel):
 
 def parameter_unit(key):
     """Descriptions reproduced from the M01-A audit; never invent calibration."""
-    if key in ('pF0','rF0','pF1','pF2','pF3','pF4','pB1','pB2','pB3','pB4'):return 'Hz'
+    if key in ('pF0','rF0','sF0','pF1','pF2','pF3','pF4','pB1','pB2','pB3','pB4'):return 'Hz'
     if key.startswith(('CPP_','HNR')):return 'dB'
     if key=='Intensity':return 'dB_legacy_amplitude_reference_not_measured_SPL'
     if key.startswith('SHR_'):return 'amplitude_ratio'

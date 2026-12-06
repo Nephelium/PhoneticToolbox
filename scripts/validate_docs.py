@@ -10,12 +10,26 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 SCOPES = ('docs/', 'contracts/', 'backend/', 'desktop/src/', 'desktop/tests/', 'frontend/src/',
           'frontend/tests/', 'frontend/scripts/', 'packages/phonetic_core/', 'scripts/', 'release/', 'third_party/')
+EPHEMERAL_LINK_DOC_PREFIXES = ('docs/testing/', 'docs/references/', 'docs/plans/', 'docs/archive/')
+EPHEMERAL_LINK_TARGETS = ((ROOT / 'output').resolve(), (ROOT / 'dist').resolve())
+
+
+def is_ephemeral_output_link(relative: str, target: Path) -> bool:
+    if not relative.startswith(EPHEMERAL_LINK_DOC_PREFIXES):
+        return False
+    for base in EPHEMERAL_LINK_TARGETS:
+        try:
+            target.relative_to(base)
+            return True
+        except ValueError:
+            continue
+    return False
 
 
 def main():
     listed = subprocess.check_output(['git', '-C', str(ROOT), 'ls-files', '--cached', '--others', '--exclude-standard', '-z'])
     paths = sorted(set(listed.decode('utf-8').split('\0')) - {''})
-    errors, checked, archived_links = [], 0, []
+    errors, checked, archived_links, ephemeral_output_links = [], 0, [], []
     archived = {d['path']: d['content_sha256_lf'] for d in json.loads(
         (ROOT / 'docs/baseline/archived-documents.json').read_text('utf-8'))['documents']}
     for relative in paths:
@@ -48,8 +62,12 @@ def main():
                         continue
                     target = (path.parent / unquote(parsed.path)).resolve()
                     if not target.exists():
-                        destination = archived_links if relative in archived else errors
-                        destination.append(relative + ': missing link ' + link)
+                        if relative in archived:
+                            archived_links.append(relative + ': missing link ' + link)
+                        elif is_ephemeral_output_link(relative, target):
+                            ephemeral_output_links.append(relative + ': missing link ' + link)
+                        else:
+                            errors.append(relative + ': missing link ' + link)
         except (ValueError, SyntaxError, UnicodeError) as exc:
             errors.append(relative + ': ' + str(exc))
     registry = json.loads((ROOT / 'third_party/source-registry.json').read_text('utf-8'))
@@ -65,7 +83,10 @@ def main():
     if len({t['id'] for t in ledger}) != len(ledger):
         errors.append('duplicate task ID')
     report = {'files_checked': checked, 'source_records': len(ids), 'tasks': len(ledger),
-              'errors': errors, 'unresolved_links_in_unchanged_historical_snapshots': archived_links}
+              'errors': errors,
+              'ephemeral_output_links_count': len(ephemeral_output_links),
+              'ephemeral_output_links': ephemeral_output_links,
+              'unresolved_links_in_unchanged_historical_snapshots': archived_links}
     print(json.dumps(report, ensure_ascii=False, indent=2))
     raise SystemExit(bool(errors))
 

@@ -122,7 +122,7 @@ def test_final_video_timeline_includes_global_regional_curve_and_unvoiced_states
     for time, picture in zip(result['times'], result['pictures']):
         state = json.loads(zlib.decompress(picture))
         assert state['f0'] == (280. if .1 <= time < .2 else 240.)
-    quiet = prepare_animation(engine, [{**frame, 'source': {'mode': 'voiceless'}}])
+    quiet = prepare_animation(engine, [{**frame, 'source': {'mode': 'voiceless-fricative'}}])
     assert all(p['f0'] is None for p in quiet['timeline'])
     silent = prepare_animation(engine, [{**frame, 'silent': True}])
     assert all(p['f0'] is None for p in silent['timeline'])

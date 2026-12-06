@@ -5,8 +5,8 @@
 ## 现有代码与目标文件
 现有路径均已确认存在；目录内逐函数对应由实施第一步记录，避免把旧类名机械套给新实现。
 
-- [phonetic_toolbox/gui/widgets/lpc_spectrum_widget.py](../../../phonetic_toolbox/gui/widgets/lpc_spectrum_widget.py)
-- [phonetic_toolbox/core/acoustic/lpc.py](../../../phonetic_toolbox/core/acoustic/lpc.py)
+- `phonetic_toolbox/gui/widgets/lpc_spectrum_widget.py`
+- `phonetic_toolbox/core/acoustic/lpc.py`
 
 实际实施路径以文件级计划和报告为准；以下为迁移时的候选路径，部分文件按现有架构落在其他位置：
 

@@ -26,12 +26,14 @@ class Spec2WavConfig(WireModel):
     mode:Literal['image','image_draw','audio_draw']='image'
     invert_image:bool=False
     vocoder:Literal['none','bigvgan']='none'
-    algorithm:Literal['griffin_lim','neural_pipeline']='griffin_lim'
+    algorithm:Literal['griffin_lim','neural_pipeline','amplitude_pipeline']='griffin_lim'
     reconstruction_profile:Literal['legacy','calibrated']='legacy'
     inference_device:Literal['auto','cpu','cuda']='auto'
     phase_initialization:Literal['auto','pulse','random']='auto'
     frequency_axis:Literal['linear','log']='linear'
     auto_parameters:bool=False
+    window_known:bool|None=None
+    dynamic_known:bool|None=None
     strokes:list[SpectralStroke]=Field(default_factory=list,max_length=256)
     channel:int=Field(default=0,ge=0,le=1)
     audio_fft:Literal[512,1024,2048]=1024
@@ -50,26 +52,44 @@ class Spec2WavConfig(WireModel):
 
     @model_validator(mode='before')
     @classmethod
-    def algorithm_defaults(cls,value):
+    def algorithm_defaults(cls, value):
+        if isinstance(value, dict) and value.get('algorithm') == 'amplitude_pipeline':
+            return {'n_iter': 64, 'phase_initialization': 'pulse', 'freq_end': 8000, **value}
         # Existing GL snapshots omitted this flag and remain manual. Earlier
         # neural snapshots also omitted it, with automatic prediction enabled.
-        if isinstance(value,dict) and value.get('algorithm')=='neural_pipeline' and 'auto_parameters' not in value:
-            return dict(value,auto_parameters=True)
+        if isinstance(value, dict) and value.get('algorithm') == 'neural_pipeline' and 'auto_parameters' not in value:
+            return dict(value, auto_parameters=True)
         return value
 
     @model_validator(mode='after')
     def ranges(self):
-        if not (0<self.time_end-self.time_start<=30 and self.freq_start<self.freq_end and self.min_db<self.max_db):raise ValueError('Invalid calibration range')
-        if sum(len(s.points) for s in self.strokes)>8192:raise ValueError('Stroke budget exceeded')
-        if self.mode=='image' and self.strokes:raise ValueError('Image mode does not accept strokes')
-        if self.mode=='audio_draw' and self.corners:raise ValueError('Audio does not accept image calibration')
-        if self.mode=='audio_draw' and self.invert_image:raise ValueError('Audio does not accept image inversion')
-        if self.mode=='audio_draw' and self.vocoder!='none':raise ValueError('Audio editing preserves original phase')
-        if self.mode=='audio_draw' and (self.algorithm!='griffin_lim' or self.frequency_axis!='linear'):raise ValueError('Audio editing preserves original phase')
-        if self.frequency_axis=='log' and self.freq_start<=0:raise ValueError('Log frequency requires a positive lower bound')
-        if self.algorithm=='neural_pipeline' and not self.auto_parameters and self.win_length_ms>160:raise ValueError('Neural pipeline window exceeds 160 ms')
-        if self.reconstruction_profile=='calibrated' and not self.auto_parameters and self.win_length_ms>160:raise ValueError('Calibrated window exceeds 160 ms')
-        if self.inference_device=='cuda' and self.algorithm!='neural_pipeline' and self.vocoder=='none':raise ValueError('GPU requires a neural model')
+        if not (0 < self.time_end - self.time_start <= 30 and self.freq_start < self.freq_end and self.min_db < self.max_db):
+            raise ValueError('Invalid calibration range')
+        if sum(len(s.points) for s in self.strokes) > 8192:
+            raise ValueError('Stroke budget exceeded')
+        if self.mode == 'image' and self.strokes:
+            raise ValueError('Image mode does not accept strokes')
+        if self.mode == 'audio_draw' and self.corners:
+            raise ValueError('Audio does not accept image calibration')
+        if self.mode == 'audio_draw' and self.invert_image:
+            raise ValueError('Audio does not accept image inversion')
+        if self.mode == 'audio_draw' and self.vocoder != 'none':
+            raise ValueError('Audio editing preserves original phase')
+        if self.mode == 'audio_draw' and (self.algorithm != 'griffin_lim' or self.frequency_axis != 'linear'):
+            raise ValueError('Audio editing preserves original phase')
+        if self.algorithm == 'amplitude_pipeline':
+            if self.n_iter != 64 or self.phase_initialization != 'pulse':
+                raise ValueError('The complete cascade uses its trained 64-iteration pulse initialization')
+            if self.time_end - self.time_start < 0.05 or self.freq_end > 8000:
+                raise ValueError('Complete cascade supports 0.05-30 s and up to 8000 Hz')
+        if self.frequency_axis == 'log' and self.freq_start <= 0:
+            raise ValueError('Log frequency requires a positive lower bound')
+        if self.algorithm == 'neural_pipeline' and not self.auto_parameters and self.win_length_ms > 160:
+            raise ValueError('Neural pipeline window exceeds 160 ms')
+        if self.reconstruction_profile == 'calibrated' and not self.auto_parameters and self.win_length_ms > 160:
+            raise ValueError('Calibrated window exceeds 160 ms')
+        if self.inference_device == 'cuda' and self.algorithm == 'griffin_lim' and self.vocoder == 'none':
+            raise ValueError('GPU requires a neural model')
         return self
 
     def snapshot(self):
@@ -83,6 +103,8 @@ class Spec2WavConfig(WireModel):
         if self.phase_initialization=='auto':excluded.add('phase_initialization')
         if self.frequency_axis=='linear':excluded.add('frequency_axis')
         if self.auto_parameters==(self.algorithm=='neural_pipeline'):excluded.add('auto_parameters')
+        for field in ('window_known','dynamic_known'):
+            if self.algorithm!='amplitude_pipeline' or getattr(self,field) is None:excluded.add(field)
         result=self.model_dump(exclude=excluded)
         for stroke in result.get('strokes',[]):
             if stroke.get('size_unit')=='legacy':stroke.pop('size_unit',None)

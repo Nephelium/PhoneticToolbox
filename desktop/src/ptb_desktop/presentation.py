@@ -206,6 +206,9 @@ class FirstMaximizePresentation(QObject):
     def timed_out(self):
         if not self.active:
             return
+        self.active = False
+        self.waiting = False
+        self.generation += 1
         # A timeout is not evidence of a visible Chromium frame. Keep an opaque
         # surface and allow the native titlebar to restore/close the window.
         self.cover.clear()

@@ -10,6 +10,7 @@ import numpy as np
 class F0Backend(str, Enum):
     PARSELMOUTH = "parselmouth"
     REAPER = "reaper"
+    SWIFT = "swift"
 
 
 class F0AlignmentMode(str, Enum):

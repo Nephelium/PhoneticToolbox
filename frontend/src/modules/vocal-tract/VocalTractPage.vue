@@ -10,6 +10,7 @@ import type {ResearchContext} from '../../platform/research.ts';
 import {fontPayload,fontRevision} from '../../state/fonts.ts';
 import {resizePanels} from '../../layout/resizablePanels.ts';
 import buttonStyles from '../../design/buttons.css?inline';
+import inputStyles from '../../design/inputs.css?inline';
 import backgroundStyles from '../../design/background.css?inline';
 import {syncBackgroundFrame} from '../../state/background.ts';
 import {localizedPresetChart} from './ipa-chart.ts';
@@ -29,9 +30,10 @@ const frameUrl='./vocal-tract/index.html?'+new URLSearchParams({...(!ready?{pres
 let columns:ReturnType<typeof resizePanels>|undefined;
 function chart(){frame.value?.contentWindow?.postMessage({type:'m10-ipa-chart',chart:localizedPresetChart()},location.origin);}
 function frameLocale(){frame.value?.contentWindow?.postMessage({type:'m10-locale',locale:locale.value},location.origin);}
+function frameActive(){frame.value?.contentWindow?.postMessage({type:'m10-active',active:props.active!==false},location.origin);}
 watch(locale,()=>{frameLocale();chart();});
-function loaded(){theme();chart();frameLocale();columns?.destroy();const root=frame.value?.contentDocument?.querySelector<HTMLElement>('.workspace');if(root)columns=resizePanels(root,{key:props.stateKey??'M10',center:'.studio',centerMin:320,panels:[{selector:'.analysis',side:'right',variable:'--panel-analysis',label:()=>tr('modules.vocal-tract.acoustic_analysis'),initial:260,min:220,max:520},{selector:'.inspector',side:'right',label:()=>tr('modules.vocal-tract.controls'),initial:330,min:260,max:560}]});}
-const theme=()=>{const style=getComputedStyle(document.documentElement);const colors=Object.fromEntries(['--app','--panel','--text','--muted','--border','--teal','--accent','--selected','--on-accent','--warning','--danger','--sidebar','--rail','--waveform-color','--button-glass-opacity','--button-glass-blur'].map(key=>[key,style.getPropertyValue(key).trim()]));frame.value?.contentWindow?.postMessage({type:'m10-theme',theme:document.documentElement.dataset.theme,colors,buttons:{mode:document.documentElement.dataset.buttonStyle,effects:document.documentElement.dataset.buttonEffects,css:buttonStyles}},'*');
+function loaded(){theme();chart();frameLocale();frameActive();columns?.destroy();const root=frame.value?.contentDocument?.querySelector<HTMLElement>('.workspace');if(root)columns=resizePanels(root,{key:props.stateKey??'M10',center:'.studio',centerMin:320,panels:[{selector:'.analysis',side:'right',variable:'--panel-analysis',label:()=>tr('modules.vocal-tract.acoustic_analysis'),initial:260,min:220,max:520},{selector:'.inspector',side:'right',label:()=>tr('modules.vocal-tract.controls'),initial:330,min:260,max:560}]});}
+const theme=()=>{const style=getComputedStyle(document.documentElement);const colors=Object.fromEntries(['--app','--panel','--text','--muted','--border','--teal','--accent','--selected','--on-accent','--warning','--danger','--sidebar','--rail','--waveform-color','--button-glass-opacity','--button-glass-blur'].map(key=>[key,style.getPropertyValue(key).trim()]));frame.value?.contentWindow?.postMessage({type:'m10-theme',theme:document.documentElement.dataset.theme,colors,buttons:{mode:document.documentElement.dataset.buttonStyle,effects:document.documentElement.dataset.buttonEffects,css:buttonStyles},controls:{css:inputStyles}},'*');
  const doc=frame.value?.contentDocument;if(doc?.head){let sheet=doc.getElementById('ptb-background-style');if(!sheet){sheet=doc.createElement('style');sheet.id='ptb-background-style';sheet.textContent=backgroundStyles;doc.head.append(sheet);}doc.documentElement.dataset.backgroundImage=document.documentElement.dataset.backgroundImage;doc.documentElement.dataset.backgroundFrame='on';doc.documentElement.dataset.buttonMaterial=document.documentElement.dataset.buttonMaterial;for(const key of ['--button-glass-opacity','--button-glass-blur'])doc.documentElement.style.setProperty(key,style.getPropertyValue(key).trim());if(frame.value)syncBackgroundFrame(frame.value);}
  if(fontPayload.value)frame.value?.contentWindow?.postMessage({type:'m10-fonts',fonts:JSON.parse(JSON.stringify(fontPayload.value))},'*');};
 watch(fontRevision,theme);
@@ -55,16 +57,17 @@ async function message(event:MessageEvent){
 }
 let observer:MutationObserver,frameSize:ResizeObserver;
 onMounted(()=>{window.addEventListener('message',message);observer=new MutationObserver(theme);observer.observe(document.documentElement,{attributes:true,attributeFilter:['style','data-theme','data-palette','data-custom-palette','data-button-style','data-button-effects','data-button-material','data-background-image','data-waveform-color']});frameSize=new ResizeObserver(()=>{if(frame.value)syncBackgroundFrame(frame.value);});if(frame.value)frameSize.observe(frame.value);});
-watch(()=>props.active,active=>{if(!active)void invoke?.('deactivate').catch(()=>{});else theme();});
+watch(()=>props.active,active=>{frameActive();if(!active){void invoke?.('deactivate').catch(()=>{});}else theme();});
 watch(automaticAudioGain,()=>{void invoke?.('deactivate',{audition_auto_gain:automaticAudioGain.value}).catch(()=>{});});
 onUnmounted(()=>{columns?.destroy();observer?.disconnect();frameSize?.disconnect();window.removeEventListener('message',message);void invoke?.('shutdown').catch(()=>{});});
 </script>
 <template>
 <div class="vocal-host">
-<WebModuleSeal :sealed="!ready" :title="tr('modules.vocal-tract.physiological_parameter_synthesis')" :reason="tr('modules.vocal-tract.the_server_vtl_engine_and_session_interface_are_still')" @help="emit('help')">
+<WebModuleSeal :sealed="!ready" :title="tr('modules.vocal-tract.physiological_parameter_synthesis')" :reason="tr('modules.vocal-tract.previewRequiresEngine')" @help="emit('help')">
 <section class="vocal-page" :aria-label="tr('modules.vocal-tract.vocal_tract_workspace')">
 <iframe ref="frame" :src="frameUrl" :title="tr('modules.vocal-tract.physiological_parameter_synthesis')" @load="loaded"/>
 </section>
+<template #actions><a class="button secondary" href="https://www.phonetictoolbox.com/voxfigura/" target="_blank" rel="noopener noreferrer">{{tr('modules.vocal-tract-frame.text.open_voxfigura_web')}}</a></template>
 </WebModuleSeal>
 <ModalDialog v-if="webNotice&&active" :title="tr('modules.vocal-tract.physiological_parameter_synthesis_web')" variant="confirm" @close="acknowledgeWebNotice">
 <p>{{tr('modules.vocal-tract.due_to_server_performance_limits_adjust_and_fix_the')}}</p>
@@ -74,7 +77,7 @@ onUnmounted(()=>{columns?.destroy();observer?.disconnect();frameSize?.disconnect
 </div>
 </template>
 <style scoped>
-.vocal-host{height:100%;min-height:0;min-width:0;display:flex;flex:1}
+.vocal-host{position:relative;height:100%;min-height:0;min-width:0;display:flex;flex:1}
 .vocal-page{height:100%;min-height:0;width:100%;display:flex;flex:1}.vocal-page iframe{border:0;width:100%;height:100%;min-height:0;background:var(--app)}.vocal-unavailable{padding:30px;line-height:2}
 .vocal-help-actions{display:flex;align-items:center;gap:var(--control-gap);margin-top:var(--control-gap)}.vocal-help-actions button{min-height:var(--control-height);font-size:var(--control-size)}
 </style>

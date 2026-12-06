@@ -3,7 +3,7 @@ import {uiMessage as localizedMessage} from '../module-localization.ts';
 import {uiError as displayError,uiMessage as displayMessage,uiErrorMessage as displayErrorValue} from '../module-localization.ts';
 
 import {tr,messageRef} from '../../i18n/index.ts';
-import {useWebSettings,settingsFields} from '../../state/web-settings.ts';
+import {useWebSettings,settingsFields,applyingWebSettings} from '../../state/web-settings.ts';
 import {syncNumberInput} from '../../design/numeric-input.ts';
 import AppIcon from '../../components/AppIcon.vue';
 import {computed,onMounted,onUnmounted,ref,watch} from 'vue';
@@ -17,6 +17,7 @@ import type {ResearchContext,JobView} from '../../platform/research.ts';
 import {projects} from '../../platform/browser.ts';
 import {m11Message} from '../../platform/m11.ts';
 import {defaults,beamChanged,validate,type TranscriptSource} from './state.ts';
+import {MEDIA_ACCEPT} from '../../platform/media-formats.ts';
 import type {Catalog,CorpusItem,Grant} from './port.ts';
 const props=defineProps<{context:ResearchContext;stateKey:string;active?:boolean;presentationOnly?:boolean}>();
 const emit=defineEmits<{references:[];dirty:[boolean]}>();
@@ -51,7 +52,7 @@ const sourceChanged=computed(()=>!!corpus.value.length&&loadedSource.value!==tra
 const resultFiles=computed(()=>selected.value?.result_manifest&&'files'in selected.value.result_manifest?selected.value.result_manifest.files:[]);
 let timer:ReturnType<typeof setInterval>|undefined,alive=true,refreshing=false;
 const controller=new AbortController();
-watch([config,runtime,model,transcriptSource,customDictionaryId,grants],()=>{dirty.value=true;},{deep:true});
+watch([config,runtime,model,transcriptSource,customDictionaryId,grants],()=>{if(!applyingWebSettings(props.stateKey))dirty.value=true;},{deep:true});
 watch(()=>dirty.value||busy.value||running.value,value=>emit('dirty',value),{immediate:true});
 function save(){if(busy.value){error.value=localizedMessage('modules.mfa.text.26f4a2553cf4');return false;}try{const values=validate(config.value);if(!projects.write(key,{...values,runtime:runtime.value,model:model.value,transcriptSource:transcriptSource.value}))throw displayError(displayMessage('modules.mfa.text.9e1a3be429f1'));dirty.value=false;message.value=localizedMessage('modules.mfa.text.448b446c969f');emit('dirty',running.value);return true;}catch(e){error.value=displayErrorValue(e);return false;}}
 defineExpose({save});
@@ -77,6 +78,7 @@ onMounted(()=>{if(props.presentationOnly)return;void refresh();timer=setInterval
 onUnmounted(()=>{alive=false;controller.abort();if(timer)clearInterval(timer);});
 const beamInput=computed({get:()=>config.value.beam,set:(value:number|string)=>{try{config.value=beamChanged(config.value,Number(value));error.value='';}catch(e){error.value=displayErrorValue(e);}}});
 async function imported(event:Event){const input=event.target as HTMLInputElement,files=Array.from(input.files??[]);input.value='';if(!files.length||!port.value)return;await operation(async()=>{corpus.value=await port.value!.import(files,controller.signal,transcriptSource.value);loadedSource.value=transcriptSource.value;dirty.value=true;message.value=localizedMessage('modules.mfa.text.7cc9c3777bb0',{v0:corpus.value.length});});}
+function onDropCorpus(event:DragEvent){const files=Array.from(event.dataTransfer?.files??[]);if(!files.length||!port.value||busy.value)return;void operation(async()=>{corpus.value=await port.value!.import(files,controller.signal,transcriptSource.value);loadedSource.value=transcriptSource.value;dirty.value=true;message.value=localizedMessage('modules.mfa.text.7cc9c3777bb0',{v0:corpus.value.length});});}
 function chooseAcoustic(event:Event){const select=event.target as HTMLSelectElement,id=select.value;if(id==='import'){select.value=acousticSelection.value;void pick('model');}else if(id!=='pending-model'){model.value=id;customDictionaryId.value='';delete grants.value.model;delete grants.value.dictionary;}}
 function chooseDictionary(event:Event){const select=event.target as HTMLSelectElement,id=select.value;if(id==='import'){select.value=dictionarySelection.value;if(port.value?.local&&port.value.pick&&port.value.dictionaryFromGrant)void importNativeDictionary();else dictInput.value?.click();}else{const imported=importedDictionaries.value.find(d=>d.id===id);if(imported){customDictionaryId.value=id;if(imported.grant)grants.value.dictionary=imported.grant;}else{customDictionaryId.value='';model.value=id;delete grants.value.dictionary;}}}
 async function importNativeDictionary(){await operation(async()=>{const grant=await port.value!.pick!('dictionary');if(!grant)return;const asset=await port.value!.dictionaryFromGrant!(grant),id='custom-'+asset.asset_id;importedDictionaries.value.push({id,name:grant.label,asset,grant});customDictionaryId.value=id;grants.value.dictionary=grant;message.value=localizedMessage('modules.mfa.text.7c49f463bef8');});}
@@ -95,11 +97,11 @@ useWebSettings(props.stateKey,{config,transcriptSource});
 </script>
 
 <template>
-<ModuleFrame unified fit class="mfa-page" :label="tr('modules.mfa.text.30e7735369d0')" :aria-busy="busy">
+<ModuleFrame unified fit class="mfa-page" :label="tr('modules.mfa.text.30e7735369d0')" :aria-busy="busy" @dragover.prevent @drop.prevent="onDropCorpus">
  <template #toolbar><ModuleToolbar>
   <button class="primary" v-if="presentationOnly||port?.local" :disabled="busy" @click="chooseCorpus"><AppIcon name="folder"/>{{tr('modules.mfa.text.05f4f621d83d')}}</button>
   <button class="primary" :disabled="busy||!port" @click="fileInput?.click()">{{tr('modules.mfa.text.e30de71c4122')}}</button>
-  <input ref="fileInput" hidden type="file" multiple accept=".wav,.lab,.txt,.TextGrid" @change="imported"/>
+  <input ref="fileInput" hidden type="file" multiple :accept="MEDIA_ACCEPT+',.lab,.txt,.TextGrid'" @change="imported"/>
 
   <template #actions><button :disabled="busy" @click="save">{{tr('modules.mfa.text.9a89fe66cf44')}}</button><button @click="help=true">{{tr('modules.mfa.text.a57cfcb8428d')}}</button><button @click="emit('references')"><AppIcon name="book"/>{{tr('modules.mfa.text.7eaa43419522')}}</button></template>
  </ModuleToolbar></template>

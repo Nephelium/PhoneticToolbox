@@ -21,10 +21,16 @@ def _xlsx(raw,limits):
         entries=archive.infolist()
         if len(entries)>128 or sum(v.file_size for v in entries)>limits.xml_bytes:raise LimitError('legacy_xml_budget')
         if len({v.filename for v in entries})!=len(entries):raise FormatError('Duplicate ZIP member')
+        total_xml_bytes = 0
         for entry in entries:
             if entry.flag_bits&1:raise FormatError('Encrypted workbook')
-            if entry.filename.endswith(('.xml','.rels')):
-                data=archive.read(entry)
+            if entry.filename.lower().endswith(('.xml','.rels')):
+                remaining = limits.xml_bytes - total_xml_bytes
+                with archive.open(entry) as xml_stream:
+                    data = xml_stream.read(remaining + 1)
+                if len(data) > remaining:
+                    raise LimitError('legacy_xml_budget')
+                total_xml_bytes += len(data)
                 # XLSX written by v2 uses UTF-8 XML; reject alternate encodings
                 # before entity inspection so UTF-16 cannot bypass this check.
                 data.decode('utf-8-sig')
@@ -37,7 +43,8 @@ def _xlsx(raw,limits):
                         depth+=1;nodes+=1
                         if depth>32 or nodes>limits.cells*10+10000:raise LimitError('legacy_xml_structure_budget')
                         if element.tag.rsplit('}',1)[-1]=='c':
-                            coordinate=element.get('r','');match=re.fullmatch(r'([A-Z]{1,3})([1-9][0-9]{0,6})',coordinate)
+                            coordinate=element.get('r','')
+                            match=re.fullmatch(r'([A-Z]{1,3})([1-9][0-9]{0,6})',coordinate)
                             if not match:raise FormatError('Invalid worksheet cell coordinate')
                             column=0
                             for char in match[1]:column=column*26+ord(char)-64

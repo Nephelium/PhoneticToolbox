@@ -54,6 +54,8 @@
     "keep_praat_f0",
     "keep_gci_f0",
     "keep_reaper_f0",
+    "keep_swift_f0",
+    "egg_f0_method",
     "f0_min_hz",
     "f0_max_hz",
     "silence_threshold",
@@ -82,7 +84,9 @@
     "saveAll",
     "saveVideo",
     "saveAnimation",
-    "panelWidths"
+    "panelWidths",
+    "autoDenoise",
+    "denoiseMethod"
   ],
   "M06": [
     "duration",
@@ -132,6 +136,7 @@
     "pitch_ratio",
     "pitch_hz",
     "pitchMode",
+    "f0_method",
     "offset",
     "minInput",
     "maxInput",
@@ -236,6 +241,11 @@
     "interTrialInterval",
     "isi",
     "playbackVolume",
+    "defaultPlayCount",
+    "repeatPlayGapMs",
+    "defaultRepeatCount",
+    "repeatLayout",
+    "avoidAdjacentRepeat",
     "useBeep",
     "validKeys",
     "seed",
@@ -255,6 +265,7 @@
     "subtype",
     "rawExport",
     "exportMode",
+    "denoiseMethod",
     "leftWidth",
     "panelWidths"
   ],
@@ -281,6 +292,9 @@
     "exportAnnotated",
     "paperAutoReceive",
     "paperInterval",
+    "panelWidths"
+  ],
+  "M19": [
     "panelWidths"
   ]
 }

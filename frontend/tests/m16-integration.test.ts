@@ -8,6 +8,9 @@ test('capture conflict cannot release another module and failed acquisition pres
   releaseCapture('M16');assert.equal(captureOwner(),'M05');releaseCapture('M05');
   claimCapture('M16');claimCapture('M16');assert.throws(()=>claimCapture('M05'),/录音模块/);assert.throws(assertPlaybackAllowed,/录音或录前检测/);
   releaseCapture('M16');assert.equal(captureOwner(),undefined);assert.doesNotThrow(assertPlaybackAllowed);
+  claimCapture('M10');assert.throws(()=>claimCapture('M16'),/录音反演/);
+  releaseCapture('M05');assert.equal(captureOwner(),'M10');assert.throws(assertPlaybackAllowed);
+  releaseCapture('M10');assert.doesNotThrow(assertPlaybackAllowed);
 });
 test('native recording channel serializes own requests and recovers after error without task queue',async()=>{
   let reply!:(id:string,raw:string)=>void;

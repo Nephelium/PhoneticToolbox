@@ -38,7 +38,11 @@ class WebsiteLanguages(unittest.TestCase):
     def test_download_and_media_identities_match_the_maintained_template(self):
         source = i18n.TEMPLATE.read_text("utf-8")
         downloads = lambda text: re.findall(r'href="(/releases/[^\"]+)"', text)
-        media = lambda text: re.findall(r'(?:src|poster)="(?:\.\./)?(assets/[^\"]+\.(?:wav|mp4|jpg|png))"', text)
+        media = lambda text: [
+            item
+            for item in re.findall(r'(?:src|poster|srcset)="(?:\.\./)?(assets/[^\"]+\.(?:wav|mp4|jpg|png|webp))"', text)
+            if item != "assets/hero-lettering-wordmark.png"
+        ]
         for language in ("en", "ja"):
             with self.subTest(language=language):
                 localized = (i18n.SITE / language / "index.html").read_text("utf-8")
@@ -69,6 +73,51 @@ class WebsiteLanguages(unittest.TestCase):
         rows = json.loads(result.stdout)
         literal = next(row for row in rows if row["text"] == "原声 A")
         self.assertEqual(normalized[literal["start"]:literal["end"]], "'原声 A'")
+
+    def test_localized_js_has_no_w1_double_space_or_glued_concat(self):
+        arch_spec = importlib.util.spec_from_file_location("website_arch", ROOT / "scripts/check_website_architecture.py")
+        arch = importlib.util.module_from_spec(arch_spec)
+        arch_spec.loader.exec_module(arch)
+        for language in ("en", "ja"):
+            with self.subTest(language=language):
+                js_text = (i18n.SITE / language / "site.js").read_text("utf-8")
+                self.assertEqual(arch.find_w1_js_concat_issues(js_text, language), [])
+
+    def test_sync_website_from_public_maps_language_assets_and_strips_shell(self):
+        sync_spec = importlib.util.spec_from_file_location("website_sync", ROOT / "scripts/sync_website_from_public.py")
+        sync_mod = importlib.util.module_from_spec(sync_spec)
+        sync_spec.loader.exec_module(sync_mod)
+        for asset in ("site-languages.css", "site-languages.js", "site.css", "site.js", "ime-downloads.css", "ime-downloads.js"):
+            url = f"https://www.phonetictoolbox.com/site-releases/r0000000000000000/{asset}?v=abcdef123456"
+            self.assertEqual(sync_mod.local_name(url), asset)
+        base = (
+            '<!doctype html><html><head><title>T</title></head><body>'
+            '<header class="site-header"><a class="brand" href="#top">B</a>'
+            '<nav class="site-nav"><a href="#tutorials">T</a>'
+            '<a class="header-github nav-tip" href="https://github.com/Nephelium/PhoneticToolbox">GitHub</a>'
+            '</nav></header></body></html>'
+        )
+        decorated = i18n.language_controls(base, "zh-CN")
+        self.assertIn('class="header-actions"', decorated)
+        self.assertIn('class="nav-drawer"', decorated)
+        stripped = sync_mod.strip_generated_language_shell(decorated)
+        self.assertNotIn('class="header-actions"', stripped)
+        self.assertNotIn('class="nav-drawer"', stripped)
+        self.assertNotIn('site-languages.css', stripped)
+        self.assertIn('class="header-github nav-tip"', stripped)
+        self.assertEqual(i18n.language_controls(stripped, "zh-CN"), decorated)
+
+    def test_publish_build_succeeds_in_memory(self):
+        pub_spec = importlib.util.spec_from_file_location("website_publish", ROOT / "deployment/temporary-site/publish.py")
+        pub = importlib.util.module_from_spec(pub_spec)
+        pub_spec.loader.exec_module(pub)
+        release, manifest, archive = pub.build()
+        self.assertTrue(release.startswith("r"))
+        self.assertGreaterEqual(len(manifest), 200)
+        self.assertGreater(len(archive), 0)
+        self.assertIn("assets/feature-icons-3d-v1.png", manifest)
+        self.assertIn("assets/fonts/PTB-IPA-Regular.ttf", manifest)
+        self.assertTrue(any(k.endswith(".webp") for k in manifest))
 
 
 if __name__ == "__main__":

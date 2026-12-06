@@ -23,7 +23,7 @@ class Capture:
         with sqlite3.connect((ROOT/'output/validation/p06/local-state.sqlite3').as_uri()+'?mode=ro',uri=True) as src,sqlite3.connect(db) as dst:src.backup(dst)
         cache=scratch/'cache';cache.mkdir();initialize_local_files(cache)
         register_scheme();self.app=QApplication(['PhoneticToolbox Website Capture'])
-        self.w=Workbench(ROOT/'frontend/dist',test=True,jobs_path=db,local_files_root=cache,vocal_profile=scratch/'vocal',reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe')
+        self.w=Workbench(ROOT/'frontend/dist',test=True,jobs_path=db,local_files_root=cache,vocal_profile=scratch/'vocal',reaper_binary=ROOT/'resources/research/reaper.exe')
         self.w.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen);self.w.resize(2560,1440);self.w.show();self.w.page.setAudioMuted(True)
         self.w.page.renderProcessTerminated.connect(lambda s,c:self.report['errors'].append([s.name,c]))
         self.folder=scratch

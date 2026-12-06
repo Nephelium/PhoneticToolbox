@@ -8,6 +8,8 @@
 
 PhoneticToolbox 使用一套 Vue 工作台，Windows 桌面由 Qt WebEngine 承载。科学计算主要运行于本机服务及其计算子进程，浏览器服务模式通过 HTTP 接入后端；感知实验等客户端能力直接在页面运行。
 
+公共控件的悬停、鼠标点击与键盘焦点均不绘制外圈轮廓或实线扩展阴影，键盘焦点使用底色、下划线或控件已有边线表达。规则及 M10 同源样式桥统一见[前端架构](frontend/ARCHITECTURE.md)，模块不得重加外框。钢琴保留真实黑白键材质，助手悬浮图标使用阴影及柔光。
+
 ~~~mermaid
 flowchart TD
     Entry["源码启动器 / 冻结 EXE"] --> Qt["Qt 宿主 host.py"]
@@ -45,7 +47,6 @@ flowchart TD
 | scripts/、release/ | 开发入口、生成与核验脚本、冻结和发行包装 | [开发](docs/development.md)、[发行](release/README.md) |
 | packages/ptb_node/ | 外部可信节点客户端框架，绑定及科学准入尚有关闭的路径 | [节点架构](packages/ptb_node/ARCHITECTURE.md) |
 | tests/、docs/ | 科学基准、架构/协议/安全等测试；当前规范与历史证据 | [测试](tests/ARCHITECTURE.md)、[文档](docs/README.md) |
-| phonetic_toolbox/、run.py、run.spec | 继承的 v2 代码与资源，仍有实际资源引用 | 清理前查依赖，不能整目录视为无用 |
 
 依赖方向为外层到科学核心。前端消费契约和平台接口；backend 与 desktop 分别适配 core，彼此通过受控进程及协议交互。core 不导入 Qt、FastAPI、账号或数据库。发行脚本只组合资源和运行时，不承担科学计算。
 
@@ -53,7 +54,7 @@ flowchart TD
 
 ### 开发运行
 
-[Start-Research-Workbench.ps1](scripts/Start-Research-Workbench.ps1)接受 home 或 M01–M18，使用已有 .venv/m14 主环境，经 [workbench_source.py](scripts/workbench_source.py)把当前 core/backend/desktop 源码放到导入路径前部并核查模块位置。各模块启动器是同一入口的快捷方式，不维护各自一份业务源码。
+[Start-Research-Workbench.ps1](scripts/Start-Research-Workbench.ps1)接受 home 或 M01–M19，使用已有 .venv/m14 主环境，经 [workbench_source.py](scripts/workbench_source.py)把当前 core/backend/desktop 源码放到导入路径前部并核查模块位置。各模块启动器是同一入口的快捷方式，不维护各自一份业务源码。
 
 入口继续调用 [start_m01_workbench.py](scripts/start_m01_workbench.py)。该文件保留早期名称，实际承担共用工作台接线。它读取开发任务库、配置 LocalAcousticFiles 与 REAPER 后运行 Qt host。不会自动安装依赖、重建前端或迁移现存数据库。具体命令与环境见[源码入口说明](docs/development/source-entry.md)。
 
@@ -69,7 +70,7 @@ research_entry 在导入 GUI 前处理固定的 --ptb-worker、--local-service�
 
 ## 工作台与模块执行方式
 
-模块 ID 与导航分组由 [registry.ts](frontend/src/app/registry.ts)维护。模块具体参数、格式和来源查[模块导航](docs/modules/module-migration.md)，总架构只列执行归属。
+模块 ID、分组及跨端元数据唯一结构化清单位于 [contracts/modules.json](contracts/modules.json)，并由 [registry.ts](frontend/src/app/registry.ts)、宿主生命周期、服务端偏好与官网引用同步消费。模块具体参数、格式和来源查[模块导航](docs/modules/module-migration.md)，总架构只列执行归属。
 
 | 模块 | 主职责 | 主要执行链 |
 | --- | --- | --- |
@@ -91,6 +92,7 @@ research_entry 在导入 GUI 前处理固定的 --ptb-worker、--local-service�
 | M16 录音 | 同设备多道采集、处理、版本和导出 | recording 通道 → 本机设备/工程服务，独立后台处理 |
 | M17 国际音标表Plus | 音标目录、输入、介绍与媒体 | 客户端目录/草稿；独立本机内容维护入口 |
 | M18 语音学论文精读 | 双语 PDF、批注、引用和导出 | papers 通道 → 本机论文服务 → 校验后的内容分发 |
+| M19 语言地图 | 方言分布、相似性、语言现象与个人研究地图 | [公共页面与领域代码](frontend/src/modules/geolinguistics/README.md) → 地图资料适配、本机存储及 OpenLayers 绘图导出 |
 
 同一模块在不同平台可能暴露不同能力。没有桌面桥的浏览器可使用本地预览和已实现的纯客户端流程；账号项目通过 serverFiles 接后端。不能因菜单可见就认定原生设备或服务器计算可用。
 
@@ -118,9 +120,10 @@ M15 刺激解码、预检、调度和计时留在客户端，网络往返不参�
 
 | 位置 | 实际用途 | 清理边界 |
 | --- | --- | --- |
-| 服务端 ptb_accounts.module_preferences | 随账号保存的18模块与工作台设置，登录时恢复 | 独立于临时工作区，退出及上传/生成内容到期清理均保留 |
+| 服务端 ptb_accounts.module_preferences | 随账号保存的已注册模块（由 contracts/modules.json 声明）与工作台设置，登录时恢复 | 独立于临时工作区，退出及上传/生成内容到期清理均保留 |
 | output/validation/p06/local-state.sqlite3 | 当前源码启动器读取的开发任务库 | 不能随验证目录整删，先确认当前入口和保留需求 |
 | output/validation/m01/workbench-local.json 及所指 workbench-cache-* | 源码入口的本机文件/任务缓存位置 | 先查配置和活动任务，再清理可再生内容 |
+| output/components/paper-cascade-local | 论文幅度修复、青木 GL、NAFNet/BigVGAN 本机级联绑定及冻结权重 | 活动推理组件，不属于测试 scratch；研究源码与解释器只读核对，未公开分发 |
 | output/validation/m03-runtime 等 | 部分发行准备仍引用的运行时暂存 | 查 release/prepare_runtimes.py 的实际输入 |
 | %LOCALAPPDATA%/PhoneticToolbox/v3/local-preview-20260927 | 当前冻结入口默认的任务/文件工作区 | 名称保留兼容性，不按日期认定过期 |
 | %LOCALAPPDATA%/PhoneticToolbox-v3/workbench | Qt 网页持久存储、偏好与客户端草稿/数据库 | 与普通下载缓存区分，升级保持固定身份 |
@@ -143,7 +146,7 @@ M15 刺激解码、预检、调度和计时留在客户端，网络往返不参�
 - 后端源模型经 scripts/generate_contracts.py 生成 contracts 快照，再由 frontend/scripts/generate-contracts.mjs 生成 TypeScript。
 - 参数目录与 third_party/source-registry.json 经 generate-ui-data.mjs 生成前端参数/致谢数据。运行资源还按各自 manifest/source lock 记录文件身份和来源。
 - manual/project.json、chapters/ 与资产经 scripts/manual/ 校验和构建为 frontend/public/manual，再进入前端静态构建。作者编辑器复用阅读组件，普通应用不依赖作者服务。
-- 固定运行资源在 contracts/resource-manifest.json 记录 SHA 与来源，自有交互资源显式标 origin=project。说明书通过单条 generated_resources 声明接入源工程、阅读索引和构建报告核验，不在公共清单反复登记上千个生成文件。scripts/check_architecture.py 核对生成内容、逐文件摘要、缺失/多余文件及联接；干净检出尚未生成的整棵阅读目录可缺省，已有目录必须完整且与源工程一致。
+- 固定运行资源在 contracts/resource-manifest.json 记录 SHA 与来源，自有交互资源显式标 origin=project。说明书通过单条 generated_resources 声明接入源工程、阅读索引和构建报告核验，不在公共清单反复登记上千个生成文件。scripts/check_architecture.py 核对依赖方向、生成内容、SSOT 模块/版本、UI 外圈与安全渲染、文件预算、Ruff 基线与文档上限；scripts/check_website_architecture.py 核对官网音频基线、三语生成、引用与同步白名单、渐进增强、XSS 及资源预算；统一质量门禁入口为 scripts/run_quality_gate.py。干净检出尚未生成的整棵阅读目录可缺省，已有目录必须完整且与源工程一致。
 - 文献引用、代码对应、再分发许可及数值等价分别举证，禁止用一个结论替代其他项。
 
 ## 服务模式与当前边界

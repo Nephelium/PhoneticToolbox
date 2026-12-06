@@ -44,9 +44,10 @@ def test_three_second_voiced_stop_retains_closed_pose_negative_vot_and_exact_pcm
     frames=ipa_sequence(engine,'ba',catalog,3.,stop_timing=True)['frames']
     stop=frames[0]['stop_timing']
     assert stop==dict(closure=2.992,release=.008,aspiration=0.,vot=-.03)
-    assert sample_trajectory(frames,2.95)['source']['vibration']==0
-    assert sample_trajectory(frames,2.97)['source']['vibration']==1
-    assert sample_trajectory(frames,2.97)['params']==frames[0]['params']
+    presets=engine.source_presets
+    assert sample_trajectory(frames,2.95,presets=presets)['source']['vibration']==0
+    assert sample_trajectory(frames,2.97,presets=presets)['source']['vibration']==1
+    assert sample_trajectory(frames,2.97,presets=presets)['params']==frames[0]['params']
     rendered=prepare_animation(engine,frames,pictures_enabled=False)
     assert len(rendered['audio'])==6*engine.sr
     assert np.isfinite(rendered['audio']).all()

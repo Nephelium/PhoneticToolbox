@@ -8,7 +8,6 @@ import pytest
 from phonetic_core.vocal_tract.animation import prepare_animation
 from phonetic_core.vocal_tract.trajectory import validate_frames, sample_trajectory
 from ptb_desktop.vocal_tract.runtime import Runtime
-from ptb_desktop.vocal_tract.video import VideoSession
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -95,23 +94,3 @@ def test_silence_moves_like_ordinary_frame_and_remains_exactly_quiet(runtime):
     assert states[0]['contours']['tongue']!=states[1]['contours']['tongue']!=states[2]['contours']['tongue']
     np.testing.assert_allclose(states[1]['params'],sample_trajectory(silent,.2)['params'],atol=1e-9)
     assert states[2]['params']==states[3]['params']
-
-
-@pytest.mark.parametrize('cancel',[False,True])
-def test_mp4_failure_or_cancel_keeps_existing_target(tmp_path,monkeypatch,cancel):
-    target=tmp_path/'action.mp4';target.write_bytes(b'existing user video')
-    session=VideoSession(target,dict(width=1280,height=720,fps=30,duration=.05))
-    # Packet content is immaterial to this failure-injection test. The actual
-    # codec is separately verified with Qt WebCodecs and independent FFmpeg.
-    session.opus=b'OpusHead'+bytes([1,1,0,0])+bytes(7)
-    session.packets=[dict(track=1,timestamp=0,duration=33333,key=True,data=b'v'),
-                     dict(track=1,timestamp=33333,duration=16667,key=False,data=b'v'),
-                     dict(track=2,timestamp=0,duration=60000,key=True,data=b'a')]
-    def failed(raw,temporary):
-        temporary.write_bytes(b'incomplete MP4')
-        if cancel:session.cancelled.set()
-        else:raise ValueError('injected encoding failure')
-    monkeypatch.setattr(session,'encode_mp4',failed)
-    with pytest.raises(ValueError,match='取消' if cancel else 'injected'):session.finish()
-    assert target.read_bytes()==b'existing user video'
-    assert list(tmp_path.iterdir())==[target]

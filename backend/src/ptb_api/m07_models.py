@@ -9,7 +9,7 @@ from .storage_policy import PolicyVersion, LEGACY_POLICY_VERSION
 
 class M07Analysis(WireModel):
     target_sample_rate: Literal[11025]=11025
-    f0_backend: Literal['parselmouth','reaper']='parselmouth'
+    f0_backend: Literal['parselmouth','reaper','swift']='parselmouth'
     min_f0_hz: float=Field(default=50,ge=20,le=500)
     max_f0_hz: float=Field(default=300,ge=50,le=1000)
     f0_frame_interval_ms: float=Field(default=1,ge=.5,le=20)

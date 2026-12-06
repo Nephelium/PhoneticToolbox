@@ -346,11 +346,15 @@ def _build_cfg(
     frame_smp = int(round(frame_sec * fs / 2.0) * 2 + 1)
     if sig_type == "speech":
         chunk_f0_sec = 0.3
-        f0_limits = (max(50.0, min_f0), min(450.0, max_f0))
+        low_lim = max(50.0, float(min_f0))
+        high_lim = max(low_lim + 1.0, min(450.0, float(max_f0)))
+        f0_limits = (low_lim, high_lim)
         f0_max_step = 23
     else:
         chunk_f0_sec = signal_len / float(fs)
-        f0_limits = (max(65.0, min_f0), min(450.0, max_f0))
+        low_lim = max(65.0, float(min_f0))
+        high_lim = max(low_lim + 1.0, min(450.0, float(max_f0)))
+        f0_limits = (low_lim, high_lim)
         f0_max_step = 2
     chunk_f0_size = int(round(chunk_f0_sec / step_sec))
     chunk_f0_freqs = np.arange(
@@ -461,8 +465,11 @@ def _irapt1_or_sus(
     signal: np.ndarray,
     cfg: _Cfg,
     sustain: bool,
+    *,
+    sig_f0: np.ndarray | None = None,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    sig_f0 = resample_poly(signal, cfg.fs_f0, cfg.fs)
+    if sig_f0 is None:
+        sig_f0 = resample_poly(signal, cfg.fs_f0, cfg.fs)
     if sustain:
         b = np.array([1.0, -0.95], dtype=np.float64)
         sig_f0 = lfilter(b, [1.0], sig_f0)
@@ -643,10 +650,13 @@ def _irapt2_refine(
     signal: np.ndarray,
     cfg: _Cfg,
     f0: np.ndarray,
+    *,
+    sig_f0: np.ndarray | None = None,
 ) -> np.ndarray:
     if f0.size == 0:
         return f0
-    sig_f0 = resample_poly(signal, cfg.fs_f0, cfg.fs).astype(np.float64)
+    if sig_f0 is None:
+        sig_f0 = resample_poly(signal, cfg.fs_f0, cfg.fs).astype(np.float64)
     warped_sig = _phase_warp_signal(
         sig_f0,
         f0,
@@ -705,13 +715,13 @@ def irapt(
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     if sig.size == 0 or fs <= 0:
         return np.array([]), np.array([]), np.array([])
-    x = sig.astype(np.float64, copy=False)
-    if fs != 44100:
-        x = resample_poly(x, 44100, fs)
-    cfg = _build_cfg(x.size, sig_type, min_f0, max_f0)
+    raw = sig.astype(np.float64, copy=False)
+    sig_len_44k = raw.size if fs == 44100 else max(1, int(round(raw.size * 44100.0 / float(fs))))
+    cfg = _build_cfg(sig_len_44k, sig_type, min_f0, max_f0)
+    sig_f0 = resample_poly(raw, cfg.fs_f0, int(fs)).astype(np.float64, copy=False)
     sustain = sig_type != "speech"
-    f0, voc = _irapt1_or_sus(x, cfg, sustain=sustain)
+    f0, voc = _irapt1_or_sus(raw, cfg, sustain=sustain, sig_f0=sig_f0)
     if est_type == "irapt2":
-        f0 = _irapt2_refine(x, cfg, f0)
+        f0 = _irapt2_refine(raw, cfg, f0, sig_f0=sig_f0)
     time_marks = np.arange(f0.size, dtype=np.float64) * cfg.step_smp / cfg.fs
     return f0, voc, time_marks

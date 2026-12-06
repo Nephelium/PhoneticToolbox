@@ -70,10 +70,14 @@ def finish(out, marker, *, error=None):
 
 
 @contextmanager
-def verification_run(suite, prefix, recipe, *, root=ROOT):
+def verification_run(suite, prefix, recipe, *, root=ROOT, short_paths=False):
     if not all(re.fullmatch(r'[a-z0-9][a-z0-9-]*', value) for value in (suite, prefix)):
         raise ValueError('Use plain suite and run names')
-    out = Path(root).absolute() / 'output/validation' / suite / (prefix + '-' + uuid4().hex)
+    # Optional native environments enforce their own binary path length limits.
+    # Keep those normal-path tests short without weakening product path guards
+    # or moving scratch outside the same owned cleanup boundary.
+    token=uuid4().hex[:8] if short_paths else uuid4().hex
+    out = Path(root).absolute() / 'output/validation' / suite / (prefix + '-' + token)
     no_links(out)
     out.mkdir(parents=True, exist_ok=False)
     scratch = out / 'scratch'

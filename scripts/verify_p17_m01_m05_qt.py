@@ -12,7 +12,7 @@ def main():
     out,inputs,saved,db,cache,manifest=prepare()
     register_scheme();app=QApplication(['P17 M01-M05 Qt'])
     w=Workbench(ROOT/'frontend/dist',test=True,jobs_path=db,local_files_root=cache,
-        reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe',vocal_profile=out/'vocal')
+        reaper_binary=ROOT/'resources/research/reaper.exe',vocal_profile=out/'vocal')
     w.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen,True);w.showMaximized();w.showNormal();w.resize(1920,1000)
     def pause(ms=50):
         loop=QEventLoop();QTimer.singleShot(ms,loop.quit);loop.exec()

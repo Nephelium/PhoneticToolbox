@@ -22,6 +22,7 @@ def main():
     QDesktopServices.openUrl=lambda url:opened.append(url.toString()) or True
     window=Workbench(args.frontend_dist,test=True,jobs_path=None,vocal_resources=ROOT/'resources/vocal_tract/native',vocal_profile=args.scratch/'vocal')
     assert window.profile.isOffTheRecord()
+    window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen,True)
     window.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating,True);window.resize(1100,800);window.setWindowTitle('PhoneticToolbox · 公告自动验证');window.show()
     report=dict(success=False,scope='Actual current-source Workbench, independent production frontend, off-the-record Qt profile, default graphics; controlled public network fixture through external CDP; no physical device acceptance',qt=QT_VERSION_STR,pyqt=PYQT_VERSION_STR,indexSha256=hashlib.sha256((args.frontend_dist/'index.html').read_bytes()).hexdigest())
     def commands():

@@ -4,11 +4,9 @@ Not yet a public job or writer: callers must add durable owner/fencing/quota and
 atomic publication. Host Scratch owns only the new temporary request bytes.
 """
 from dataclasses import asdict,dataclass
-from ptb_worker.process_entry import command
 import hashlib
 import json
 import struct
-import sys
 import time
 from .io.limits import Limits,LimitError,FormatError,Cancelled
 from .io.scratch import Scratch

@@ -13,6 +13,7 @@ class M08Point(WireModel):
 
 
 class M08Config(WireModel):
+    f0_method:Literal['praat','swift']='praat'
     action: Literal['preview', 'synthesize', 'transform', 'linear']
     start: float = 0
     end: float | None = None

@@ -21,7 +21,40 @@ def engine():
     e.close()
 
 def pose(e,name='a',**kw):
-    return dict(params=e.presets[name],lip_width=1.,f0=120.,duration=.2,name=name,source=validate_source(None),**kw)
+    return dict(params=e.presets[name],lip_width=1.,f0=120.,duration=.2,name=name,source=validate_source(None,e.source_presets),**kw)
+
+
+def test_connected_palatal_release_preserves_vowel_and_respects_authored_timing(engine):
+    from phonetic_core.vocal_tract.jd2_starters import JD2_STARTERS
+    from phonetic_core.vocal_tract.sequence_controls import ipa_sequence
+
+    catalog = [pose(engine,'a'),pose(engine,'i')]
+    for symbol in ('t͡ɕ','tɕ','ɕ'):
+        catalog.append(dict(JD2_STARTERS[symbol if symbol!='tɕ' else 't͡ɕ'], name=symbol))
+
+    def generate(symbol, **options):
+        result = ipa_sequence(engine,'a '+symbol+' i',catalog,**options)
+        assert result['missing']==[]
+        return result['frames']
+
+    for symbol in ('t͡ɕ','tɕ'):
+        frames = generate(symbol,stop_timing=True)
+        assert [f['duration'] for f in frames]==pytest.approx([.20,.12,.22])
+        assert frames[1]['stop_release']['hold_fraction']==pytest.approx(.48)
+        assert frames[1]['source']['pressure_pa']==pytest.approx(.68*800)
+        assert sample_trajectory(frames,.182,presets=engine.source_presets)['source']['vibration']==1.
+        assert sample_trajectory(frames,.2,presets=engine.source_presets)['source']['vibration']==0.
+    assert 'stop_timing' not in generate('t͡ɕ',stop_timing=False)[1]
+    assert generate('t͡ɕ',stop_timing=True,duration=.2)[1]['duration']==.2
+    for symbol,indices in [('t͡ɕʰ',()),('t͡ɕ',(1,))]:
+        aspirated = generate(symbol,stop_timing=True,aspirated_indices=indices)[1]
+        assert aspirated['duration']==pytest.approx(.202)
+        assert aspirated['stop_release']['hold_fraction']==pytest.approx(.48)
+    authored = {'closure':.07,'release':.01,'aspiration':.10,'vot':.11}
+    catalog[2].update(duration=.18,stop_timing=authored)
+    for enabled in (True,False):
+        frame = generate('t͡ɕ',stop_timing=enabled)[1]
+        assert frame['stop_timing']==authored and frame['duration']==.18
 
 
 def test_native_lips_move_independently_and_change_acoustic_area(engine):
@@ -39,16 +72,18 @@ def test_native_lips_move_independently_and_change_acoustic_area(engine):
 
 
 def test_explicit_closure_release_and_signed_vot_are_separate(engine):
-    stop=pose(engine,'t');stop.update(source=validate_source({'mode':'voiceless'}),stop_timing=dict(closure=.06,release=.008,aspiration=.132,vot=.14))
+    presets=engine.source_presets
+    stop=pose(engine,'t');stop.update(source=validate_source({'mode':'voiceless-plosive'},presets),stop_timing=dict(closure=.06,release=.008,aspiration=.132,vot=.14))
     frames=validate_frames(engine,[stop,pose(engine)])
-    assert sample_trajectory(frames,.059)['params']==frames[0]['params']
-    np.testing.assert_allclose(sample_trajectory(frames,.069)['params'],frames[1]['params'],atol=1e-12)
-    assert sample_trajectory(frames,.199)['source']['vibration']==0
-    assert sample_trajectory(frames,.203)['source']['vibration']==1
+    assert sample_trajectory(frames,.059,presets=presets)['params']==frames[0]['params']
+    np.testing.assert_allclose(sample_trajectory(frames,.069,presets=presets)['params'],frames[1]['params'],atol=1e-12)
+    # The speaker's voiceless-plosive shape has a negative relative amplitude: no vibration.
+    assert sample_trajectory(frames,.199,presets=presets)['source']['vibration']<=0
+    assert sample_trajectory(frames,.203,presets=presets)['source']['vibration']==1
     negative=copy.deepcopy(frames);negative[0]['stop_timing']['vot']=-.03
-    assert sample_trajectory(negative,.02)['source']['vibration']==0
-    assert sample_trajectory(negative,.035)['source']['vibration']==1
-    assert sample_trajectory(negative,.035)['params']==frames[0]['params']
+    assert sample_trajectory(negative,.02,presets=presets)['source']['vibration']==0
+    assert sample_trajectory(negative,.035,presets=presets)['source']['vibration']==1
+    assert sample_trajectory(negative,.035,presets=presets)['params']==frames[0]['params']
     rendered=prepare_animation(engine,frames,pictures_enabled=False)
     y=rendered['audio'];rms=lambda a,b:np.sqrt(np.mean(y[round(a*engine.sr):round(b*engine.sr)]**2))
     assert rms(.06,.08)>2*rms(.03,.055), (rms(.06,.08),rms(.03,.055))
@@ -100,7 +135,7 @@ def test_lower_lip_constriction_has_native_frication_and_model_specific_offsets(
         lip=[0.,0.,-.6,up];state=engine.snapshot(engine.presets['a'],lip_shape=lip)
         areas=np.asarray(state['tube_areas'])
         assert areas.argmin()>=len(areas)-4 and 0<areas.min()<.2
-        frame=pose(engine,lip_shape=lip);frame['source']=validate_source({'mode':'voiceless'})
+        frame=pose(engine,lip_shape=lip);frame['source']=validate_source({'mode':'voiceless-fricative'},engine.source_presets)
         audio=prepare_animation(engine,[frame],pictures_enabled=False)['audio'][2400:7200]
         power=np.abs(np.fft.rfft(audio))**2;hz=np.fft.rfftfreq(len(audio),1/engine.sr)
         assert np.sqrt(np.mean(audio**2))>1e-4

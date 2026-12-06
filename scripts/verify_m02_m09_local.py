@@ -49,7 +49,7 @@ def main():
             time.sleep(.15)
         raise AssertionError('Job timeout')
     try:
-        with LocalService(DB,local_files_root=cache,reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe') as service:
+        with LocalService(DB,local_files_root=cache,reaper_binary=ROOT/'resources/research/reaper.exe') as service:
             bridge=TaskBridge(provider,service)
             table=bridge.invoke(dict(op='parameters',id=entries['tone.xlsx']['id']))
             assert table['rows'][45][2] is None and table['rows'][0][-1]=='ɑ̃˥';report['checks'].append('actual native file grant and bounded table API')
@@ -68,7 +68,7 @@ def main():
             for f in job['result_manifest']['files']:assert bridge.invoke(dict(op='result',job=job['id'],id=f['id']))['sha256']==f['sha256']
             report['checks'].append('WAV/PNG/JSON exact readback, hashed previews, idempotent nonoverwriting native export')
             # Stop the owned worker before admission to exercise queued cancellation and restart.
-        with LocalService(DB,local_files_root=cache,reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe') as service:
+        with LocalService(DB,local_files_root=cache,reaper_binary=ROOT/'resources/research/reaper.exe') as service:
             bridge=TaskBridge(provider,service);assert bridge.invoke(dict(op='job',id=ids[0]))['state']=='succeeded'
             failed=bridge.invoke(dict(op='reconstruct',id=entries['spectrogram.png']['id'],config=dict(time_end=.2,n_iter=1,corners=[dict(x=0,y=0)]*4),key=uuid4().hex));ids.append(failed['id'])
             failed=wait(service,failed);assert failed['state']=='failed' and failed['error_code']=='invalid_image_corners',failed

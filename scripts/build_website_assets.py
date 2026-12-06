@@ -53,23 +53,9 @@ for char,name in [('ʂ','retroflex-fricative'),('ɻ','retroflex-approximant'),('
     target=OUT/(name+'.svg');target.write_text(svg,encoding='utf-8')
     records.append(dict(file=target.name,symbol=char,codepoint=f'U+{ord(char):04X}',glyph_name=cmap[ord(char)],source_font='Doulos SIL 7.000',reference_outline_sha256=hashlib.sha256(pen.getCommands().encode()).hexdigest(),design='custom redrawn rounded monoline, based on reference glyph anatomy; attached retroflex hooks retained; relief gradient, shadow and custom brackets; not font typesetting',sha256=hashlib.sha256(target.read_bytes()).hexdigest()))
 
-# Six custom Chinese display characters, drawn stroke by stroke; no font outline.
-lettering=[
- ('语',15,'M15 17L27 28 M12 48H27V104L43 91 M53 20H107 M68 21L59 61 M52 42H96V63 M47 64H111 M57 82H102V113H57Z'),
- ('音',15,'M57 12L65 23 M23 34H101 M38 38L45 55 M85 38L77 56 M16 61H108 M33 79H91V114H33Z M35 96H89'),
- ('学',16,'M27 14L35 25 M55 10L61 23 M94 12L80 29 M16 57V41H108V57 M36 63H85L62 81V105Q62 119 44 112 M18 86H106'),
- ('工',22,'M25 22Q60 23 101 21 M63 24V105 M15 108Q58 105 110 107'),
- # 具: two sides meet the extended baseline; three interior bars, four counters.
- ('具',14,'M35 95V10H88V95 M35 31H88 M35 52H88 M35 73H88 M18 95H109 M44 114L25 128 M81 114L99 128'),
- ('箱',13,'M25 10L15 31 M24 23H53 M38 24L44 34 M80 10L69 31 M79 23H110 M96 24L102 34 M34 50V118 M13 68H55 M33 75L12 103 M36 79L55 95 M73 52H109V116H73Z M75 74H107 M75 95H107'),
-]
-parts=[]
-for index,(char,width,path_data) in enumerate(lettering):
-    x=12+(index%3)*130;y=8+(index//3)*145
-    angle=[-2,1.2,-1.5,.6,-1.2,1][index]
-    parts.append(f'<g transform="translate({x},{y}) rotate({angle},62,62)"><path d="{path_data}" stroke-width="{width}"/></g>')
-title='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 410 290" role="img" aria-label="语音学工具箱"><title>语音学工具箱 · 手绘标题字</title><g fill="none" stroke="#271331" stroke-linecap="round" stroke-linejoin="round">'+''.join(parts)+'</g><path d="M21 142Q57 134 111 137" fill="none" stroke="#ffe147" stroke-width="10" stroke-linecap="round"/></svg>'
-(OUT/'hero-lettering.svg').write_text(title,encoding='utf-8')
+# The selected wordmark and its underline have one deterministic recipe.
+from build_website_title import build_title
+hero_metadata = build_title(OUT)
 
 # Display lockup: licensed character skeletons preserve Chinese orthography;
 # individually reshaped proportions, bounce, tilt, rounded weight and underline.
@@ -91,7 +77,7 @@ data=dict(schema='ptb-website-assets/1',sources=[
     dict(id='WEBSITE-ZCOOL-KUAILE',file='fonts/ZCOOLKuaiLe-Regular.ttf',license='SIL OFL 1.1',authors='Liu Bingke, Yang Kang, Wu Shaojie; ZCOOL KuaiLe Project Authors',upstream=BASE+'ZCOOLKuaiLe-Regular.ttf',version=TTFont(OUT/'fonts/ZCOOLKuaiLe-Regular.ttf')['name'].getDebugName(5)),
     dict(id='ASSET-MASCOT',file='brand.png',source=str(source.relative_to(ROOT)).replace('\\','/'),usage='existing approved W1 cropped per catalog and downsampled, no redraw'),
 ],ipa_artwork=records,spectrogram='Deterministic procedural decorative texture, no measured-data claim',screenshots='screens/provenance.json')
-data['hero_lettering']={'file':'hero-lettering.svg','source':'Six original hand-authored Chinese stroke drawings; no typeface contours','sha256':hashlib.sha256((OUT/'hero-lettering.svg').read_bytes()).hexdigest()}
+data['hero_lettering']=hero_metadata
 data['more_lettering']={'file':'more-lettering.svg','source':'ZCOOL KuaiLe OFL 1.1 outlines, individualized proportions, rounded expansion, bounce, rotation and custom underline; display artwork, not a new font','sha256':hashlib.sha256((OUT/'more-lettering.svg').read_bytes()).hexdigest()}
 for record in data['sources']:record['sha256']=hashlib.sha256((OUT/record['file']).read_bytes()).hexdigest()
 (OUT/'provenance.json').write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')

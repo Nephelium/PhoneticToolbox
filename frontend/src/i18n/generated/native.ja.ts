@@ -1,5 +1,8 @@
 // Generated from desktop/src/ptb_desktop/locales; do not edit.
 export default {
+  "native.download.articulatory": "声道逆推定の再生を保存",
+  "native.permission.microphoneTitle": "声道推定用の録音",
+  "native.permission.microphoneBody": "この発話を録音し、端末内で声道形状を推定するためにマイクの使用を許可しますか？",
   "native.clipboard.tooLong": "コピーする文字列が長すぎます。テキストファイルとして保存してください。",
   "native.clipboard.unavailable": "システムのクリップボードを一時的に利用できません。再試行してください。",
   "native.vocal.importPack": "声道構型パックを取り込む",
@@ -57,6 +60,7 @@ export default {
   "native.permission.captureBody": "今回の唇形収録で選択したカメラとマイクを使用しますか？ライブ映像は端末で処理します。",
   "native.recording.newFolder": "ローカル録音プロジェクト用の空のフォルダーを選択",
   "native.recording.openFolder": "ローカル録音プロジェクトのフォルダーを開く",
+  "native.recording.saveFreeWave": "直近の自由録音を保存",
   "native.recording.exportFolder": "録音の書き出し先フォルダーを選択",
   "native.color.title": "スポイト",
   "native.color.screen": "画面から色を取得",
@@ -504,6 +508,15 @@ export default {
   "native.errors.reconstruction.previewBusy": "別のプレビューを処理中です。しばらくしてから再試行してください。",
   "native.errors.reconstruction.previewTimeout": "スペクトログラムのプレビューがタイムアウトしました。入力を小さくして再試行してください。",
   "native.errors.reconstruction.inputUnavailable": "元のファイルを使用できなくなりました。選択し直してください。",
+  "native.errors.reconstruction.invalidImage": "画像形式が無効です。PNG、JPEGまたはBMP画像を使用してください。",
+  "native.errors.reconstruction.parameterDownloadFailed": "パラメーター予測モデルをダウンロードまたは検証できませんでした。ネットワークを確認して再試行してください。",
+  "native.errors.reconstruction.parameterModelInvalid": "組み込みのパラメーター予測モデルを読み込めませんでした。アプリのインストール状態を確認してください。",
+  "native.errors.reconstruction.predictionOutOfRange": "予測結果が対応範囲を超えています。画像の較正を確認するか、窓長とdBを手動で入力してください。",
+  "native.errors.reconstruction.previewFailed": "スペクトログラムのプレビューまたはパラメーター予測サービスを一時的に利用できません。しばらくしてから再試行してください。",
+  "native.errors.reconstruction.serviceUnavailable": "ローカルの再構成タスクサービスを一時的に利用できません。しばらくしてから再試行してください。",
+  "native.errors.reconstruction.jobLimitReached": "再構成タスクの上限に達しました。既存のタスクが完了してから再試行してください。",
+  "native.errors.reconstruction.resourceLimit": "画像または計算がリソース上限を超えました。画像を縮小するか、反復回数を減らして再試行してください。",
+  "native.errors.reconstruction.executionFailed": "スペクトログラム処理が完了しませんでした。画像形式と実行環境を確認して再試行してください。",
   "native.errors.reconstruction.invalidInput": "スペクトログラムの設定または入力が無効です。範囲を確認して再試行してください。",
   "native.errors.parameters.previewBusy": "プレビューを読み込み中です。しばらくしてから再試行してください。",
   "native.errors.parameters.indexTimeout": "パラメーター表の索引作成がタイムアウトしました。同名のSQLite結果があれば、そちらを開いてください。",
@@ -606,7 +619,7 @@ export default {
   "native.errors.m09.gpuUnavailable": "この環境ではCUDAを使用できません。GPU版PyTorchとグラフィックスドライバーを確認してください。",
   "native.errors.m09.pythonDependencies": "この環境には推論用の依存パッケージが不足しています。torch、numpy、scipy、librosa、matplotlib、huggingface-hubが必要です。",
   "native.errors.m09.pythonChanged": "Python環境が変更されました。選択し直して互換性を確認してください。",
-  "native.errors.m09.vocoderTrialFailed": "GPUモデルの試行に失敗しました。環境の互換性を確認するか、CPUを使用してください。",
+  "native.errors.m09.vocoderTrialFailed": "モデルの試行に失敗しました。共通環境の互換性を確認するか、別の環境を選択してください。",
   "native.errors.m09.pythonCheckIncomplete": "Python環境の確認が完了しませんでした。実行可能なPython環境を選択してください。",
   "native.errors.vocalTract.requestFailed": "声道へのリクエストに失敗しました。",
   "native.errors.vocalTract.engineExited": "声道エンジンが終了しました。モジュールを開き直してください。",
@@ -646,5 +659,6 @@ export default {
   "native.errors.vocalWeb.incompletePlayback": "音声の再生が完了していません。",
   "native.errors.vocalWeb.bufferFull": "音声バッファーがいっぱいです。再生をお待ちください。",
   "native.errors.vocalWeb.videoDurationRange": "動画の長さは0.05～{maximum}秒にしてください。",
-  "native.errors.vocalWeb.videoLimit": "動画の書き出しは1回につき最長{duration}秒です。系列を短くしてください。"
+  "native.errors.vocalWeb.videoLimit": "動画の書き出しは1回につき最長{duration}秒です。系列を短くしてください。",
+  "native.errors.vocalTract.noOutputDevice": "利用可能な音声出力デバイスがありません。接続してから再試行してください。"
 } as Record<string,string>;

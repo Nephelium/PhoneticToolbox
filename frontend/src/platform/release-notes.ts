@@ -28,3 +28,5 @@ export function renderReleaseNotes(notes:string):string {
     return `<li>${content}</li>`;
   }).join('\n') + '\n</ul>\n';
 }
+
+export function renderAssistantMarkdown(text:string){return markdown.render(text);}

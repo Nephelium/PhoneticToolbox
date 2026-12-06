@@ -7,6 +7,7 @@ import sys
 import time
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
+from qa_m10_text_entry import generate_literal_ipa
 from workbench_source import ROOT, configure
 from verification_artifacts import verification_run, write_json
 configure(ROOT)
@@ -16,9 +17,9 @@ os.environ.setdefault('QTWEBENGINE_CHROMIUM_FLAGS','--mute-audio')
 def main():
     if '--child' not in sys.argv:
         from ptb_desktop.vocal_tract.process_guard import OwnedJob
-        with verification_run('m10-shared-20261018','qt','Actual Qt UI/native IPC/file adapters; synthetic profile, test mode does not open an audio device') as (out,scratch):
+        with verification_run('m10-factory' if '--factory' in sys.argv else 'm10-shared-20261018','qt','Actual Qt UI/native IPC/file adapters; synthetic profile, test mode does not open an audio device') as (out,scratch):
             with (out/'qt.log').open('w',encoding='utf-8') as log:
-                process=subprocess.Popen([sys.executable,'-B','-X','utf8',__file__,'--child',str(out),str(scratch)],cwd=ROOT,stdout=log,stderr=log,creationflags=subprocess.CREATE_NO_WINDOW)
+                process=subprocess.Popen([sys.executable,'-B','-X','utf8',__file__,'--child',*sys.argv[1:],str(out),str(scratch)],cwd=ROOT,stdout=log,stderr=log,creationflags=subprocess.CREATE_NO_WINDOW)
                 job=OwnedJob(process)
                 try:assert process.wait(timeout=240)==0,str(out/'qt.log')
                 finally:
@@ -54,10 +55,54 @@ def main():
     def value(selector,value,event='change'):
         assert local('const e=d.querySelector('+json.dumps(selector)+');if(!e)return false;e.value='+json.dumps(str(value))+';e.dispatchEvent(new win.Event('+json.dumps(event)+',{bubbles:true}));return true;')
         pause()
+    def spatial_speaker(speaker):
+        if local('return d.querySelector("#speakerSex").value')!=speaker:
+            value('#speakerSex',speaker)
+            until('new URL(win.location.href).searchParams.get("speaker")==='+json.dumps(speaker)+'&&d.body.dataset.engineState==="ready"')
+        settled()
     def screenshot(name):pause(120);w.view.grab().save(str(out/(name+'.png')))
     try:
         settled();meta=w.vocal.invoke('meta',{});assert meta['default_f0']==120 and meta['max_animation_duration']==60 and meta['geometry_method']=='m10/r21'
         assert meta['audio_locked'] is True
+        if '--factory' in sys.argv:
+            library=w.vocal.invoke('library/load',{})
+            assert library['factory_seeded'] and [len(s['presets']) for s in library['sets']]==[218,100]
+            factory=ROOT/'frontend/public/vocal-tract/factory/JD2/ipa.json'
+            expected=json.loads(factory.read_bytes())['presets']
+            geometry=lambda pose:(pose['name'],pose['params'],pose['tongue_shape'])
+            assert list(map(geometry,library['sets'][0]['presets']))==list(map(geometry,expected))
+            click('#customPreset')
+            until('d.querySelectorAll(".preset-name-row").length===218')
+            item=library['sets'][0]['presets'][0]
+            click('.preset-manager summary');click('[data-preset-id="'+item['id']+'"] .preset-delete')
+            click('[data-confirm-delete]');until('d.querySelectorAll(".preset-name-row").length===217')
+            value('#presetSet',library['sets'][1]['id']);until('d.querySelectorAll(".preset-name-row").length===100')
+            click('#presetSetDelete');click('#presetSetDeleteCancel')
+            assert len(w.vocal.invoke('library/load',{})['sets'])==2
+            click('#presetSetDelete');click('#presetSetDelete');until('d.querySelector("#presetSet").options.length===1')
+            click('#presetCancel');spatial_speaker('W02');spatial_speaker('JD2')
+            remaining=w.vocal.invoke('library/load',{})
+            assert len(remaining['sets'])==1 and len(remaining['sets'][0]['presets'])==217
+            click('#customPreset');click('#presetShare')
+            click('#packFactoryBundled');until('!d.querySelector("#packImport").hidden')
+            click('#packNone');click('#packItems label input')
+            value('#packTarget','current');click('#packImport')
+            until('d.querySelector("#packStatus").textContent.includes("新增 1 个")')
+            assert len(w.vocal.invoke('presets/load',{}))==218
+            click('#packNone');click('#packItems label input');click('#packExport')
+            until('d.querySelector("#packStatus").textContent.includes("已导出")')
+            exported=json.loads(pack.read_text('utf8'))
+            assert len(exported['presets'])==1
+            click('#packOpen');until('!d.querySelector("#packImport").hidden')
+            click('#packImport');until('d.querySelector("#packStatus").textContent.includes("新增 1 个")')
+            assert len(w.vocal.invoke('presets/load',{}))==1
+            click('#packClose');screenshot('factory-library');click('#presetCancel')
+            report['checks']=['JD2 offline defaults 218+100','remove a default pose, cancel and confirm set deletion','isolated W02 and persisted JD2 deletions after model restart','bundled preview and selective restoration','native export, reopen and import into independent new set']
+            report['passed']=True
+            return
+        click('#customPreset');value('#presetSetName','Qt 个人套装');click('#presetSetCreate')
+        until('d.querySelector("#presetStatus").textContent.includes("当前套装：Qt 个人套装")')
+        own_id=w.vocal.invoke('library/load',{})['active'];click('#presetCancel')
         value('#lip-shape-3',.3,'input');settled()
         click('#savePreset');click('#presetInputButton');value('#presetInput','f');click('#presetInputSave');until('!d.querySelector("#presetDialog").open')
         saved=w.vocal.invoke('presets/load',{});assert saved[0]['lip_shape']==[0,0,0,.3]
@@ -67,7 +112,8 @@ def main():
         click('#packOpen');until('d.querySelector("#packStatus").textContent.includes("尚未写入")');screenshot('pack-preview');value('#packTarget','current');click('#packImport');until('d.querySelector("#packStatus").textContent.includes("新增 1 个")')
         assert len(w.vocal.invoke('presets/load',{}))==2
         click('#packClose');click('#presetCancel');report['checks'].append('independent lip native IPC and atomic selected pack save/open/import')
-        click('#tab-motion');value('#sequenceIpa','ta');click('#generateIpa');until('d.querySelectorAll(".pose-card").length===2')
+        click('#customPreset');value('#presetSet','default');until('d.querySelector("#presetSet").value==="default"');click('#presetCancel')
+        click('#tab-motion');generate_literal_ipa(js,click,pause,'[ta]');until('d.querySelectorAll(".pose-card").length===2')
         sequence=w.vocal.invoke('keyframes/load',{});assert sequence['frames'][0]['stop_timing'] and all('frame_id' in p for p in sequence['frames'])
         click('#addFeature');value('#featureParameter','lower_lip_y');value('#featureValue',.1);click('#featureForm button[type=submit]');until('d.querySelectorAll(".feature-row").length===1')
         click('#exportFrames');until('d.querySelector("#frameStatus").textContent.includes("已导出")')
@@ -78,13 +124,13 @@ def main():
         picture=w.vocal.invoke('animation/picture',{'id':clip['id'],'index':0});assert picture['state']['lip_shape'][3]==.1
         report['checks'].append('IPA stop phases, regional feature and v8 native file round trip reach original worker')
         screenshot('sequence')
-        value('#speakerSelect','W02');until('d.body.dataset.engineState==="ready"&&d.querySelector("#speakerSelect")?.value==="W02"');settled();assert local('return +d.querySelector("#f0Range").value')==200
+        spatial_speaker('W02');assert local('return +d.querySelector("#f0Range").value')==200
         assert w.vocal.invoke('keyframes/load',{})['frames']==[]
-        value('#speakerSelect','JD2');until('d.body.dataset.engineState==="ready"&&d.querySelector("#speakerSelect")?.value==="JD2"');settled();assert w.vocal.invoke('keyframes/load',{})['frames']==data['frames']
+        spatial_speaker('JD2');assert w.vocal.invoke('keyframes/load',{})['frames']==data['frames']
         for theme in ('light','dark'):
             js('document.querySelector("button[title=设置]").click()');pause();assert js('(()=>{const e=document.querySelector("[data-preview-mode='+theme+']");if(!e)return false;e.click();return true;})()');js('document.querySelector("#tab-M10").click()');pause();click('#tab-motion');assert not js('document.body.innerText.includes("由于服务器性能限制")');screenshot('sequence-'+theme)
         report['checks'].append('model profiles, 120/200 Hz defaults and light/dark Qt rendering')
-        click('#tab-organs');click('#customPreset');value('#presetSetName','Qt 原始套装');click('#presetSetRename');until('d.querySelector("#presetStatus").textContent.includes("当前套装：Qt 原始套装")')
+        click('#tab-organs');click('#customPreset');value('#presetSet',own_id);until('d.querySelectorAll(".preset-name-row").length===2');value('#presetSetName','Qt 原始套装');click('#presetSetRename');until('d.querySelector("#presetStatus").textContent.includes("当前套装：Qt 原始套装")')
         original_library=w.vocal.invoke('library/load',{});original_id=original_library['active']
         value('#presetSetName','Qt 副本');click('#presetSetCopy');until('d.querySelector("#presetStatus").textContent.includes("当前套装：Qt 副本")')
         assert len(w.vocal.invoke('presets/load',{}))==2
@@ -95,35 +141,54 @@ def main():
         payload['geometry_method']='m10/r20';payload['version']=2;payload['title']='Qt 旧包';pack.write_text(json.dumps(payload,ensure_ascii=False),encoding='utf-8')
         click('#presetShare');click('#packOpen');until('d.querySelector("#packStatus").textContent.includes("尚未写入")')
         assert local('return d.querySelector("#packImport").disabled') is True
-        assert len(w.vocal.invoke('library/load',{})['sets'])==3
+        assert len(w.vocal.invoke('library/load',{})['sets'])==5
         click('#packRecompute');click('#packImport');until('d.querySelector("#packStatus").textContent.includes("新增 1 个")')
-        library=w.vocal.invoke('library/load',{});assert len(library['sets'])==4
+        library=w.vocal.invoke('library/load',{});assert len(library['sets'])==6
         click('#packClose');screenshot('libraries');click('#presetCancel')
-        value('#speakerSelect','W02');until('d.body.dataset.engineState==="ready"&&d.querySelector("#speakerSelect")?.value==="W02"');settled()
-        value('#speakerSelect','JD2');until('d.body.dataset.engineState==="ready"&&d.querySelector("#speakerSelect")?.value==="JD2"');settled()
+        spatial_speaker('W02')
+        spatial_speaker('JD2')
         assert w.vocal.invoke('library/load',{})==library
         report['checks'].append('named sets create/copy/rename/switch, R20 explicit import and worker restart restore atomic on-disk library')
         click('#tab-motion');assert local('return d.querySelector("#captureAspiration")===null')
-        click('.pose-card .stop-timing > summary');value('input[aria-label="闭塞毫秒，姿势 1"]',150);value('input[aria-label="释放毫秒，姿势 1"]',8);value('input[aria-label="VOT毫秒，姿势 1"]',-100)
-        until('d.querySelector(".stop-landmarks").textContent.includes("浊音起始 50 ms")')
+        def import_stop_example(timing):
+            from copy import deepcopy
+            example=deepcopy(data)
+            first,second=example['frames']
+            first['stop_timing']=timing
+            first['duration']=sum(timing[k] for k in ('closure','release','aspiration'))
+            second['duration']=.2
+            document.write_text(json.dumps(example),encoding='utf-8')
+            click('#importFrames')
+        import_stop_example(dict(closure=.15,release=.008,aspiration=0.,vot=-.1))
+        until('d.querySelector(".stop-landmarks").textContent.includes("预计起声 50 ms")')
         negative=w.vocal.invoke('keyframes/load',{});assert negative['frames'][0]['stop_timing']['aspiration']==0
         clip=w.vocal.invoke('animation/prepare',negative);assert clip['duration']==.358
         import base64,numpy as np
         raw=w.vocal.invoke('animation/audio',{'id':clip['id']});y=np.frombuffer(base64.b64decode(raw['base64']),dtype='<f4');assert len(y)==17184
         x=y[3600:6720];lag=round(raw['sample_rate']/negative['frames'][0]['f0']);assert np.corrcoef(x[:-lag],x[lag:])[0,1]>.8
-        value('input[aria-label="VOT毫秒，姿势 1"]',50);positive=w.vocal.invoke('keyframes/load',{});assert positive['frames'][0]['stop_timing']['aspiration']==.042
+        import_stop_example(dict(closure=.15,release=.004,aspiration=.021,vot=.025))
+        until('d.querySelector(".stop-landmarks").textContent.includes("结束 175 ms")')
+        click('.pose-card .stop-timing > summary')
+        fields=local('return Array.from(d.querySelectorAll(".pose-card .stop-timing input[type=number]"), e=>e.getAttribute("aria-label"))')
+        assert len(fields)==2,fields
+        value('input[aria-label='+json.dumps(fields[1],ensure_ascii=False)+']',50)
+        until('d.querySelector(".stop-landmarks").textContent.includes("结束 200 ms")')
+        positive=w.vocal.invoke('keyframes/load',{})
+        assert abs(positive['frames'][0]['stop_timing']['aspiration']-.042)<1e-10
         clip=w.vocal.invoke('animation/prepare',positive);raw=w.vocal.invoke('animation/audio',{'id':clip['id']});z=np.frombuffer(base64.b64decode(raw['base64']),dtype='<f4');assert len(z)==19200
         assert np.sqrt(np.mean(x*x))>10*np.sqrt(np.mean(z[3600:6720]**2))
         assert local('return !d.querySelector(".sequence-help").open && !d.querySelector(".stop-help").open')
         screenshot('signed-vot');report['checks'].append('signed VOT actual native prevoicing PCM, phase coupling, exact 358/400 ms totals and removed aspiration button')
         for speaker in ('JD2','W02'):
-            value('#speakerSelect',speaker);until('d.body.dataset.engineState==="ready"&&d.querySelector("#speakerSelect")?.value==='+json.dumps(speaker));settled()
-            click('#tab-organs');click('#presets [data-preset="t"]');settled()
-            click('#tab-sound');value('#sourceMode','voiceless');settled()
-            assert local('return d.querySelector("#sourceMode").value')=='voiceless'
+            spatial_speaker(speaker)
+            click('#tab-organs');click('#customPreset');value('#presetSet','default');until('d.querySelectorAll(".preset-name-row").length===218');click('#presetCancel')
+            shortcut={p['name']:p['id'] for p in w.vocal.invoke('presets/load',{})}
+            click('#presets [data-preset="'+shortcut['t']+'"]');settled()
+            click('#tab-sound');value('#sourceMode','voiceless-fricative');settled()
+            assert local('return d.querySelector("#sourceMode").value')=='voiceless-fricative'
             click('#tab-organs')
-            click('#presets [data-preset="a"]');settled()
-            assert local('return d.querySelector("#sourceMode").value')=='voiced'
+            click('#presets [data-preset="'+shortcut['a']+'"]');settled()
+            assert local('return d.querySelector("#sourceMode").value')=='modal'
             assert local('return +d.querySelector("#f0Range").value')==(200 if speaker=='W02' else 120)
         report['checks'].append('JD2/W02 actual preset buttons reset vowel source and model F0 after voiceless consonant')
         meta=w.vocal.invoke('meta',{});frame=dict(params=meta['presets']['a'],f0=200,lip_width=1.,duration=.3)
@@ -135,10 +200,10 @@ def main():
         click('#tab-motion');click('#captureFrame');until('d.querySelectorAll(".pose-card").length===1')
         click('#tab-sound');value('#jitterRange',0);until('d.querySelector("#jitterValue").textContent==="0"')
         end=time.monotonic()+20
-        while w.vocal.invoke('keyframes/load',{}).get('perturbation',{}).get('jitter')!=0:
+        while w.vocal.invoke('keyframes/load',{}).get('perturbation',{}).get('flutter')!=0:
             assert time.monotonic()<end;pause()
         previous=w.vocal.invoke('keyframes/load',{})
-        incoming={**previous,'perturbation':dict(jitter=80,shimmer=70,seed=2),'frames':[{**previous['frames'][0],'f0':240.}]}
+        incoming={**previous,'perturbation':dict(flutter=80,jitter=0,shimmer=70,seed=2),'frames':[{**previous['frames'][0],'f0':240.}]}
         document.write_text(json.dumps(w.vocal.invoke('document/create',incoming)),encoding='utf-8')
         original_invoke=w.vocal.invoke
         click('#tab-motion')
@@ -176,29 +241,45 @@ def main():
             assert original_invoke('keyframes/load',{})==saved_before_export
         finally:w.vocal.invoke=original_invoke
         report['checks'].append('actual Qt failed autosave still exports the complete unsaved draft through the file adapter')
-        click('#tab-organs');click('#presets [data-preset="a"]');settled()
+        click('#captureFrame');until('d.querySelectorAll(".pose-card").length===3')
+        assert len(original_invoke('keyframes/load',{})['frames'])==3
+        click('#tab-organs');click('#presets [data-preset="'+shortcut['a']+'"]');settled()
         sections=[]
         for region in (1,2,3):
             click('[data-side-region="'+str(region)+'"]')
             sections.append(local('return [d.querySelector("#sliceRange").value,d.querySelector("#slicePosition").textContent,d.querySelector("#sectionChart").toDataURL()]'))
         assert len({v[0] for v in sections})==len({v[1] for v in sections})==len({v[2] for v in sections})==3
         screenshot('side-sections');report['checks'].append('actual Qt posterior/middle/anterior buttons move the section slider, location text and rendered cross-section together')
+        click('#customPreset');value('#presetSetName','Qt 末项');click('#presetSetCreate');until('d.querySelectorAll(".preset-name-row").length===0');click('#presetCancel')
+        click('#savePreset');click('#presetInputButton');value('#presetInput','a');click('#presetInputSave');until('!d.querySelector("#presetDialog").open')
         click('#savePreset');click('#presetInputButton');value('#presetInput','b');click('#presetInputSave');until('!d.querySelector("#presetDialog").open')
-        click('#tab-motion');click('#clearFrames');value('#sequenceIpa','ba');value('#ipaTiming','uniform');value('#ipaDuration',3);click('#generateIpa');until('d.querySelectorAll(".pose-card").length===2')
+        click('#tab-motion');generate_literal_ipa(js,click,pause,'[ba]')
+        until('d.querySelectorAll(".pose-card").length===2')
+        click('#exportFrames');until('d.querySelector("#frameStatus").textContent.includes("已导出")')
+        example=json.loads(document.read_text(encoding='utf-8'))
+        for f in example['frames']:
+            f['duration']=3.
+        example['frames'][0]['stop_timing']=dict(closure=2.992,release=.008,aspiration=0.,vot=-.03)
+        document.write_text(json.dumps(example,ensure_ascii=False),encoding='utf-8')
+        click('#importFrames');until('!d.querySelector("#importFrames").disabled')
+        assert local('return d.querySelector("#frameStatus").textContent').startswith('已导入'),local('return d.querySelector("#frameStatus").textContent')
+        assert '结束 3000 ms' in local('return d.querySelector(".stop-landmarks").textContent')
         long_stop=original_invoke('keyframes/load',{})
         assert [f['duration'] for f in long_stop['frames']]==[3.,3.]
         assert long_stop['frames'][0]['stop_timing']==dict(closure=2.992,release=.008,aspiration=0.,vot=-.03)
         value('input[aria-label="闭塞毫秒，姿势 1"]',2990)
         until('d.querySelector(".stop-landmarks").textContent.includes("结束 2998 ms")')
         assert original_invoke('keyframes/load',{})['frames'][0]['duration']==2.998
-        screenshot('long-voiced-stop');report['checks'].append('actual Qt IPA uniform three-second voiced stop generates, persists and edits above the former two-second closure limit')
-        click('#tab-organs');click('#customPreset');click('#presetFavorites')
+        screenshot('long-voiced-stop');report['checks'].append('actual Qt imported three-second voiced stop persists and edits above the former two-second closure limit')
+        click('#tab-organs');click('#customPreset');click('.preset-manager summary')
+        click('button[aria-label="删除构型 a"]');click('[data-confirm-delete]');until('d.querySelectorAll(".preset-name-row").length===1')
+        click('#presetFavorites')
         own_b=next(p for p in original_invoke('presets/load',{}) if p['name']=='b')
         click('[data-common-id="'+own_b['id']+'"]');until('d.querySelector("#presetStatus").textContent.includes("常用栏已更新")')
         before_delete=original_invoke('library/load',{});frames_before_delete=original_invoke('keyframes/load',{})
         files_before={str(p.relative_to(scratch)):p.read_bytes() for p in (scratch/'profile').rglob('preset-libraries.json')}
         controls_before=local('return Array.from(d.querySelectorAll("#f0Range,[id^=lip-shape-],[id^=tongue-shape-]")).map(e=>e.value)')
-        click('.preset-libraries summary');click('button[aria-label="删除构型 b"]')
+        click('button[aria-label="删除构型 b"]')
         screenshot('delete-confirmation');click('.preset-delete-confirmation button:last-child')
         assert original_invoke('library/load',{})==before_delete
         click('button[aria-label="删除构型 b"]');failed=[False]
@@ -220,9 +301,9 @@ def main():
         assert local('return Array.from(d.querySelectorAll("#presets button")).some(e=>e.dataset.preset==='+json.dumps(own_b['id'])+')') is False
         assert original_invoke('keyframes/load',{})==frames_before_delete
         assert local('return Array.from(d.querySelectorAll("#f0Range,[id^=lip-shape-],[id^=tongue-shape-]")).map(e=>e.value)')==controls_before
-        click('#presetCancel');value('#speakerSelect','JD2');until('d.body.dataset.engineState==="ready"&&d.querySelector("#speakerSelect")?.value==="JD2"');settled()
-        assert original_invoke('library/load',{})==library
-        value('#speakerSelect','W02');until('d.body.dataset.engineState==="ready"&&d.querySelector("#speakerSelect")?.value==="W02"');settled()
+        click('#presetCancel');spatial_speaker('JD2')
+        assert original_invoke('library/load',{})['sets']==library['sets']
+        spatial_speaker('W02')
         assert original_invoke('library/load',{})==after_delete and original_invoke('keyframes/load',{})==frames_before_delete
         report['checks'].append('saved preset deletion: cancel, failed write/retry, favorites and empty list, unchanged editor/frames/other model and disk reload')
         report['passed']=True

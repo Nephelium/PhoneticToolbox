@@ -6,7 +6,6 @@ import math
 
 def extract_audio(source,directory,*,stop=lambda:False,max_bytes=128_000_000,clock_policy='container_pts'):
     import av
-    import numpy as np
     if clock_policy not in ('container_pts','decoded_samples'):raise ValueError('m05_audio_clock_policy')
     directory=Path(directory)
     with av.open(str(source)) as container:

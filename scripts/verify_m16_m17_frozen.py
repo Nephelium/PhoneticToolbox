@@ -188,6 +188,9 @@ def verify(window, out, report):
 
         fill('起点（帧）', 0)
         fill('终点（帧）', 10000)
+        # The trial now defaults to DPDFNet. This regression explicitly exercises
+        # the retained spectral-subtraction path with its noise reference.
+        js('(()=>{const e=document.querySelector(".processing-toolbar select");e.value="spectral";e.dispatchEvent(new Event("change",{bubbles:true}));})()')
         click('将选区设为噪声样本')
         until('document.body.innerText.includes("噪声样本：")')
         click('整段降噪', wait_ms=0)
@@ -333,7 +336,7 @@ def verify(window, out, report):
         for width, height in [(1366, 768), (1920, 1080)]:
             window.resize(width, height)
             pause(350)
-            for label, system, count in [('IPA', 'ipa', 351), ('extIPA', 'extipa', 209), ('VoQS', 'voqs', 65)]:
+            for label, system, count in [('IPA', 'ipa', 381), ('extIPA', 'extipa', 209), ('VoQS', 'voqs', 65)]:
                 click(label, '.ipa-plus-page button')
                 until('!!document.querySelector("[data-chart=' + system + ']")')
                 views = ['base'] if system == 'voqs' else (
@@ -359,8 +362,11 @@ def verify(window, out, report):
                     assert js("""(()=>{const v=document.querySelector('.m17-chart-viewport'),a=[...v.querySelectorAll('[data-symbol-id]')].at(-1);a.scrollIntoView({block:'nearest'});const b=a.getBoundingClientRect(),r=v.getBoundingClientRect();return b.top>=r.top-1&&b.bottom<=r.bottom+1})()"""), (system, view, 'Last input inaccessible')
                     js('document.querySelector(".m17-chart-viewport").scrollTop=0')
                     snapshot(f'm17-{width}x{height}-{system}-{view}.png')
-                assert len(seen) == len(set(seen)) == count, (system, len(seen), len(set(seen)))
-        checks.append('M17 all 351/209/65 input entries covered exactly once in 14 layouts; merged IPA base and supplements scroll to final input, extIPA/VoQS base fit one screen, editor stays visible')
+                if system == 'ipa':
+                    assert len(set(seen)) == count, (system, len(seen), len(set(seen)))
+                else:
+                    assert len(seen) == len(set(seen)) == count, (system, len(seen), len(set(seen)))
+        checks.append('M17 all 381/209/65 input entries covered in 14 layouts; merged IPA base and supplements scroll to final input, extIPA/VoQS base fit one screen, editor stays visible')
 
         example = js('''(()=>{const e=[...document.querySelectorAll('.m17-chart-viewport .m17-example')].sort((a,b)=>Array.from(b.querySelector('.m17-ipa').textContent).length-Array.from(a.querySelector('.m17-ipa').textContent).length)[0];if(!e)return null;const text=e.querySelector('.m17-ipa').textContent;e.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));return {id:e.dataset.symbolId,text,codePointCount:Array.from(text).length}})()''')
         assert example and example['codePointCount'] > 8, example

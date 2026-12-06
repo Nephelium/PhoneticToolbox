@@ -10,7 +10,7 @@ from uuid import uuid4
 from phonetic_core import __version__ as core_version
 from ptb_api import __version__ as adapter_version
 from ptb_api.job_models import JobInput, JobManifest, FileJobInput
-from .policy import ACTIVE, cancel_state, fenced
+from .policy import cancel_state, fenced
 
 LOCAL_PROJECT = '00000000-0000-4000-8000-000000000001'
 QUEUE_WAIT_SECONDS = 86400
@@ -235,6 +235,10 @@ class JobStore:
         if snapshot['operation'] in ('acoustic_analysis','textgrid_segment'):
             if self.batches is None:raise JobError('acoustic_tasks_unavailable',503)
             return self.batches.retry(owner,job_id,key)
+        if snapshot['operation']=='phonology_induction':
+            from .m14_task import submit
+            return submit(self,owner,dict(project_id=str(row['project_id']),idempotency_key=key,
+                table=snapshot['input_refs']['table'],config=snapshot['config']['analysis']),retry_of=job_id)
         if model is FileJobInput:
             from ptb_api.storage_policy import QUOTA_BYTES
             # A retry is a new request. Keep the old snapshot intact and return

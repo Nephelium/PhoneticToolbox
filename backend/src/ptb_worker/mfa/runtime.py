@@ -4,7 +4,6 @@ import os
 from pathlib import Path
 import time
 import sys
-from uuid import uuid4
 from .components import atomic_json, default_root, digest, no_links
 
 PINNED_VERSION = '3.3.8'

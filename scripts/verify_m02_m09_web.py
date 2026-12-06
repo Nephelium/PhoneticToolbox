@@ -43,7 +43,7 @@ def verify(config,out):
                 if time.monotonic()>deadline or server.poll() is not None:raise RuntimeError('Owned API unavailable')
                 time.sleep(.1)
         worker=subprocess.Popen([sys.executable,'-m','ptb_worker.cli'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,encoding='utf-8',creationflags=hidden)
-        worker.stdin.write(json.dumps(options|dict(kind='postgres',reaper_binary=str(ROOT/'phonetic_toolbox/core/acoustic/reaper.exe')))+'\n');worker.stdin.flush();assert json.loads(worker.stdout.readline())=={'ready':True}
+        worker.stdin.write(json.dumps(options|dict(kind='postgres',reaper_binary=str(ROOT/'resources/research/reaper.exe')))+'\n');worker.stdin.flush();assert json.loads(worker.stdout.readline())=={'ready':True}
         runtime=Path.home()/'.cache/codex-runtimes/codex-primary-runtime/dependencies/node'
         settings=dict(origin=origin,people=people,playwright=str(runtime/'node_modules/playwright'),browser='C:/Program Files/Google/Chrome/Application/chrome.exe',output=str(out),uploads=[str(inputs/n) for n in ('tone.wav','tone.xlsx','spectrogram.png')])
         done=subprocess.run([str(runtime/'bin/node.exe'),str(ROOT/'tests/e2e/m02-m09.cjs')],input=json.dumps(settings)+'\n',capture_output=True,text=True,encoding='utf-8',creationflags=hidden,timeout=240)

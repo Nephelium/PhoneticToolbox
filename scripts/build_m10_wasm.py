@@ -99,7 +99,7 @@ def prepare_runtime(output):
     records = {}
     with zipfile.ZipFile(target / 'vocal-runtime.zip', 'w', zipfile.ZIP_DEFLATED) as bundle:
         core = ROOT / 'packages/phonetic_core/src'
-        sources = [core / 'phonetic_core/__init__.py', core / 'phonetic_core/playback_gain.py', *(core / 'phonetic_core/vocal_tract').glob('*.py')]
+        sources = [core / 'phonetic_core/__init__.py', core / 'phonetic_core/playback_gain.py', *(p for p in (core / 'phonetic_core/vocal_tract').glob('*.py') if p.name not in ('planar.py','planar_reference.py'))]
         worker = ROOT / 'backend/src'
         sources += [worker / 'ptb_worker' / name for name in ('__init__.py', 'vocal_web.py', 'browser_vocal.py')]
         for source in sources:
@@ -118,6 +118,10 @@ def prepare_runtime(output):
     # GitHub publication. It is downloaded only when requested, not at boot.
     source_files=[ROOT/'scripts/build_m10_wasm.py',ROOT/'scripts/build_m10_geometry.py',
         ROOT/'resources/vocal_tract/VTL-LICENSE.txt',ROOT/'frontend/package.json']
+    source_files += [ROOT/'scripts'/name for name in ('build_m10_starters.py',
+                     'm10_starter_front.py', 'm10_starter_back.py', 'm10_starter_vowels.py', 'workbench_source.py')]
+    source_files += [ROOT/'frontend/src/modules/ipa-plus/data/catalog.json', ROOT/'frontend/public/vocal-tract/default-presets.json']
+    source_files.append(ROOT/'resources/vocal_tract/native/JD2.speaker')
     source_files += [p for p in (ROOT/'resources/vocal_tract/sources').iterdir() if p.is_file()]
     source_files += [core/'phonetic_core/__init__.py',core/'phonetic_core/playback_gain.py',*(core/'phonetic_core/vocal_tract').glob('*.py')]
     source_files += [worker/'ptb_worker'/name for name in ('__init__.py','browser_vocal.py','vocal_web.py')]
@@ -126,7 +130,7 @@ def prepare_runtime(output):
         for source in source_files:source_bundle.writestr(source.relative_to(ROOT).as_posix(),source.read_bytes())
         source_bundle.writestr('BUILD.txt','Use Python 3.11+ and the existing Emscripten 4.0.9 SDK.\nRun python scripts/build_m10_wasm.py --output-dir build --sdk /path/to/emsdk-4.0.9.\nOriginal VTL source archive and reviewed patches are included. Runtime uses Pyodide 0.29.3.\nSource extension is opt-in; see m10_source_perturbation.py. GPL-3.0-or-later.\n')
     manifest = {'schema': 'ptb-vocal-wasm/1', 'pyodide': '0.29.3', 'emscripten': '4.0.9',
-                'geometry_method': 'm10/r21', 'source_archive_sha256': ARCHIVE_SHA,
+                'geometry_method': 'm10/r21', 'optional_geometry_methods': [], 'source_archive_sha256': ARCHIVE_SHA,
                 'archive': {'name': 'vocal-runtime.zip', 'sha256': digest(target / 'vocal-runtime.zip'),
                             'bytes': (target / 'vocal-runtime.zip').stat().st_size}, 'sources': records,
                 'corresponding_source':{'name':'corresponding-source.zip','sha256':digest(target/'corresponding-source.zip'),'bytes':(target/'corresponding-source.zip').stat().st_size}}

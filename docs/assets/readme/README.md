@@ -1,6 +1,6 @@
 # README 配图来源
 
-根 [README](../../../README.md) 当前展示18个模块、首页和设置，共20张实际Windows工作台截图，统一采用 **Absolutely浅色配色**。图片原尺寸为2561 × 1601，页面缩放100%，屏幕DPR为1.5。当前配图采于2026-10-12的源码工作台。
+根 [README](../../../README.md) 展示首页、全部模块、语言地图及自定义外观的 Windows 实际工作台截图。原有的 20 张 `absolutely-*.png`（2561 × 1601，Absolutely 浅色配色，采于 2026-10-12）均予保留，另从官网公开截图集 [screens provenance](../../../temporary-site/assets/screens/provenance.json) 同步 4 张新版首页、M19 语言地图及深色自定义背景截图。
 
 ## 当前展示图片
 
@@ -26,6 +26,10 @@
 | [录音](absolutely-recording.png) | 2561 × 1601 |
 | [语音学论文精读](absolutely-paper-reading.png) | 2561 × 1601 |
 | [工作台设置](absolutely-settings.png) | 2561 × 1601 |
+| [首页（v3.1.5 19 模块）](home-v3.1.5.png) | 2561 × 1440 |
+| [语言地图（特征分布）](m19-language-map.png) | 2558 × 1440 |
+| [语言地图（两图对照）](m19-map-compare.png) | 2558 × 1440 |
+| [首页自定义背景（深色主题）](custom-background-home-dark.png) | 2559 × 1527 |
 
 每张图均由任务专属的实际Qt工作台采集，公开副本与采集原图逐字节一致。界面通过自己的设置选择配色，图片没有裁剪、缩放、拼贴或重绘。图片摘要、输入摘要及采集范围见 [provenance.json](provenance.json)。
 
@@ -42,10 +46,6 @@
 - 唇形提取保留采集准备界面，录音保留任务清单，没有启动摄像头或麦克风。
 
 公开文件只包含原字节截图、匿名输入摘要和来源说明。作者提供的录音、字表、原始频谱图片、处理输出、数据库与任务配置均留在本机。输入原件摘要不变，两轮调整的临时副本与缓存按归属清理，报告和独有截图保留。
-
-## 保留的既有证据
-
-2026-10-11的五张 `release-300-*.png` 来自已公开的Windows 3.0.0 R7最终EXE，应用SHA-256为 `162c8fa542b7b3b1203ce535e3021235e261f0dfaeb095659f9946baec055edb`。此前六张源码工作台图也保留。它们当前不在根README展示，其原输入授权、尺寸、摘要和EXE身份保存在provenance的历史节点中。
 
 [website-button.svg](website-button.svg) 为300 × 58的静态黄蓝官网按钮，不依赖脚本、外部字体或动态图片服务。
 

@@ -15,7 +15,7 @@ out=ROOT/'output/validation/desktop-repair'/('timeline-'+uuid4().hex)
 database,cache=prepare_workspace(out/'state',ROOT/'backend/migrations')
 register_scheme();app=QApplication(['TextGrid time track validation'])
 window=Workbench(ROOT/'frontend/dist',test=True,jobs_path=database,local_files_root=cache,
-                 reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe')
+                 reaper_binary=ROOT/'resources/research/reaper.exe')
 window.show()
 click=lambda label:"[...document.querySelectorAll('button')].find(b=>b.offsetParent&&b.textContent.trim()==="+json.dumps(label,ensure_ascii=False)+")?.click()"
 geometry="""(()=>{const lane=document.querySelector('.textgrid-lane'),wave=document.querySelector('.wave-track svg'),parts=[...document.querySelectorAll('.textgrid-interval')];if(!lane||!wave||parts.length!==3)return false;const a=lane.getBoundingClientRect(),b=wave.getBoundingClientRect();return Math.abs(a.left-b.left)<1&&Math.abs(a.width-b.width)<1&&parts.every((p,i)=>Math.abs(p.getBoundingClientRect().width/a.width-[.1,.2,.7][i])<.001)})()"""

@@ -58,7 +58,7 @@ def main():
         snapshots=resolve_inputs(req,uid(2),assets.get,100.)
         audio=decode_wav(blobs['audio'])
         with Scratch(target,4_000_000) as scratch:
-            native=Reaper(ROOT/'phonetic_toolbox/core/acoustic/reaper.exe',scratch)
+            native=Reaper(ROOT/'resources/research/reaper.exe',scratch)
             result=analyze_audio(audio,to_core_config(req.config),assoc,AcousticBackends(reaper=native))
             wire=build_acoustic_result(result,audio,req,snapshots,native_sha256=REAPER_SHA256)
             restored=AcousticResult.model_validate_json(wire.model_dump_json())

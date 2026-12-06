@@ -2,6 +2,18 @@
 
 状态：verified，限定各批已核实的Windows本机与Ubuntu清理对象及文件保护检查；最新核对2026-10-25。历史批次按各自范围保留。
 
+## 2026-10-25 3.1.1发布后清理与安装包交付
+
+3.1.1发布后复查并清理24处、36854文件、11578968112逻辑字节，包含一次失败地图验收的自有scratch、三轮旧候选前端/读本与浏览器配置、两份专用测试安装包、三轮历史打包生成副本，以及三轮中断构建的空生成目录。原始source-overlay、metadata、失败日志/回执、截图和独有SVG/PNG均保留。
+
+固定绝对路径、归属/原脚本SHA、Git忽略、无联接、活动进程、完整文件列表与逐文件SHA均删除前重核，所有目标删除后不存在；7486份当前成品/缓存及保留证据SHA保持。D盘两个顺序清理时段可用空间净变化8610267136字节，逻辑长度与实测变化分别记录。环境、模型、研究数据、正式地图与说明书原件不清理。
+
+核对本机3.1.1安装器产品/文件版本、497977328字节和SHA256 1c1ec583e4954612670f3c91ce7e3d6d1600d3070b4c9d0575a0bf690634d350，与package-report及既有同版本最终16阶段验收/发行身份一致。提供现存安装包本机路径，不复制500MB副本、不重打包或启动安装，不将旧验收称为本轮重测。
+
+本机证据：output/maintenance/delivery-summary.json、delivery-installer.json、delivery-test-plan.json/preflight.json/results.json/space.json（各文件均delivery-test-前缀）、delivery-packaging-plan.json/preflight.json/results.json（各文件均delivery-packaging-前缀）、delivery-protected.json、delivery-space-final.json和inventory.json。本轮不操作服务器，不重跑产品验收。
+
+文档检查2546文件/461来源/187任务零错误，历史快照断链单列；定向diff检查通过。
+
 ## 2026-10-25 后续打包残留清理
 
 续清4轮旧3.0.5诊断EXE、8份打包前端/读本生成副本、12份构建生成子目录、5轮旧或失败安装器目录、2份过时专用测试安装包及3份空scratch，共34处、21281文件、15110763719逻辑字节，所有目标删除后不存在。

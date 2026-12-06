@@ -7,7 +7,7 @@ import {ref} from 'vue';
 import {taskConfig,validateParameters,batchDefaults,eggErrorMessage} from '../src/modules/egg-analysis/state.ts';
 import {preflightExportFonts} from '../src/modules/egg-analysis/fonts.ts';
 import {uiMessage,uiErrorMessage,joinMessages} from '../src/modules/module-localization.ts';
-import {AccountPreferences,mergePreferences} from '../src/platform/account-preferences.ts';
+import {AccountPreferences,mergePreferences,accountSettingsError} from '../src/platform/account-preferences.ts';
 
 const source=parse(readFileSync(new URL('../src/modules/egg-analysis/EggAnalysisPage.vue',import.meta.url),'utf8')).descriptor.scriptSetup!.content;
 const ast=ts.createSourceFile('EggAnalysisPage.ts',source,ts.ScriptTarget.ES2022,true,ts.ScriptKind.TS);
@@ -71,7 +71,17 @@ test('old local account configuration recovers only the known font field; unknow
   const backend=server(),preferences=new AccountPreferences('alice',()=> 'csrf',backend.fetcher);
   try{await preferences.open();assert.deepEqual(backend.values.M03,{batchConfig:{lowpass_cutoff:2200},order:64});}finally{preferences.close();}
   local.rows.clear();session.setItem(key,JSON.stringify({M03:{batchConfig:{font,unknown_control:'retain error'}}}));
-  const failed=new AccountPreferences('alice',()=> 'csrf',server().fetcher);
-  try{await assert.rejects(failed.open(),/invalid_settings_field/);assert.equal(JSON.parse(session.getItem(key)!).M03.batchConfig.unknown_control,'retain error');assert(!Object.hasOwn(JSON.parse(session.getItem(key)!).M03.batchConfig,'font'));}finally{failed.close();}
+  const rejectedBackend=server(),failed=new AccountPreferences('alice',()=> 'csrf',rejectedBackend.fetcher);
+  try{
+   await failed.open();
+   assert.equal(rejectedBackend.writes.length,1);
+   assert.equal(rejectedBackend.writes[0].module,'M03');
+   assert.equal(rejectedBackend.writes[0].changes.batchConfig.unknown_control,'retain error');
+   assert(!Object.hasOwn(rejectedBackend.writes[0].changes.batchConfig,'font'));
+   assert.equal(rejectedBackend.values.M03,undefined);
+   assert.equal(failed.pending.size,0);
+   assert.equal(session.getItem(key),null);
+   assert.match(accountSettingsError.value,/M03.*422/);
+  }finally{failed.close();accountSettingsError.value='';}
  });
 });

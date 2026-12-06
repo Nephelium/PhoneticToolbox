@@ -38,7 +38,7 @@ def main():
                 time.sleep(.1)
             raise AssertionError('job timeout')
         try:
-            with LocalService(db,local_files_root=cache,reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe') as service:
+            with LocalService(db,local_files_root=cache,reaper_binary=ROOT/'resources/research/reaper.exe') as service:
                 bridge=TaskBridge(provider,service)
                 for label,entry,config,rate,frames in [
                     ('full-thirty-minutes',file,dict(mode='single',roi_start=0,roi_end=None,f0_policy='audio-f0/2'),48000,None),

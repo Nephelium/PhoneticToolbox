@@ -3,7 +3,6 @@ import csv
 import hashlib
 import io
 import json
-import math
 from dataclasses import asdict
 import numpy as np
 from scipy.io import wavfile
@@ -25,6 +24,11 @@ def estimator(native=None):
             except parselmouth.PraatError:raise ValueError('m07_f0_analysis_failed') from None
             times=pitch.xs();values=pitch.selected_array['frequency']
             values=np.where(values>0,values,np.nan)
+        elif config.f0_backend=='swift':
+            from .neural_runtime import swift
+            from phonetic_core.models.audio import AudioInput
+            track=swift(AudioInput(rounded,rate),config.min_f0_hz,config.max_f0_hz)
+            times,values=track.times,track.values
         elif config.f0_backend=='reaper':
             if native is None:raise ValueError('m07_reaper_unavailable')
             from phonetic_core.models.audio import AudioInput
@@ -82,8 +86,40 @@ def compute(header,blobs,native=None):
         if request.action=='apply':
             pair=core.apply_controls(*pair,request.controls.model_dump(),request.alignment)
             applied=dict(alignment=request.alignment,**request.controls.model_dump())
-    source,target=pair
-    metadata=dict(schema_version='m07/1',status='complete',action=request.action,inputs=refs,analysis=c,generation=request.generation.model_dump(),alignment=request.alignment,point_count=request.point_count,continuum_type=request.continuum_type,reverse_direction=request.reverse_direction,batch_id=request.batch_id,batch_group_count=request.batch_group_count,batch_group_index=request.batch_group_index,analysis_job_id=request.analysis_job_id,algorithm=core.ALGORITHM_VERSION,grid_ms=1,interval='inclusive_sample_bounds',source_ids=['SRC-ZAIWA','REF-ZAIWA','SRC-PRAAT','SRC-REAPER'],runtime={k:version(k) for k in ('numpy','scipy','praat-parselmouth')},applied_controls=applied,controls=core.controls(source,target,request.point_count,request.alignment),source_f0=source.f0_hz.tolist(),target_f0=target.f0_hz.tolist(),source_bounds=[source.start_sample,source.end_sample],target_bounds=[target.start_sample,target.end_sample],sample_rate_hz=11025,source_samples=len(source.signal),target_samples=len(target.signal))
+    source, target = pair
+    source_ids = ['SRC-ZAIWA', 'REF-ZAIWA', 'SRC-PRAAT', 'SRC-REAPER']
+    if request.analysis.f0_backend == 'swift':
+        source_ids.append('SRC-SWIFTF0')
+    metadata = dict(
+        schema_version='m07/1',
+        status='complete',
+        action=request.action,
+        inputs=refs,
+        analysis=c,
+        generation=request.generation.model_dump(),
+        alignment=request.alignment,
+        point_count=request.point_count,
+        continuum_type=request.continuum_type,
+        reverse_direction=request.reverse_direction,
+        batch_id=request.batch_id,
+        batch_group_count=request.batch_group_count,
+        batch_group_index=request.batch_group_index,
+        analysis_job_id=request.analysis_job_id,
+        algorithm=core.ALGORITHM_VERSION,
+        grid_ms=1,
+        interval='inclusive_sample_bounds',
+        source_ids=source_ids,
+        runtime={k: version(k) for k in ('numpy', 'scipy', 'praat-parselmouth')},
+        applied_controls=applied,
+        controls=core.controls(source, target, request.point_count, request.alignment),
+        source_f0=source.f0_hz.tolist(),
+        target_f0=target.f0_hz.tolist(),
+        source_bounds=[source.start_sample, source.end_sample],
+        target_bounds=[target.start_sample, target.end_sample],
+        sample_rate_hz=11025,
+        source_samples=len(source.signal),
+        target_samples=len(target.signal),
+    )
     files=[]
     if request.action in ('analyze','apply'):
         snapshot=dict(schema_version='m07-analysis/1',inputs=refs,analysis=c,algorithm=core.ALGORITHM_VERSION,applied_controls=applied,source=pack_analysis(source),target=pack_analysis(target))

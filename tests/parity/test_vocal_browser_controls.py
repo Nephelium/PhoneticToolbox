@@ -26,7 +26,7 @@ def frames(e):return validate_frames(e,[dict(params=e.presets['a'],duration=.2,l
 
 def test_pressure_is_linear_pa_and_independent_of_f0_and_input(engine):
     seq=frames(engine);before=copy.deepcopy(seq);pressure=[[0,200],[1,1400]]
-    p=sample_trajectory(seq,.05,[[0,100],[1,300]],pressure)
+    p=sample_trajectory(seq,.05,[[0,100],[1,300]],pressure,engine.source_presets)
     assert p['f0']==150 and p['source']['pressure_pa']==500
     assert p['source']['audition_gain_db']==0 and p['params']==seq[0]['params']
     assert seq==before and pressure==[[0,200],[1,1400]]
@@ -35,7 +35,7 @@ def test_pressure_is_linear_pa_and_independent_of_f0_and_input(engine):
 
 def test_aspiration_accepts_pressure_silence_is_not_unmuted(engine):
     seq=frames(engine);seq=[{**seq[0],'duration':.1},{'aspiration':True,'duration':.05},{**seq[0],'duration':.1,'silent':True}]
-    p=sample_trajectory(seq,.125,[[0,100],[1,300]],[[0,300],[1,1300]])
+    p=sample_trajectory(seq,.125,[[0,100],[1,300]],[[0,300],[1,1300]],engine.source_presets)
     assert p['aspiration'] and p['source']['vibration']==0 and p['source']['pressure_pa']==800
     quiet=sample_trajectory(seq,.2,[[0,100],[1,300]],[[0,300],[1,1300]])
     assert quiet['silent'] and 'source' not in quiet
@@ -76,16 +76,17 @@ def test_v5_unchanged_v6_explicit_and_both_profiles_roundtrip(engine,tmp_path):
         assert profile.load_sequence(engine)=={'frames':seq,'pitch_curve':[]}
 
 
-@pytest.mark.parametrize('value',[{'jitter':-1},{'shimmer':101},{'jitter':True},{'seed':1.2},{'seed':-1},{'seed':True},{'seed':4294967296},{'unknown':3}])
+@pytest.mark.parametrize('value',[{'jitter':-1},{'shimmer':101},{'flutter':101},{'flutter':-1},{'flutter':True},{'jitter':True},{'seed':1.2},{'seed':-1},{'seed':True},{'seed':4294967296},{'unknown':3}])
 def test_invalid_perturbation_rejected(value):
     with pytest.raises(ValueError):validate_perturbation(value)
 
 
 def test_custom_source_requires_a_capable_engine(engine):
     assert validate_perturbation() is None
-    assert validate_perturbation({})==dict(jitter=10.,shimmer=0.,seed=1)
+    # m10/source-2: Schoentgen jitter is off; flutter is omitted so the speaker shape applies.
+    assert validate_perturbation({})==dict(jitter=0.,shimmer=0.,seed=1)
     if not engine.metadata()['source_perturbation']:
-        with pytest.raises(ValueError,match='不支持自定义'):engine.configure_perturbation({})
+        with pytest.raises(ValueError,match='不支持振幅抖动'):engine.configure_perturbation({'shimmer':5})
 
 
 def test_source_update_does_not_recompute_geometry_and_keeps_the_live_tube(engine,monkeypatch):
@@ -100,8 +101,10 @@ def test_source_update_does_not_recompute_geometry_and_keeps_the_live_tube(engin
     assert audio.f0==211 and audio.source['pressure_pa']==900 and audio.tube is tube
     np.testing.assert_array_equal(audio.params,before)
     with pytest.raises(ValueError,match='过期'):r.invoke('source/update',dict(revision=2,f0=200))
-    with pytest.raises(ValueError):r.invoke('source/update',dict(revision=3,f0=500))
-    assert r.revision==2 and audio.f0==211
+    assert r.invoke('source/update',dict(revision=3,f0=600))['f0']==600
+    assert audio.tube is tube
+    with pytest.raises(ValueError):r.invoke('source/update',dict(revision=4,f0=601))
+    assert r.revision==3 and audio.f0==600
 
 
 def test_stationary_frame_reuses_geometry_while_retaining_every_display_time(engine,monkeypatch):

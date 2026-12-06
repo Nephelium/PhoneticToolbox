@@ -16,7 +16,7 @@ export interface Classifications {author:string;book:string;columns:string[];she
 export interface PaperPoint {mds:[number,number,number];sharp:string[];heat:string[]}
 export interface PaperData {points:PaperPoint[];matrices:string[];colors:Record<string,Record<string,Record<string,string>>>}
 export interface Resources {catalog:Catalog;sites:Site[];observations:Record<string,Observation>;classification:Classifications;admin:Admin[];paper:PaperData}
-export interface MapPoint {id:string;name:string;lon:number;lat:number;color:string;label:string;multi?:boolean;selected?:boolean;chosen?:boolean;unclassified?:boolean;incomplete?:boolean}
+export interface MapPoint {id:string;name:string;lon:number;lat:number;color:string;label:string;admin?:string|null;multi?:boolean;selected?:boolean;chosen?:boolean;unclassified?:boolean;incomplete?:boolean}
 export interface ViewState {center:[number,number];zoom:number}
 /** The retired world button saved this fixed view; ordinary pans remain untouched. */
 export function isLegacyWorldView(view:ViewState){return Math.abs(view.center[0]-10)<1e-6&&Math.abs(view.center[1]-20)<1e-6&&Math.abs(view.zoom-2)<1e-6;}
@@ -41,10 +41,21 @@ export function classificationPolygonColors(rows:ClassificationRow[],project:Pro
  }
  return Object.fromEntries([...paths].map(([id,values])=>[id,values.size>1?'#647d8b':categoryColor([...values][0])]));
 }
+export function classificationMarkers(rows:ClassificationRow[],project:Project,index:ReadonlyMap<string,Admin>,depth:number,region:string):MapPoint[]{
+ const byAdmin=new Map<string,ClassificationRow[]>();for(const r of rows)if(r.admin)byAdmin.set(r.admin,[...(byAdmin.get(r.admin)??[]),r]);
+ return [...byAdmin].map(([id,group])=>{const a=index.get(id)!;const paths=[...new Set(group.map(r=>classPath(classValues(r,project),depth)))];return {id:'admin:'+id,admin:id,name:a.name,lon:a.center[0],lat:a.center[1],label:paths.join('；'),color:paths.length>1?'#647d8b':categoryColor(paths[0]),multi:paths.length>1,chosen:project.selected.includes('admin:'+id),selected:region===id||project.selected.includes('admin:'+id)};});
+}
 /** Empty string remains the historical wildcard; this value selects an empty classification layer. */
 export const unclassifiedClassFilter='@empty-classification-layer';
 export function classFilterMatches(filter:string,value:string){return filter===unclassifiedClassFilter?!value:!filter||value===filter;}
-export function inRegion(adminId:string|null,region:string,index:Map<string,Admin>){if(!region)return true;if(!adminId)return false;let cursor=index.get(adminId);const seen=new Set<string>();while(cursor&&!seen.has(cursor.id)){if(cursor.id===region)return true;seen.add(cursor.id);cursor=index.get(cursor.parent);}return false;}
+export function inRegion(adminId:string|null|undefined,region:string,index:ReadonlyMap<string,Admin>){if(!region)return true;if(!adminId)return false;let cursor=index.get(adminId);const seen=new Set<string>();while(cursor&&!seen.has(cursor.id)){if(cursor.id===region)return true;seen.add(cursor.id);cursor=index.get(cursor.parent);}return false;}
+export function adminNodeInRegion(id:string,region:string|undefined,index:ReadonlyMap<string,Admin>|undefined,fallbackParent?:string,fallbackProvince?:string):boolean{
+ if(!region)return true;
+ if(!id)return false;
+ if(id===region)return true;
+ if(index?.has(id))return inRegion(id,region,index);
+ return fallbackParent===region||fallbackProvince===region;
+}
 /** Keep a saved historical selection intact while displaying an available scope. */
 export function regionSelection(region:string,index:ReadonlyMap<string,Admin>){const missing=!!region&&!index.has(region);return {effective:missing?'':region,missing};}
 /** Follow actual parents: a province may directly contain source-city or district nodes. */

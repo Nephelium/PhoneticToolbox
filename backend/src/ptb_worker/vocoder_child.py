@@ -31,7 +31,7 @@ def select_device(requested):
     return 'cuda' if available else 'cpu'
 
 
-def synthesize(audio, sr, model_root, feature_transform=None, device='auto'):
+def synthesize(audio, sr, model_root, feature_transform=None, device='auto', *, training_frontend=False):
     import numpy as np
     import torch
     from scipy.signal import resample_poly
@@ -55,9 +55,14 @@ def synthesize(audio, sr, model_root, feature_transform=None, device='auto'):
         model.load_state_dict(torch.load(model_root / 'bigvgan_generator.pt', map_location='cpu', weights_only=True)['generator'], strict=True)
         model.remove_weight_norm()
     model.eval().to(device)
-    input_gain = min(1., .65 / max(float(np.max(np.abs(audio))), 1e-12))
+    # The optional paper cascade already applies its frozen training gain.
+    # Preserve that scale and the nearest-sample Mel duration for that route.
+    input_gain = 1. if training_frontend else min(1., .65 / max(float(np.max(np.abs(audio))), 1e-12))
     common = gcd(sr, config.sampling_rate)
-    native = resample_poly(audio * input_gain, config.sampling_rate // common, sr // common)
+    source=(audio * input_gain).astype(np.float32) if training_frontend else audio * input_gain
+    native = resample_poly(source, config.sampling_rate // common, sr // common)
+    if training_frontend:
+        native=native[:round(len(audio)/sr*config.sampling_rate)]
     length = len(native)
     # Provide the final partial frame, then trim. Preserve duration, never stretch.
     pad = max(config.n_fft, ((length+config.hop_size-1)//config.hop_size)*config.hop_size) - length

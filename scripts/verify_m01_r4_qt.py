@@ -29,7 +29,7 @@ def main():
     with sqlite3.connect((ROOT/'output/validation/p06/local-state.sqlite3').as_uri()+'?mode=ro',uri=True) as src,sqlite3.connect(db) as dest:src.backup(dest)
     cache=out/'cache';cache.mkdir();initialize_local_files(cache)
     register_scheme();app=QApplication(['M01-R4-owned-offscreen-QA'])
-    w=Workbench(ROOT/'frontend/dist',test=True,jobs_path=db,local_files_root=cache,reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe',vocal_profile=out/'vocal')
+    w=Workbench(ROOT/'frontend/dist',test=True,jobs_path=db,local_files_root=cache,reaper_binary=ROOT/'resources/research/reaper.exe',vocal_profile=out/'vocal')
     w.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen,True);w.resize(1800,1000);w.show()
     chosen=[inputs];QFileDialog.getExistingDirectory=lambda *a,**k:str(chosen[0])
     report={'success':False,'checks':[],'layouts':[]};batches=[];original=w.service.request

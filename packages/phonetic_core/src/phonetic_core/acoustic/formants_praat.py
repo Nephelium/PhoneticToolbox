@@ -61,11 +61,12 @@ def compute_praat_formants(
     else:
         n = int(round(snd.duration / time_step))
 
-    # Limits definition
-    F1_MIN, F1_MAX = 200.0, 1200.0
-    F2_MAX = 3200.0
-    F3_MAX = 4600.0
-    F4_MAX = 6000.0
+    # Limits definition (scaled with max_formant; identical to baseline at 6000 Hz)
+    scale = float(max_formant) / 6000.0 if max_formant and max_formant > 0 else 1.0
+    F1_MIN, F1_MAX = 200.0 * scale, 1200.0 * scale
+    F2_MAX = 3200.0 * scale
+    F3_MAX = 4600.0 * scale
+    F4_MAX = 6000.0 * scale
 
     # Output buffers
     out_F = {i: [] for i in range(1, 5)}

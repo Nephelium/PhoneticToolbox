@@ -1,22 +1,16 @@
 <script setup lang="ts">
 import {eggJobTitle,isEggPreviewJob,type EggJobLabel} from './job-label.ts';
-import {uiError,uiErrorMessage} from '../module-localization.ts';
-import {uiMessage,joinMessages} from '../module-localization.ts';
-import {localized} from '../module-localization.ts';
+import {localized,uiError,uiErrorMessage,uiMessage,joinMessages} from '../module-localization.ts';
 import {tr,messageRef,type MessageDescriptor} from '../../i18n/index.ts';
-import {useWebSettings,settingsFields} from '../../state/web-settings.ts';
-import ResearchUpload from '../../components/ResearchUpload.vue';
-import ModuleFrame from '../../components/ModuleFrame.vue';
-import ModuleWorkbench from '../../components/ModuleWorkbench.vue';
+import {useWebSettings,settingsFields,applyingWebSettings} from '../../state/web-settings.ts';
+import {ResearchUpload,ModuleFrame,ModuleWorkbench,ModuleToolbar,ModuleStatus} from './egg-imports.ts';
 import {displayConfig} from './display.ts';
-import ModuleToolbar from '../../components/ModuleToolbar.vue';
-import ModuleStatus from '../../components/ModuleStatus.vue';
 import {ref,computed,watch,onMounted,onUnmounted,markRaw} from 'vue';
-import type {ResearchContext,ResearchFile,JobView,EggTaskConfig} from '../../platform/research.ts';
+import {audioPreview,fileKind,type ResearchContext,type ResearchFile,type JobView,type EggTaskConfig} from '../../platform/research.ts';
 import type {AudioAsset} from '../../platform/types.ts';
 import type {components} from '../../../../contracts/generated/api';
 import EggInverseResult from './EggInverseResult.vue';
-import {audioPreview} from '../../platform/research.ts';
+import {MEDIA_ACCEPT,mediaImporters} from '../../platform/media-import.ts';
 import {decodeWav} from '../../platform/decode.ts';
 import {workspace,host,type Workspace} from '../../state/workspace.ts';
 import {stop} from '../../state/audio.ts';
@@ -40,6 +34,7 @@ const autoDbEnabled=ref(host.projects.read<unknown>('egg.auto-db.'+props.stateKe
 let adoptingDb=false;
 const savedBatchConfig:EggTaskConfig={...batchDefaults(),...host.projects.read<Partial<EggTaskConfig>>('egg.batch-config.'+props.stateKey,{}),f0_policy:'audio-f0/2'};delete savedBatchConfig.font;
 const batchConfig=ref<EggTaskConfig>(savedBatchConfig);
+const sk=props.stateKey,ws=()=>applyingWebSettings(sk),pf=()=>props.context.files;
 const resultNames=ref<Record<string,string>>({}),resultError=messageRef(''),resultReadError=messageRef(''),resultLoading=ref(false),resultNotice=messageRef(''),savingResult=ref(false);
 const showEggWave=ref(false);
 const analysisAudio=ref<AudioAsset>();const inverseView=ref<components['schemas']['EggInverseData']>();
@@ -68,26 +63,26 @@ const jobViews=computed(()=>visibleJobs.value.map(j=>({id:j.id,title:jobTitle(j.
 function makeUrl(buffer:ArrayBuffer){const url=URL.createObjectURL(new Blob([buffer],{type:'image/png'}));urls.add(url);return url;}
 function release(url:string){if(url){URL.revokeObjectURL(url);urls.delete(url);}}
 function clearPreview(){clearTimeout(gestureTimer);stop();analysisAudio.value=undefined;preview.value=undefined;release(psd.value);psd.value='';}
-function labelJob(job:JobView,label:string,metadata?:EggJobLabel){labels.value[job.id]=label;host.projects.write('egg.jobs.'+props.stateKey,labels.value);if(metadata){jobLabelMeta.value[job.id]=metadata;host.projects.write('egg.job-labels.'+props.stateKey,jobLabelMeta.value);}jobs.value=[job,...jobs.value.filter(j=>j.id!==job.id)];}
-function save(){const okay=host.projects.write('egg.config.'+props.stateKey,{...config.value,inverse_lp_order:order.value});if(okay)wave.dirty=false;else error.value=uiMessage('modules.egg-analysis.failed_to_save_parameter_draft_check_local_storage');return okay;}
+function labelJob(job:JobView,label:string,metadata?:EggJobLabel){labels.value[job.id]=label;host.projects.write('egg.jobs.'+sk,labels.value);if(metadata){jobLabelMeta.value[job.id]=metadata;host.projects.write('egg.job-labels.'+sk,jobLabelMeta.value);}jobs.value=[job,...jobs.value.filter(j=>j.id!==job.id)];}
+function save(){const okay=host.projects.write('egg.config.'+sk,{...config.value,inverse_lp_order:order.value});if(okay)wave.dirty=false;else error.value=uiMessage('modules.egg-analysis.failed_to_save_parameter_draft_check_local_storage');return okay;}
 defineExpose({save});
-watch(config,()=>{wave.dirty=true;stop();if(!adoptingDb)requestPreview();},{deep:true,flush:'sync'});
-watch(autoDbEnabled,()=>{wave.dirty=true;if(!host.projects.write('egg.auto-db.'+props.stateKey,autoDbEnabled.value))error.value=uiMessage('modules.egg-analysis.automatic_db_is_active_but_local_settings_could_not');requestPreview();});
-watch(order,()=>{wave.dirty=true;});
+watch(config,()=>{if(!ws())wave.dirty=true;stop();if(!adoptingDb)requestPreview();},{deep:true,flush:'sync'});
+watch(autoDbEnabled,()=>{if(ws())return;wave.dirty=true;if(!host.projects.write('egg.auto-db.'+sk,autoDbEnabled.value))error.value=uiMessage('modules.egg-analysis.automatic_db_is_active_but_local_settings_could_not');requestPreview();});
+watch(order,()=>{if(!ws())wave.dirty=true;});
 watch(()=>[wave.start,wave.end],([start,end])=>{if(longSource.value&&end-start>60){wave.end=Math.min(duration.value,start+60);return;}if(longSource.value){const visible=Math.min(60,duration.value/wave.zoom);if(start<wave.offset||end>wave.offset+visible)wave.offset=Math.max(0,Math.min(duration.value-visible,start-Math.max(0,visible-(end-start))/2));}if(start!==config.value.roi_start||end!==config.value.roi_end){config.value.roi_start=start;config.value.roi_end=end;config.value.micro_center=(start+end)/2;stop();}});
 watch(()=>config.value.flip_channels,flip=>{if(wave.asset)wave.channel=wave.asset.channels.length===1?0:flip?0:1;});
 watch(()=>props.active,active=>{if(!active)stop();else{void poll();if(updateQueued.value)requestPreview();}});
 function setRange(start:number,end:number){config.value.roi_start=start;config.value.roi_end=end;config.value.micro_center=(start+end)/2;wave.start=start;wave.end=end;}
-async function refresh(){try{const list=await props.context.files.list(directory.value||undefined);if(!disposed)files.value=list.filter(f=>f.kind==='audio');}catch(e){error.value=uiErrorMessage(e);}}
-async function choose(){try{const grant=await props.context.files.choose?.('input');if(grant){directory.value=grant.id;await refresh();}}catch(e){error.value=uiErrorMessage(e);}}
-function addFiles(event:Event){const input=event.target as HTMLInputElement;props.context.files.add?.([...input.files??[]]);input.value='';void refresh();}
+async function refresh(){try{const list=await pf().list(directory.value||undefined);if(!disposed)files.value=list.filter(f=>f.kind==='audio');}catch(e){error.value=uiErrorMessage(e);}}
+async function choose(){try{const grant=await pf().choose?.('input');if(grant){directory.value=grant.id;await refresh();}}catch(e){error.value=uiErrorMessage(e);}}
+const {add:addFiles,drop:onDropFiles}=mediaImporters(pf(),refresh,v=>loading.value=v,e=>error.value=uiErrorMessage(e),async(list,before)=>{const a=list.filter(f=>f.kind==='audio');const added=a.find(f=>!before.has(f.id))??a[0];if(!source.value&&added)await load(added);},f=>fileKind(f.name)==='audio');
 async function load(file:ResearchFile){if(!file)return;const ticket=++epoch;closeSession();inversePending=undefined;closeResult();clearPreview();updateQueued.value=false;pending.value='';source.value=undefined;sourceHash.value='';wave.asset=null;error.value='';loading.value=true;
   try{
-    const port=props.context.files.eggPreview;
+    const port=pf().eggPreview;
     const opened=port?await port.open(file):undefined;
     if(disposed||ticket!==epoch){if(opened)void port!.close(file,opened.session_id);return;}
     if(opened)session={id:opened.session_id,file};
-    const data=opened?.overview_base64?{asset:await decodeWav(binary(opened.overview_base64),file.name),sha256:opened.sha256}:await audioPreview(props.context.files,file);
+    const data=opened?.overview_base64?{asset:await decodeWav(binary(opened.overview_base64),file.name),sha256:opened.sha256}:await audioPreview(pf(),file);
     if(disposed||ticket!==epoch)return;
     if(opened&&opened.sha256!==data.sha256)throw uiError(uiMessage('modules.egg-analysis.audio_has_changed_select_it_again'));
     if(data.asset.channels.length!==2)throw Error(errors.egg_stereo_required);
@@ -138,7 +133,7 @@ function requestPreview(){
 function updateNow(){requestPreview();}
 function binary(encoded:string){const value=atob(encoded),bytes=new Uint8Array(value.length);for(let i=0;i<value.length;i++)bytes[i]=value.charCodeAt(i);return bytes.buffer;}
 async function refreshPreview(){
-  const port=props.context.files.eggPreview,file=source.value;if(!port||!file||!wave.asset||previewBusy.value)return;
+  const port=pf().eggPreview,file=source.value;if(!port||!file||!wave.asset||previewBusy.value)return;
   const ticket=epoch,frozen=taskConfig(config.value,'preview'),automatic=autoDbEnabled.value;const expected=signature(frozen);
   const stillCurrent=()=>!disposed&&ticket===epoch&&automatic===autoDbEnabled.value&&expected===signature(taskConfig(config.value,'preview'));
   updateQueued.value=false;previewBusy.value=true;error.value='';
@@ -267,12 +262,12 @@ async function view(job:JobView){
   }catch(e){if(currentResult(ticket,job.id))resultReadError.value=uiMessage('modules.egg-analysis.failed_to_read_value_value',{v0:(reading),v1:(resultMessage(e))});}
   finally{if(currentResult(ticket,job.id))resultLoading.value=false;}
 }
-async function saveBatch(){if(savingBatch.value)return;savingBatch.value=true;error.value='';try{const grant=await props.context.files.choose?.('output');if(!grant||!tasks.value?.saveJob)return;const selected=[...completedBatch.value];let count=0;const failed:string[]=[];for(const job of selected){try{await tasks.value.saveJob(job.id,grant.id);count++;}catch{failed.push(labels.value[job.id]??job.id.slice(0,8));}}notice.value=uiMessage('modules.egg-analysis.saved_complete_results_for_value_batch_tasks_value',{v0:(count),v1:(failed.length?joinMessages(uiMessage('modules.egg-analysis.not_saved'),failed.join('、')):'')});}catch(e){error.value=uiErrorMessage(e);}finally{savingBatch.value=false;}}
+async function saveBatch(){if(savingBatch.value)return;savingBatch.value=true;error.value='';try{const grant=await pf().choose?.('output');if(!grant||!tasks.value?.saveJob)return;const selected=[...completedBatch.value];let count=0;const failed:string[]=[];for(const job of selected){try{await tasks.value.saveJob(job.id,grant.id);count++;}catch{failed.push(labels.value[job.id]??job.id.slice(0,8));}}notice.value=uiMessage('modules.egg-analysis.saved_complete_results_for_value_batch_tasks_value',{v0:(count),v1:(failed.length?joinMessages(uiMessage('modules.egg-analysis.not_saved'),failed.join('、')):'')});}catch(e){error.value=uiErrorMessage(e);}finally{savingBatch.value=false;}}
 async function saveResult(job:JobView){
   if(savingResult.value||resultLoading.value)return;const ticket=viewEpoch;
   savingResult.value=true;resultError.value='';resultNotice.value='';
   try{
-    const grant=await props.context.files.choose?.('output');if(!currentResult(ticket,job.id))return;
+    const grant=await pf().choose?.('output');if(!currentResult(ticket,job.id))return;
     if(grant&&tasks.value?.saveJob){
       const result=await tasks.value.saveJob(job.id,grant.id);
       if(currentResult(ticket,job.id))resultNotice.value=uiMessage('modules.egg-analysis.saved_value_result_files',{v0:(result.count)});
@@ -285,12 +280,12 @@ async function download(id:string,name:string){
   try{await tasks.value?.download?.(id,resultNames.value[name]??name);}
   catch(e){if(currentResult(ticket,jobId))resultError.value=resultMessage(e);}
 }
-onMounted(()=>{if(props.context.files.kind!=='desktop')void refresh();void poll();});let lastPoll=0;const timer=setInterval(()=>{if((props.active!==false||pending.value||inversePending||jobs.value.some(j=>['queued','running','cancel_requested'].includes(j.state)))&&(pending.value||inversePending||Date.now()-lastPoll>=1500)){lastPoll=Date.now();void poll();}},250);
+onMounted(()=>{if(pf().kind!=='desktop')void refresh();void poll();});let lastPoll=0;const timer=setInterval(()=>{if((props.active!==false||pending.value||inversePending||jobs.value.some(j=>['queued','running','cancel_requested'].includes(j.state)))&&(pending.value||inversePending||Date.now()-lastPoll>=1500)){lastPoll=Date.now();void poll();}},250);
 onUnmounted(()=>{disposed=true;closeSession();clearTimeout(gestureTimer);epoch++;viewEpoch++;batchEpoch++;clearInterval(timer);stop();for(const url of urls)URL.revokeObjectURL(url);});
 useWebSettings(props.stateKey,{autoDbEnabled,order,...settingsFields(config,['signal_mode','flip_channels','micro_width_ms','gci_method','goi_method','peak_prominence','valley_prominence','auto_prominence','highpass_cutoff','lowpass_cutoff','spec_window_ms','spec_vmin','spec_vmax','keep_praat_f0','keep_gci_f0','keep_reaper_f0','f0_min_hz','f0_max_hz','silence_threshold','generate_images']),batchConfig,...settingsFields(wave,['showBoth','showSpectrogram'])});
 </script>
-<template><ModuleFrame unified fit :label="tr('modules.egg-analysis.egg_signal_analysis_workspace')" class="egg-page">
-<template #toolbar><ModuleToolbar><ResearchUpload :files="context.files" accept=".wav" @uploaded="refresh"/><button class="primary" v-if="context.files.choose" @click="choose" :disabled="loading"><AppIcon name="folder"/>{{tr('modules.egg-analysis.open_audio_folder')}}</button><template v-if="context.files.add"><input ref="picker" type="file" accept=".wav" hidden multiple @change="addFiles"/><button class="primary" @click="picker?.click()">{{tr('modules.egg-analysis.import_wav')}}</button></template><button @click="refresh" :disabled="!directory&&context.files.kind==='desktop'">{{tr('modules.egg-analysis.refresh_files')}}</button><button @click="batchError='';batchOpen=true" :disabled="!files.length||!tasks?.egg||batchBusy">{{tr('modules.egg-analysis.batch_analysis')}}</button><button @click="config.flip_channels=!config.flip_channels" :disabled="!source">{{tr('modules.egg-analysis.swap_channels')}}</button><span class="egg-export-controls"><button class="primary" :disabled="!displayed||stale||!source||submitting||!!pending" @click="submit('single')">{{tr('modules.egg-analysis.save_csv_three_plots')}}</button><button v-if="longSource" class="primary" :disabled="!displayed||stale||!source||submitting" @click="submit('single',true)">{{tr('modules.egg-analysis.save_full_recording_csv_three_plots')}}</button><label :title="wave.asset?tr('modules.egg-analysis.v2_automatic_order_floor_fs_1000_6_current_order')+(Math.floor(sourceRate/1000)+6)+tr('modules.egg-analysis.manual_order_must_be_below_the_sample_count_of'):tr('modules.egg-analysis.v2_automatic_order_floor_fs_1000_6')"><span>{{tr('modules.egg-analysis.lp_order')}}</span><input v-model.number="order" :aria-label="tr('modules.egg-analysis.egg_lp_order')" type="number" min="1" max="256" :placeholder="wave.asset?tr('modules.egg-analysis.auto')+(Math.floor(sourceRate/1000)+6):tr('modules.egg-analysis.auto_52')"/></label><button class="primary" :disabled="!displayed||stale||!source||submitting||!!pending" @click="submit('inverse')">{{tr('modules.egg-analysis.inverse_filtered_if')}}</button></span><template #actions><button @click="save">{{tr('modules.egg-analysis.save_parameter_draft')}}</button><button @click="help=true">{{tr('modules.egg-analysis.help')}}</button><button @click="emit('references')"><AppIcon name="book"/>{{tr('modules.egg-analysis.methods_and_references')}}</button></template></ModuleToolbar></template>
+<template><ModuleFrame unified fit :label="tr('modules.egg-analysis.egg_signal_analysis_workspace')" class="egg-page" @dragover.prevent @drop.prevent="onDropFiles">
+<template #toolbar><ModuleToolbar><ResearchUpload :files="context.files" :accept="MEDIA_ACCEPT" @uploaded="refresh"/><button class="primary" v-if="context.files.choose" @click="choose" :disabled="loading"><AppIcon name="folder"/>{{tr('modules.egg-analysis.open_audio_folder')}}</button><template v-if="context.files.add"><input ref="picker" type="file" :accept="MEDIA_ACCEPT" hidden multiple @change="addFiles"/><button class="primary" @click="picker?.click()">{{tr('modules.egg-analysis.import_wav')}}</button></template><button @click="refresh" :disabled="!directory&&context.files.kind==='desktop'">{{tr('modules.egg-analysis.refresh_files')}}</button><button @click="batchError='';batchOpen=true" :disabled="!files.length||!tasks?.egg||batchBusy">{{tr('modules.egg-analysis.batch_analysis')}}</button><button @click="config.flip_channels=!config.flip_channels" :disabled="!source">{{tr('modules.egg-analysis.swap_channels')}}</button><span class="egg-export-controls"><button class="primary" :disabled="!displayed||stale||!source||submitting||!!pending" @click="submit('single')">{{tr('modules.egg-analysis.save_csv_three_plots')}}</button><button v-if="longSource" class="primary" :disabled="!displayed||stale||!source||submitting" @click="submit('single',true)">{{tr('modules.egg-analysis.save_full_recording_csv_three_plots')}}</button><label :title="wave.asset?tr('modules.egg-analysis.v2_automatic_order_floor_fs_1000_6_current_order')+(Math.floor(sourceRate/1000)+6)+tr('modules.egg-analysis.manual_order_must_be_below_the_sample_count_of'):tr('modules.egg-analysis.v2_automatic_order_floor_fs_1000_6')"><span>{{tr('modules.egg-analysis.lp_order')}}</span><input v-model.number="order" :aria-label="tr('modules.egg-analysis.egg_lp_order')" type="number" min="1" max="256" :placeholder="wave.asset?tr('modules.egg-analysis.auto')+(Math.floor(sourceRate/1000)+6):tr('modules.egg-analysis.auto_52')"/></label><button class="primary" :disabled="!displayed||stale||!source||submitting||!!pending" @click="submit('inverse')">{{tr('modules.egg-analysis.inverse_filtered_if')}}</button></span><template #actions><button @click="save">{{tr('modules.egg-analysis.save_parameter_draft')}}</button><button @click="help=true">{{tr('modules.egg-analysis.help')}}</button><button @click="emit('references')"><AppIcon name="book"/>{{tr('modules.egg-analysis.methods_and_references')}}</button></template></ModuleToolbar></template>
 <ModuleWorkbench unified :state-key="stateKey" :legacy-state-key="context.key" :left-label="tr('modules.egg-analysis.parameters_and_tasks')" :right-label="tr('modules.egg-analysis.tasks_and_records')" :left-width-alias="'--panel-right'"><div class="egg-current"><div class="egg-source"><span>{{config.flip_channels?tr('modules.egg-analysis.left_audio_right_egg'):tr('modules.egg-analysis.left_egg_right_audio')}}</span><small v-if="wave.asset">{{sourceRate}} Hz · {{duration.toFixed(3)}} s<span v-if="longSource"> {{tr('modules.egg-analysis.lightweight_overview_selection_playback_at_original_sample_rate_view')}}</span></small><span class="egg-live-status" role="status">{{loading?tr('modules.egg-analysis.reading_audio'):fontChecking?tr('modules.egg-analysis.checking_export_fonts'):submitting?tr('modules.egg-analysis.submitting_task'):previewBusy||updateQueued?tr('modules.egg-analysis.updating'):displayed?tr('modules.egg-analysis.live_preview'):''}}</span><span v-if="notice" role="status">{{notice}}</span></div>
 <ModuleStatus v-if="error" kind="error" :message="error"/><button v-if="error&&source" @click="updateNow" :disabled="previewBusy">{{tr('modules.egg-analysis.retry_preview')}}</button><p v-if="!tasks?.egg" class="notice">{{tr('modules.egg-analysis.this_entry_supports_file_preview_only_use_a_desktop')}}</p>
 </div><EggSignalPlots :data="displayed" :psd="psd" :config="displayedConfig" @seek="seek" @gesture="gesture"/>

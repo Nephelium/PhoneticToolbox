@@ -14,6 +14,15 @@ from phonetic_core.manipulation.m08_batch import generate_batch_linear
 from phonetic_core.manipulation.m08_rules import track, validate_range, validate_controls, next_name
 
 
+def pitch_track(sound,method='praat'):
+    if method=='swift':
+        from .neural_runtime import swift
+        from phonetic_core.models.audio import AudioInput
+        result=swift(AudioInput(sound.values.T,int(sound.sampling_frequency)),75.,600.)
+        return result.times,np.nan_to_num(result.values,nan=0.)
+    return track(sound)
+
+
 def variant_name(name, config):
     """Label changed settings without changing historical default/linear names."""
     if config.speed == 1 and config.pitch_ratio == 1 and config.pitch_hz == 0:
@@ -51,11 +60,12 @@ def _execute(sound, config, stem, *, cancelled=lambda: False, emit=None):
     validate_range(sound, start, end)
     if (end-start)*sound.sampling_frequency/min(config.speed,1) > 32_000_000:
         raise ValueError('m08_output_budget')
-    times, f0 = track(sound)
+    times, f0 = pitch_track(sound,config.f0_method)
     info = dict(schema_version='m08/1', backend='Praat/Parselmouth', backend_version=parselmouth.__version__,
                 source_ids=['SRC-PRAAT'], config=config.model_dump(), source_start_s=start, source_end_s=end,
                 sample_rate_hz=sound.sampling_frequency, source_frames=sound.n_samples,
                 times=times.tolist(), original_f0=f0.tolist())
+    if config.f0_method=='swift':info.update(backend='SwiftF0/0.3.0',source_ids=['SRC-PRAAT','SRC-SWIFTF0'],native_f0_step_s=.016)
     if config.action == 'preview': return info
     if emit is None: raise ValueError('m08_writer_required')
     check()

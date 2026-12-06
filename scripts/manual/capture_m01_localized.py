@@ -10,7 +10,7 @@ from manual.capture_a_support import Capture
 
 
 def run(args,out,scratch):
-    c=Capture(args,out,scratch,'m01','parameter-estimation',reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe')
+    c=Capture(args,out,scratch,'m01','parameter-estimation',reaper_binary=ROOT/'resources/research/reaper.exe')
     from PyQt6.QtCore import Qt
     from PyQt6.QtWidgets import QFileDialog
     from PyQt6 import sip
@@ -139,7 +139,7 @@ def run(args,out,scratch):
         assert sha(sqlite_file)==original_cycle_sha
         # A new real host restores history but gets no previous directory grant.
         old=c.window;db,cache=old.service.jobs_path,old.service.local_files_root;old.closing=True;old.close();c.app.processEvents();sip.delete(old);c.app.processEvents()
-        c.window=Workbench(args.frontend_dist,test=True,jobs_path=db,local_files_root=cache,reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe',vocal_profile=scratch/'vocal',start_module='M01')
+        c.window=Workbench(args.frontend_dist,test=True,jobs_path=db,local_files_root=cache,reaper_binary=ROOT/'resources/research/reaper.exe',vocal_profile=scratch/'vocal',start_module='M01')
         c.window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen);c.window.resize(c.window.screen().geometry().width(),c.window.screen().geometry().height());c.window.showMaximized();c.window.view.setZoomFactor(1);c.window.page.setAudioMuted(True);observe()
         c.until('!!document.querySelector(".m01-page")');c.prepare();c.until('!!document.querySelector(".m01-result-actions button.primary:not(:disabled)")');c.click('保存已完成结果');c.until(includes(text('after_reopening_select_a_results_folder_before_saving_completed')));shot('m01-save-directory-recovery-dark')
         checked('.m01-output-row input',False);choice['folder']=folders['recovered'];c.click('选择结果目录');previous=len(batch_ids);c.click('保存已完成结果');c.until(includes(saved(2)));assert len(batch_ids)==previous and len(list(folders['recovered'].iterdir()))==2

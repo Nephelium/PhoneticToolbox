@@ -1,5 +1,109 @@
 [
   {
+    "id": "REF-M10-YIN",
+    "title": "YIN, a fundamental frequency estimator for speech and music",
+    "modules": [
+      "M10"
+    ],
+    "kind": "paper",
+    "acknowledgement_group": "academic",
+    "authors": "Alain de Cheveigné；Hideki Kawahara",
+    "version": "",
+    "license": "",
+    "urls": {
+      "doi": "https://doi.org/10.1121/1.1458024"
+    },
+    "citation": "DE CHEVEIGNÉ A, KAWAHARA H. YIN, a fundamental frequency estimator for speech and music[J]. Journal of the Acoustical Society of America, 2002, 111(4): 1917–1930. DOI: 10.1121/1.1458024.",
+    "reference_note": "录音基频估计参考 YIN 的累积均值归一化差分函数。"
+  },
+  {
+    "id": "REF-M10-FORNEY",
+    "title": "The Viterbi algorithm",
+    "modules": [
+      "M10"
+    ],
+    "kind": "paper",
+    "acknowledgement_group": "academic",
+    "authors": "G. David Forney Jr.",
+    "version": "",
+    "license": "",
+    "urls": {
+      "doi": "https://doi.org/10.1109/PROC.1973.9030"
+    },
+    "citation": "FORNEY G D Jr. The Viterbi algorithm[J]. Proceedings of the IEEE, 1973, 61(3): 268–278. DOI: 10.1109/PROC.1973.9030.",
+    "reference_note": "动态规划路径搜索的方法背景。录音反演先累计频谱误差与构形转移代价，再回溯选取路径。"
+  },
+  {
+    "id": "REF-M10-XU-2021",
+    "title": "Model-Based Exploration of Linking Between Vowel Articulatory Space and Acoustic Space",
+    "modules": [
+      "M10"
+    ],
+    "kind": "paper",
+    "acknowledgement_group": "academic",
+    "authors": "Anqi Xu；Daniel van Niekerk；Branislav Gerazov；Paul Konstantin Krug；Santitham Prom-on；Peter Birkholz；Yi Xu",
+    "version": "",
+    "license": "",
+    "urls": {
+      "doi": "https://doi.org/10.21437/Interspeech.2021-1422",
+      "paper": "https://www.isca-archive.org/interspeech_2021/xu21j_interspeech.html"
+    },
+    "citation": "XU A, VAN NIEKERK D, GERAZOV B, et al. Model-Based Exploration of Linking Between Vowel Articulatory Space and Acoustic Space[C]//Interspeech 2021. 2021: 3191–3195. DOI: 10.21437/Interspeech.2021-1422.",
+    "reference_note": "研究对照。作者用模拟退火拟合英语元音，每个元音迭代 1,000 次。工作台采用候选构形匹配。"
+  },
+  {
+    "id": "REF-M10-TENSORTRACT3",
+    "title": "TensorTract3: Pushing the Limits of Articulatory Speech Synthesis",
+    "modules": [
+      "M10"
+    ],
+    "kind": "paper",
+    "acknowledgement_group": "academic",
+    "authors": "Paul Konstantin Krug；Christoph Wagner；Peter Birkholz；Timo Stich",
+    "version": "",
+    "license": "",
+    "urls": {
+      "paper": "https://www.essv.de/pdf/2026_112_119.pdf",
+      "demo": "https://tensortract3.github.io/",
+      "demo_repository": "https://github.com/TensorTract3/TensorTract3.github.io"
+    },
+    "citation": "KRUG P K, WAGNER C, BIRKHOLZ P, et al. TensorTract3: Pushing the Limits of Articulatory Speech Synthesis[C]//ESSV 2026. 2026: 112–119.",
+    "reference_note": "研究对照。作者训练编码器从录音预测构音轨迹。所链接仓库提供演示网页和音频，当前工作台未调用该编码器。"
+  },
+  {
+    "id": "DATA-CMUDICT",
+    "title": "The Carnegie Mellon University Pronouncing Dictionary (CMUdict)",
+    "modules": [
+      "M10"
+    ],
+    "kind": "pronunciation-dictionary",
+    "acknowledgement_group": "software",
+    "authors": "Carnegie Mellon University Speech Group；CMUdict contributors",
+    "version": "74790861f652b15e4ac49015a90074ad62a27690",
+    "license": "BSD-2-Clause (Carnegie Mellon University)",
+    "urls": {
+      "repository": "https://github.com/cmusphinx/cmudict",
+      "license": "https://github.com/cmusphinx/cmudict/blob/74790861f652b15e4ac49015a90074ad62a27690/LICENSE"
+    }
+  },
+  {
+    "id": "MODEL-M18-NSPP",
+    "title": "Neural Speech Phase Prediction based on Parallel Estimation Architecture and Anti-Wrapping Losses",
+    "modules": [
+      "M18"
+    ],
+    "kind": "research-model",
+    "acknowledgement_group": "software",
+    "authors": "Yang Ai；Zhen-Hua Ling",
+    "version": "NSPP_02100000 VCTK · local optional component",
+    "license": "Upstream publishes source and weights; separate permission for redistribution not established.",
+    "urls": {
+      "repository": "https://github.com/YangAi520/NSPP",
+      "paper": "https://arxiv.org/abs/2211.15974",
+      "checkpoint": "https://drive.google.com/drive/folders/1w8CkvQrYlJt7Am3P_-jDvNaScDEE6gm5"
+    }
+  },
+  {
     "id": "PTB-BROWSER-SCIENCE-RUNTIME",
     "title": "Browser scientific runtime: Pyodide, original Praat and pinned scientific dependencies",
     "modules": [
@@ -28,7 +132,8 @@
     "id": "WEBSITE-AOKI-SHORT-WINDOWS",
     "title": "Technique of improving speech restoration from spectrograms of short windows for the Griffin–Lim algorithm",
     "modules": [
-      "M09"
+      "M09",
+      "M18"
     ],
     "kind": "paper",
     "acknowledgement_group": "academic",
@@ -60,15 +165,18 @@
     "id": "MODEL-M09-PARAMETERS",
     "title": "窗长与动态范围预测模型",
     "modules": [
-      "M09"
+      "M09",
+      "M18"
     ],
     "kind": "project-trained-model",
     "acknowledgement_group": "software",
     "authors": "PhoneticToolbox",
-    "version": "v5 · 应用内置",
+    "version": "RGB ConvNeXt V2 Atto · best3584",
     "license": "",
-    "urls": {},
-    "reference_note": "本项目训练。根据语谱图、时长及频率标定预测窗长和动态范围；内置 NumPy 推理，基础 GL 也可使用。"
+    "urls": {
+      "code": "https://github.com/facebookresearch/ConvNeXt-V2"
+    },
+    "reference_note": "本项目训练。首次预测下载 RGB 模型并校验，之后可离线使用；预测值和重建参数仍可手动修改。"
   },
   {
     "id": "REF-BIGVGAN",
@@ -92,7 +200,8 @@
     "id": "REF-NAFNET",
     "title": "Simple Baselines for Image Restoration",
     "modules": [
-      "M09"
+      "M09",
+      "M18"
     ],
     "kind": "paper",
     "acknowledgement_group": "academic",
@@ -129,7 +238,8 @@
     "id": "PKG-BIGVGAN-BASE",
     "title": "BigVGAN base 22 kHz",
     "modules": [
-      "M09"
+      "M09",
+      "M18"
     ],
     "kind": "optional-vocoder-component",
     "acknowledgement_group": "software",
@@ -515,6 +625,7 @@
     "urls": {
       "homepage": "https://www.vocaltractlab.de/",
       "download": "https://www.vocaltractlab.de/download-vocaltractlab/VTL2.4.zip",
+      "backend_source": "https://github.com/TUD-STKS/VocalTractLabBackend-dev",
       "documentation": "https://www.vocaltractlab.de/index.php?page=vocaltractlab-download"
     }
   },
@@ -6204,6 +6315,7 @@
     "id": "REF-M13-LEE-ZEE-2003",
     "title": "Standard Chinese (Beijing)",
     "modules": [
+      "M10",
       "M13"
     ],
     "kind": "academic-reference",
@@ -6221,6 +6333,7 @@
     "id": "REF-M13-HU-1995",
     "title": "现代汉语: 重订本",
     "modules": [
+      "M10",
       "M13"
     ],
     "kind": "academic-reference",
@@ -6238,6 +6351,7 @@
     "id": "REF-M13-HUANG-LIAO-2012",
     "title": "现代汉语: 上册",
     "modules": [
+      "M10",
       "M13"
     ],
     "kind": "academic-reference",
@@ -6255,6 +6369,7 @@
     "id": "REF-M13-QIAN-1990",
     "title": "现代汉语",
     "modules": [
+      "M10",
       "M13"
     ],
     "kind": "academic-reference",
@@ -6272,6 +6387,7 @@
     "id": "REF-M13-WU-1992",
     "title": "现代汉语语音概要",
     "modules": [
+      "M10",
       "M13"
     ],
     "kind": "academic-reference",
@@ -6289,6 +6405,7 @@
     "id": "REF-M13-CHAO-1979",
     "title": "汉语口语语法",
     "modules": [
+      "M10",
       "M13"
     ],
     "kind": "academic-reference",
@@ -6307,6 +6424,7 @@
     "id": "REF-M13-FANGYIN-2003",
     "title": "汉语方音字汇（第二版重排本）",
     "modules": [
+      "M10",
       "M13"
     ],
     "kind": "academic-reference",
@@ -6324,6 +6442,7 @@
     "id": "REF-M13-UNTPHESOCA-2019",
     "title": "新老派普通话的宽严式记音（含儿化韵）",
     "modules": [
+      "M10",
       "M13"
     ],
     "kind": "academic-reference",
@@ -6394,6 +6513,7 @@
     "id": "REF-M13-READING-REPAIRS-2021",
     "title": "重編國語辭典修訂本（2021年版）及異體字字典",
     "modules": [
+      "M10",
       "M13"
     ],
     "kind": "academic-reference",
@@ -6818,5 +6938,170 @@
       "repository": "https://github.com/intlify/vue-i18n",
       "documentation": "https://vue-i18n.intlify.dev/"
     }
+  },
+  {
+    "id": "SRC-SWIFTF0",
+    "title": "SwiftF0",
+    "modules": [
+      "M01",
+      "M03",
+      "M06",
+      "M07",
+      "M08"
+    ],
+    "kind": "software-model",
+    "acknowledgement_group": "software",
+    "authors": "Lars Nieradzik",
+    "version": "0.3.0",
+    "license": "MIT",
+    "urls": {
+      "code": "https://github.com/lars76/swift-f0"
+    }
+  },
+  {
+    "id": "SRC-DPDFNET",
+    "title": "DPDFNet",
+    "modules": [
+      "M01",
+      "M16"
+    ],
+    "kind": "software-model",
+    "acknowledgement_group": "software",
+    "authors": "Daniel Rika；Nino Sapir；Ido Gus；Ceva Inc.",
+    "version": "dpdfnet Python 0.6.0; model dd6818d00f50c836fed43a6243ebe49116de5964",
+    "license": "Apache-2.0",
+    "urls": {
+      "code": "https://github.com/ceva-ip/DPDFNet"
+    }
+  },
+  {
+    "id": "SRC-ONNXRUNTIME",
+    "title": "ONNX Runtime",
+    "modules": [
+      "M01",
+      "M03",
+      "M06",
+      "M07",
+      "M08",
+      "M16"
+    ],
+    "kind": "software-runtime",
+    "acknowledgement_group": "software",
+    "authors": "Microsoft contributors",
+    "version": "1.24.4 CPU Windows x64 CPython 3.11",
+    "license": "MIT; bundled third-party notices",
+    "urls": {
+      "code": "https://github.com/microsoft/onnxruntime"
+    }
+  },
+  {
+    "id": "MODEL-PAPER-AMPLITUDE-8000",
+    "title": "论文语谱图幅度谱修复模型",
+    "modules": [
+      "M09",
+      "M18"
+    ],
+    "kind": "project-trained-model",
+    "acknowledgement_group": "software",
+    "authors": "PhoneticToolbox / SpectrogramReconstruction",
+    "version": "",
+    "license": "",
+    "urls": {},
+    "reference_note": "本项目训练的本机可选模型。权重与推理源码单独绑定，未随公开发行物分发。"
+  },
+  {
+    "id": "MODEL-PAPER-AOKI-MEL",
+    "title": "幅度修复与青木 GL 后的条件化 NAFNet Mel 修复模型",
+    "modules": [
+      "M09",
+      "M18"
+    ],
+    "kind": "project-trained-model",
+    "acknowledgement_group": "software",
+    "authors": "PhoneticToolbox / SpectrogramReconstruction",
+    "version": "",
+    "license": "",
+    "urls": {},
+    "reference_note": "本项目训练的本机可选模型。权重与推理源码单独绑定，未随公开发行物分发。"
+  },
+  {
+    "id": "M10-MEDIABUNNY",
+    "title": "mediabunny",
+    "modules": [
+      "M10"
+    ],
+    "kind": "runtime-dependency",
+    "acknowledgement_group": "software",
+    "authors": "Vanilagy",
+    "version": "1.66.0",
+    "license": "MPL-2.0",
+    "urls": {
+      "registry": "https://www.npmjs.com/package/mediabunny/v/1.66.0",
+      "repository": "https://github.com/Vanilagy/mediabunny"
+    }
+  },
+  {
+    "id": "M10-TYPES-DOM-WEBCODECS",
+    "title": "@types/dom-webcodecs",
+    "modules": [
+      "M10"
+    ],
+    "kind": "build-dependency",
+    "acknowledgement_group": "software",
+    "authors": "Ben Wagner",
+    "version": "0.1.13",
+    "license": "MIT",
+    "urls": {
+      "registry": "https://www.npmjs.com/package/@types/dom-webcodecs/v/0.1.13",
+      "repository": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/dom-webcodecs"
+    }
+  },
+  {
+    "id": "M10-TYPES-DOM-MEDIACAPTURE-TRANSFORM",
+    "title": "@types/dom-mediacapture-transform",
+    "modules": [
+      "M10"
+    ],
+    "kind": "build-dependency",
+    "acknowledgement_group": "software",
+    "authors": "Ben Wagner",
+    "version": "0.1.12",
+    "license": "MIT",
+    "urls": {
+      "registry": "https://www.npmjs.com/package/@types/dom-mediacapture-transform/v/0.1.12",
+      "repository": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/dom-mediacapture-transform"
+    }
+  },
+  {
+    "id": "DATA-M10-JAPANESE-MFA",
+    "title": "Japanese MFA dictionary v3.0.0",
+    "modules": [
+      "M10"
+    ],
+    "kind": "pronunciation-dictionary",
+    "acknowledgement_group": "software",
+    "authors": "Michael McAuliffe and Morgan Sonderegger；Montreal Forced Aligner",
+    "version": "v3.0.0 (2024-02), local mora-aligned kana-only adaptation",
+    "license": "CC BY 4.0",
+    "urls": {
+      "model_card": "https://mfa-models.readthedocs.io/en/latest/dictionary/Japanese/Japanese%20MFA%20dictionary%20v3_0_0.html",
+      "release": "https://github.com/MontrealCorpusTools/mfa-models/releases/tag/dictionary-japanese_mfa-v3.0.0",
+      "license": "https://creativecommons.org/licenses/by/4.0/"
+    }
+  },
+  {
+    "id": "VOXFIGURA-IPA-RECORDINGS",
+    "title": "VoxFigura IPA and VoQS reference recordings",
+    "modules": [
+      "M17"
+    ],
+    "kind": "research-data",
+    "acknowledgement_group": "software",
+    "authors": "VoxFigura",
+    "version": "VoxFigura reference_library / local snapshot (see index.revision)",
+    "license": "",
+    "urls": {},
+    "citation": "VoxFigura. IPA/VoQS reference recordings, estimated sagittal vocal tract contours and M27 tract renderer. Local reference library, 2026.",
+    "reference_note": "录音与估计参数的时间参照采用 VoxFigura 正式参考库和 TextGrid。"
   }
 ]

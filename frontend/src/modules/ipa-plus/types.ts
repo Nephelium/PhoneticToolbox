@@ -9,10 +9,12 @@ export interface SymbolEntry {
   isExample: boolean; representation?: string;
   notationStatus?: 'combination' | 'historical';
 }
-export interface ChartCell { ids: string[]; shaded?: boolean; rightHalfShaded?:boolean; span?: number; }
+export interface ChartCell { ids: string[]; rows?: string[][]; align?: 'left' | 'right' | 'center'; split?: boolean; shaded?: boolean; rightHalfShaded?:boolean; span?: number; }
 export interface ChartRow { label: string; cells: ChartCell[]; }
+export interface ChartColumnGroup { label: string; span: number; }
 export interface ChartSection {
   id: string; title: string; subtitle: string; kind: 'matrix' | 'vowels' | 'list';
+  columnGroups?: ChartColumnGroup[];
   columns?: string[]; rows?: ChartRow[]; ids: string[];
   points?: {ids: string[]; x: number; y: number}[];
   groups?: {label: string; hint: string; ids: string[]}[];

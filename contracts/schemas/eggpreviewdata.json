@@ -209,6 +209,17 @@
       ],
       "default": null,
       "title": "Suggested Db Range"
+    },
+    "swift": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EggSeries"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
   },
   "required": [

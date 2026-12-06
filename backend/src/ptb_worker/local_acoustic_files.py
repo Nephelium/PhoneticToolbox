@@ -14,7 +14,7 @@ import time
 from uuid import UUID,uuid4
 from .io.scratch import no_links
 from .store import JobError,LOCAL_PROJECT,canonical,core_version
-from .policy import fenced,cancel_state
+from .policy import fenced
 from ptb_api.quota import StorageError
 from ptb_api.storage_policy import POLICY_VERSION
 from ptb_api.acoustic_batch_models import AcousticTaskManifest

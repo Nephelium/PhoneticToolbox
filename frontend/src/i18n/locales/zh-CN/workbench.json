@@ -191,5 +191,14 @@
   "workbench.retrieve_papers_by_date_and_read_originals_alongside_chinese": "按日期获取论文、原文与中文译文对照阅读",
   "workbench.language_maps": "语言地图",
   "workbench.language_features_county_level_dialect_distributions_and_editable_research": "语言特征、县级方言分布与可编辑研究地图",
-  "workbench.unsavedModuleDraft": "{title}有尚未保存的参数或设置。保存会保留当前参数草稿。"
+  "workbench.unsavedModuleDraft": "{title}有尚未保存的参数或设置。保存会保留当前参数草稿。",
+  "workbench.ai_assistant": "AI 助手",
+  "workbench.save_the_map_project": "保存地图工程？",
+  "workbench.save_the_keyframe_edits": "保存关键帧编辑？",
+  "workbench.save_the_lip_tracking_results": "保存唇形采集与结果？",
+  "workbench.save_the_mfa_settings": "保存 MFA 参数？",
+  "workbench.save_the_phonological_analysis_draft": "保存音系归纳草稿？",
+  "workbench.unknown_module_title": "模块暂未开放",
+  "workbench.unknown_module_notice": "当前工作台尚未包含模块「{id}」的独立页面，请返回首页选择已开放的研究工具。",
+  "workbench.return_home": "返回首页"
 }

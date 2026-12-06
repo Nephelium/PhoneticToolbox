@@ -17,7 +17,6 @@ from pathlib import Path
 import re
 import threading
 import time
-from typing import Callable
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit, unquote
 from urllib.request import Request, build_opener, HTTPRedirectHandler

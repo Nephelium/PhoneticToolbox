@@ -10,7 +10,8 @@ test('academic acknowledgements copy complete citations and keep private lookup 
  const registry=read('third_party/source-registry.json');
  const sources=read('frontend/src/generated/sources.json');
  const academic=sources.filter((s:any)=>s.acknowledgement_group==='academic');
- assert.equal(academic.length,61);
+ assert.equal(academic.length,65);
+ for(const id of ['REF-M10-YIN','REF-M10-FORNEY','REF-M10-XU-2021','REF-M10-TENSORTRACT3'])assert(academic.some((s:any)=>s.id===id),id);
  for(const id of ['M19-ZENODO','M19-PAPER','M19-SHAOZI','M19-ATLAS','M19-LANGUAGE-ATLAS'])assert(academic.some((s:any)=>s.id===id),id);
  assert(academic.some((s:any)=>s.id==='REF-M15-R-QUANTILE-TYPE7'));
  for(const id of ['WEBSITE-AOKI-SHORT-WINDOWS','REF-FAST-GRIFFINLIM','REF-NAFNET','REF-BIGVGAN'])assert(academic.some((s:any)=>s.id===id),id);
@@ -48,9 +49,12 @@ test('every displayed module source belongs to the global acknowledgement catalo
   assert.deepEqual(module.source_ids,sources.filter((s:any)=>s.modules.includes(module.id)).map((s:any)=>s.id));
  }
  for(const entry of coverage.supplementary_links){
-  const source=sources.find((s:any)=>s.id===entry.source_id);
+  // Project-owned implementation links remain in the canonical registry while
+  // external acknowledgements omit the author's own work.
+  const source=sources.find((s:any)=>s.id===entry.source_id)??registry.sources.find((s:any)=>s.id===entry.source_id&&s.kind==='project-software'&&s.show_in_acknowledgements===false);
   assert(source?.modules.includes(entry.module),entry.source_id);
   assert(Object.values(source.urls).includes(entry.url),entry.url);
+  if(source.show_in_acknowledgements===false)assert(!sources.some((s:any)=>s.id===source.id),source.id);
  }
  const local=read('frontend/src/modules/ipa-plus/data/sources.json');
  for(const [key,source]of Object.entries(local) as [string,{url:string}][]){

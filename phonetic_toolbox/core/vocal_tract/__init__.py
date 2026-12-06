@@ -1,1 +1,0 @@
-"""Vocal tract workbench integration."""

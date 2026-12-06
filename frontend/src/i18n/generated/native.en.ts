@@ -1,5 +1,8 @@
 // Generated from desktop/src/ptb_desktop/locales; do not edit.
 export default {
+  "native.download.articulatory": "Save articulatory playback",
+  "native.permission.microphoneTitle": "Vocal tract inversion recording",
+  "native.permission.microphoneBody": "Allow microphone access to record this utterance and estimate its tract shape on this device?",
   "native.clipboard.tooLong": "The text is too long to copy. Save it as a text file.",
   "native.clipboard.unavailable": "The system clipboard is temporarily unavailable. Try again.",
   "native.vocal.importPack": "Import vocal-tract configuration pack",
@@ -57,6 +60,7 @@ export default {
   "native.permission.captureBody": "Allow the selected camera and microphone for this lip capture? Live video is processed locally.",
   "native.recording.newFolder": "Choose an empty folder for a local recording project",
   "native.recording.openFolder": "Open local recording project folder",
+  "native.recording.saveFreeWave": "Save last free recording",
   "native.recording.exportFolder": "Choose recording export folder",
   "native.color.title": "Eyedropper",
   "native.color.screen": "Pick screen color",
@@ -504,6 +508,15 @@ export default {
   "native.errors.reconstruction.previewBusy": "Another preview is being processed. Try again shortly.",
   "native.errors.reconstruction.previewTimeout": "The spectrogram preview timed out. Reduce the input size and try again.",
   "native.errors.reconstruction.inputUnavailable": "The source file is no longer available. Select it again.",
+  "native.errors.reconstruction.invalidImage": "Invalid image format. Use a PNG, JPEG or BMP image.",
+  "native.errors.reconstruction.parameterDownloadFailed": "The prediction model could not be downloaded or verified. Check the network and try again.",
+  "native.errors.reconstruction.parameterModelInvalid": "The built-in parameter prediction model could not be read. Check the application installation integrity.",
+  "native.errors.reconstruction.predictionOutOfRange": "Predicted values exceed supported ranges. Check the image calibration or enter window length and dB manually.",
+  "native.errors.reconstruction.previewFailed": "The spectrogram preview or parameter prediction service is temporarily unavailable. Try again shortly.",
+  "native.errors.reconstruction.serviceUnavailable": "The local reconstruction task service is temporarily unavailable. Try again shortly.",
+  "native.errors.reconstruction.jobLimitReached": "The reconstruction task limit has been reached. Wait for existing tasks to finish and try again.",
+  "native.errors.reconstruction.resourceLimit": "The image or computation exceeds resource limits. Use a smaller image or fewer iterations and try again.",
+  "native.errors.reconstruction.executionFailed": "Spectrogram processing did not complete. Check the image format and runtime environment and try again.",
   "native.errors.reconstruction.invalidInput": "The spectrogram settings or input are invalid. Check the ranges and try again.",
   "native.errors.parameters.previewBusy": "A preview is already being read. Try again shortly.",
   "native.errors.parameters.indexTimeout": "Indexing the parameter table timed out. Open the SQLite result with the same name if available.",
@@ -606,7 +619,7 @@ export default {
   "native.errors.m09.gpuUnavailable": "This environment cannot use CUDA. Check the GPU build of PyTorch and the graphics driver.",
   "native.errors.m09.pythonDependencies": "This environment lacks inference dependencies. It requires torch, numpy, scipy, librosa, matplotlib and huggingface-hub.",
   "native.errors.m09.pythonChanged": "The Python environment changed. Select it again and check compatibility.",
-  "native.errors.m09.vocoderTrialFailed": "The GPU model trial failed. Check environment compatibility or use the CPU.",
+  "native.errors.m09.vocoderTrialFailed": "The model trial failed. Check shared environment compatibility or select another environment.",
   "native.errors.m09.pythonCheckIncomplete": "The Python environment check did not finish. Select a working Python environment.",
   "native.errors.vocalTract.requestFailed": "The vocal-tract request failed.",
   "native.errors.vocalTract.engineExited": "The vocal-tract engine exited. Reopen the module.",
@@ -646,5 +659,6 @@ export default {
   "native.errors.vocalWeb.incompletePlayback": "Audio playback is not complete.",
   "native.errors.vocalWeb.bufferFull": "The audio buffer is full. Wait for playback.",
   "native.errors.vocalWeb.videoDurationRange": "Video duration must be 0.05–{maximum} seconds.",
-  "native.errors.vocalWeb.videoLimit": "Video export is limited to {duration} seconds per export. Shorten the sequence."
+  "native.errors.vocalWeb.videoLimit": "Video export is limited to {duration} seconds per export. Shorten the sequence.",
+  "native.errors.vocalTract.noOutputDevice": "No audio output device is available. Connect an output device and try again."
 } as Record<string,string>;

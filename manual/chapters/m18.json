@@ -4,7 +4,7 @@
   "moduleId": "M18",
   "title": "语音学论文精读",
   "status": "draft",
-  "summary": "分别管理服务器推荐与个人 PDF，筛选并勾选获取文献与内容更新，管理收藏夹，连续阅读原文、译文和解读，保存批注并导出副本。",
+  "summary": "管理推荐论文与个人 PDF，连续阅读和批注，批量定位语谱图、复核四角与刻度，并选择合成方法生成随文试听音频。",
   "body": {
     "type": "doc",
     "content": [
@@ -1330,6 +1330,1008 @@
           "width": "100%",
           "align": "center"
         }
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2,
+          "id": "m18-batch-audio"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "批量语谱图转音频"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "在 Windows 桌面阅读器中，可以从当前 PDF 的语谱图生成试听音频。先找出独立谱图区、核对四角和坐标刻度，再预测或填写参数并合成。图框、参数和已有音频按 PDF 内容保存，重新打开同一 PDF 可继续处理，来源 PDF 保持原样。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "准备与入口。",
+            "marks": [
+              {
+                "type": "bold"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "打开需要处理的 PDF，点击阅读器工具栏的批量转换语谱图，进入语谱图处理进度与参数窗口。在合成方法下拉中选择本次方法，初始为 Griffin–Lim。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "手动画框、本地找图、参数预测及本地合成无需视觉 API Key。需要使用视觉服务时，先在设置 → AI 助手中配置支持图片输入的服务和 Key，再回到论文阅读器；只有发送页面给视觉 API 并转换会把页面及局部图发送到该服务。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "参数模型尚未缓存时，首次预测或合成需联网下载并校验，完成后可离线复用。手填源窗宽和动态范围仍优先采用。NSPP、幅度修复路线及本地找图还需相应组件。遇到未配置或缺少组件的提示，可保留当前结果，准备好组件后重试。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "画框或自动找图。",
+            "marks": [
+              {
+                "type": "bold"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "可按材料选择以下入口。每个框只包含一幅独立语谱图的绘图区，多个子图应分别处理。"
+          }
+        ]
+      },
+      {
+        "type": "bulletList",
+        "content": [
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "手动画框：在工具栏点击手动画框，或在处理窗口点击回到 PDF 手动画框。按住鼠标拖出谱图区，可连续添加多个框。点击结束画框后，拖动角点可独立调整该角，拖动一条边可同时移动其两个端点。"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "本地识别整篇语谱图：在处理窗口点击该按钮，应用逐页寻找候选并在 PDF 上显示图框，不调用视觉 API。定位结果不填写坐标刻度，须对照原图补齐时长、频率范围与轴类型，再执行本地批量合成就绪图。"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "发送页面给视觉 API 并转换：使用已配置的视觉服务逐页找图、读取刻度并复核四角。只有通过核查且参数完整的图才进入合成，存疑图保留待核对及原因。"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "处理窗口显示当前页的处理进度、候选数量与各图状态。重复扫描会复用已处理页面的识别缓存。需要中途停止时点击处理完当前请求后暂停，等待当前请求结束，已完成的结果保留。找图有遗漏时可回到 PDF 手动画框补充，无需清空整篇结果。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "视觉 API 怎样核查四角。",
+            "marks": [
+              {
+                "type": "bold"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "视觉流程会多次查看同一幅候选，以便区分谱图区、主坐标轴和相邻标注。"
+          }
+        ]
+      },
+      {
+        "type": "orderedList",
+        "content": [
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "先读取整页，初筛语谱图并给出粗略位置。"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "从原 PDF 重新渲染包含候选及周围刻度的高清局部，长边目标为 2400 像素，再精定位四角。"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "在本地按刻度短线与边框像素，将四角对齐主坐标轴笔画的中心交点。底边须对应最低频率刻度所在的轴线中心。"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "再次核查时，四个角分别从原 PDF 独立放大，裁区宽度目标为 1400 像素，干净原图与交点标记图并排提供。左上、右上、右下、左下须分别通过，任一角存疑都保留待人工核对。"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "展开单图参数中的查看标注依据，可查看找图与刻度说明，并与原图核对。检查图框时，应排除谱纹提前结束的位置、谱图下方的词语或韵律标注栏、波形及附加的 F0 右轴。不要仅凭灰色纹理的末端判断最低频率边界。没有可靠刻度或边框证据、复核失败时，应用保留候选并显示原因，不自动合成。可回到 PDF 放大、调整四角，核实后点击已在 PDF 中核对四角，确认使用。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "本地对齐与撤销。",
+            "marks": [
+              {
+                "type": "bold"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "已有图框可以直接校正轴线位置，无需重新发送页面。"
+          }
+        ]
+      },
+      {
+        "type": "orderedList",
+        "content": [
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "打开批量转换语谱图，展开相应图的参数，点击对齐刻度轴线（本地）。操作只读取本机高清 PDF 像素，不消耗视觉 API 用量。"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "回到 PDF，放大查看四个角是否落在主轴线中心，尤其检查底边与最低频率刻度。必要时继续手动调整。"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "核实后，在该图参数中点击已在 PDF 中核对四角，确认使用，再检查数值并重新合成。"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "若本次对齐不合适，点击撤销对齐恢复原图框。对齐会保留时长、频率等参数及上次音频，旧预测失效并标为待重建；之后人工改框会结束这次对齐的撤销记录。没有可靠证据或图框使用曲页网格时，操作会显示原因并保留原框。"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "填写与预测参数。",
+            "marks": [
+              {
+                "type": "bold"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "展开每幅图的参数。前三项数值和频率轴须有原图或论文正文依据，源窗宽与动态范围可留空，交给本地模型预测。"
+          }
+        ]
+      },
+      {
+        "type": "table",
+        "attrs": {
+          "id": "m18-batch-audio-parameters",
+          "caption": "语谱图转音频参数"
+        },
+        "content": [
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableHeader",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "参数"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableHeader",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "填写与核对方法"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "时长（s）"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "填写谱图区时间终点减起点。原图使用毫秒时先除以 1000，例如 350–1150 ms 对应 0.8 s。"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "最低频率（Hz）"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "填写谱图区底边对应的真实频率。线性轴确实从 0 Hz 开始时可填 0，未知下限应留空。"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "最高频率（Hz）"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "填写谱图区顶边对应的真实频率，须大于最低频率。原图单位为 kHz 时先换算为 Hz。"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "频率轴"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "按原图选择线性或对数。对数轴的最低频率须大于 0；无法判断时保留待确认。"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "源窗宽（ms）"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "原图分析窗宽，允许大于 0 且不超过 160 ms。已知时填写，留空自动预测；列表同时显示预测值与实际采用的窗宽。"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "动态范围（dB）"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "填写正的范围宽度，允许大于 0 且不超过 160 dB。例如 −60 至 0 dB 填 60。留空自动预测。"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "未知刻度不要用 0 代替，也不要把时间终点直接当作时长。点击仅预测参数可先查看窗宽和动态范围估计，不生成新音频。估计值用于重建条件，不能当作原论文的真实分析设置；找到原文参数后可以覆盖，再重新合成。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "选择合成方法。",
+            "marks": [
+              {
+                "type": "bold"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "三种方法共用已核对的图框与坐标标定，计算路线及频带限制不同。新增方法独立提供，原有 Griffin–Lim 和 NSPP 保留。"
+          }
+        ]
+      },
+      {
+        "type": "table",
+        "attrs": {
+          "id": "m18-batch-audio-methods",
+          "caption": "三种语谱图合成方法"
+        },
+        "content": [
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableHeader",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "合成方法"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableHeader",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "处理路线与适用条件"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Griffin–Lim"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "按源窗宽构造重建网格，执行 32 次动量 Griffin–Lim，动量为 0.99。以实际采用的整数窗宽判断：小于 15 ms 时使用青木脉冲初始化，15 ms 及以上使用随机相位初始化。默认输出采样率随频带确定。"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "NSPP · 优先 GPU"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "将可见幅度投影到 16 kHz、20 ms Hann 窗、5 ms 帧移及 1024 点 FFT 网格，由 NSPP 预测相位，再生成音频。最高支持 8000 Hz，不使用青木初始化。"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "幅度修复 → 青木 GL → Mel → NAFNet → BigVGAN"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "先修复幅度谱，以原图青木激励初始化 Griffin–Lim，再提取原生 80 带 Mel，使用匹配此前级的 NAFNet 修复，最后由 BigVGAN 生成音频。优先使用 GPU，不可用时使用 CPU；支持 0.05–30 秒、最高 8000 Hz，输出采样率为 16 kHz。"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "幅度修复路线的 Griffin–Lim 固定使用 16 kHz、1024 点 FFT、20 ms 周期 Hann 窗、5 ms 帧移，迭代 64 次，动量为 0.99。源窗宽在这条路线中作为幅度修复的条件，修改源窗宽不会改变固定的 GL 窗。它可能补全原图可见频带以外的部分，这些内容属于模型估计。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "这些方法根据图像和所填条件生成试听结果，原始相位及图中未呈现的信息无法由图片直接确定。合成音不能作为原始录音使用，也不能仅凭方法名称推断听感更好。需要比较方法时，保持同一图框、时长与频率标定，再逐项试听。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "合成与批量处理。",
+            "marks": [
+              {
+                "type": "bold"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "先处理一幅图，确认边界和参数合理后，再批量处理整篇。"
+          }
+        ]
+      },
+      {
+        "type": "orderedList",
+        "content": [
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "检查该图的四角核查状态、时长、最低与最高频率以及频率轴。待核对四角或待补参数的图保留在列表中。"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "点击预测参数并合成，为这一幅图预测缺省参数并生成音频。已填的源窗宽、动态范围作为覆盖值使用。完成后查看已合成状态及上次合成记录。"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "需要整批处理时，选好合成方法，点击本地批量合成就绪图。应用只处理已就绪且尚无音频、已修改待重建，或上次方法与当前选择不同的图。"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "逐幅查看结果与失败提示。待补图不会用猜测刻度强行合成；补齐并确认后可再次批量处理。单图失败会显示所在页和原因，其他就绪图继续处理。"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "如果提示所选方法缺少本机组件，可先选择当前可用的方法。超过方法的时长或频率范围时，按真实图轴重新选择适合的片段或方法，不为通过检查改写刻度。计算超时时可缩短独立片段后重试。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "试听与改框后的状态。",
+            "marks": [
+              {
+                "type": "bold"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "图旁的播放入口与参数入口分开。参数按钮打开本图设置，用于核对、修改和重新合成。"
+          }
+        ]
+      },
+      {
+        "type": "bulletList",
+        "content": [
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "播放音频：已有合成结果时，点击即可播放保存的音频。"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "播放上次音频：图框或参数已修改且尚未重建时，仍可试听旧音频。待核对或待重建状态继续保留；若要听本次修改的结果，先在参数中完成核对并重新合成。"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "没有音频时，入口按当前状态显示核对四角、填写参数或合成试听。按提示完成前置步骤后再合成。"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "手动调整图框后，查看列表中的最新状态。已有音频且满足就绪条件时会按新四角重新预测并合成；仍待核对或缺参时先保留上次结果，完成核对后再重建。"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "删除、清空与重新扫描。",
+            "marks": [
+              {
+                "type": "bold"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "以下操作的范围不同，清空前核对当前 PDF。"
+          }
+        ]
+      },
+      {
+        "type": "bulletList",
+        "content": [
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "删除此框：在单图参数中移除当前图框及对应结果，其他图保留。"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "清空当前结果：清除当前 PDF 的全部图框、重建音频和识别缓存。点击后还需确认清空；完成后可以重新识别整篇。"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "清零用量：只重置当前 PDF 的累计 token 统计，图框和音频继续保留。点击后核对确认提示。"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "用量与保存。",
+            "marks": [
+              {
+                "type": "bold"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "处理窗口按当前 PDF 累计视觉服务报告的输入和输出 tokens，重新打开同一文档可继续查看。缓存命中率使用有缓存明细的请求计算：这些请求命中的输入 tokens 总数除以其输入 tokens 总数。缺报或部分报告会在界面标明，旧版未保存的用量无法补算。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "视觉流程包含整页初筛、候选高清精定位和四角放大复核，每幅候选会增加两次视觉请求，四角图片也增加输入 tokens，均计入当前 PDF 的用量。手动画框、本地识别、对齐、参数预测和合成不消耗视觉 API tokens。完成后可保留结果继续阅读，无需改写或另存来源 PDF。"
+          }
+        ]
       },
       {
         "type": "heading",

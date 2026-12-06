@@ -46,7 +46,7 @@ def test_real_browser_science_and_logout(legacy, monkeypatch, browser):
     e.workspaces.activate()
     jobs = PostgresJobStore(e.dsn, max_running=1)
     files = AcousticFiles(jobs, e.storage)
-    files.reaper_binary = str(ROOT / 'phonetic_toolbox/core/acoustic/reaper.exe')
+    files.reaper_binary = str(ROOT / 'resources/research/reaper.exe')
     AcousticBatches(jobs, files)
     with artifacts.verification_run('web-launch', 'compute-' + browser,
             'Visible browser, real HTTP/PG/native science; EGG-SYN-PCM16.npz; synthetic mail captured locally') as (out, scratch):
@@ -168,7 +168,7 @@ def test_preview_entry_owns_worker_and_stops_on_stdin_close(legacy, monkeypatch)
         config=dict(dsn=e.dsn,signing_key='preview-synthetic-only-'*3,storage_root=str(e.root),
             enable_jobs=True,enable_file_jobs=True,enable_acoustic_batches=True,
             enable_web_workspaces=True,enable_worker=True,
-            reaper_binary=str(ROOT/'phonetic_toolbox/core/acoustic/reaper.exe'))
+            reaper_binary=str(ROOT/'resources/research/reaper.exe'))
         with (out/'server.log').open('w',encoding='utf-8') as log:
             child=subprocess.Popen([sys.executable,'-B','-m','ptb_api.server','--managed','--port',str(port),
                 '--frontend',str(frontend)],stdin=subprocess.PIPE,

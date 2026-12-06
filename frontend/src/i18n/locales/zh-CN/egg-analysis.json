@@ -161,7 +161,7 @@
   "modules.egg-analysis.automatic_enabled_silent_intervals_retain_current_scale": "自动已开启 · 静音区间保留当前色阶",
   "modules.egg-analysis.automatic_enabled_updates_with_visible_interval": "自动已开启 · 随可见区间更新",
   "modules.egg-analysis.automatic_disabled_manual_scale": "自动已关闭 · 手动色阶",
-  "modules.egg-analysis.praat_ac_and_reaper_share_the_search_range_gci": "Praat AC 与 REAPER 共用搜索范围，GCI F0 不受此设置影响。",
+  "modules.egg-analysis.praat_ac_and_reaper_share_the_search_range_gci": "Praat AC、REAPER、SwiftF0 与 EGG Praat 使用此搜索范围。SwiftF0 下限为 46.875 Hz，原生帧距 16 ms。",
   "modules.egg-analysis.minimum_f0_hz": "F0 下限 Hz",
   "modules.egg-analysis.egg_minimum_f0_hz": "EGG F0 下限 Hz",
   "modules.egg-analysis.maximum_f0_hz": "F0 上限 Hz",
@@ -244,5 +244,6 @@
   "modules.egg-analysis.signalStyle": "{signal}（{style}）",
   "modules.egg-analysis.spectrumTitle": "{signals}频谱",
   "modules.egg-analysis.waveTitle": "{signals}波形（中心 50 ms）",
-  "modules.egg-analysis.normalizedWaveTitle": "{signals}波形（各自峰值归一化）"
+  "modules.egg-analysis.normalizedWaveTitle": "{signals}波形（各自峰值归一化）",
+  "modules.egg-analysis.egg_pitch_extraction_failed": "EGG 信号基频提取失败，请检查选区声道、滤波参数或切换基频方法。"
 }

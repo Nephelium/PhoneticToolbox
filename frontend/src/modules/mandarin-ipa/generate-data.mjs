@@ -1,10 +1,12 @@
 import {createHash} from 'node:crypto';
 import {readFile,writeFile} from 'node:fs/promises';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {untTranscription,untVersion} from './unt.ts';
 import {normalizeReading,readingRepairs,readingRepairVersion} from './reading-repairs.ts';
 
-const sourceUrl=new URL('../../../../phonetic_toolbox/gui/resources/ipa_trans/ipa_converter.html',import.meta.url);
+const argIdx=process.argv.indexOf('--source');
+const explicitSource=argIdx>=0?process.argv[argIdx+1]:process.env.PTB_V2_SOURCE_HTML;
+const sourceUrl=explicitSource?new URL('file://'+pathToFileURL(explicitSource).pathname):new URL('./ipa_converter.html',import.meta.url);
 const outputUrl=new URL('./ipa-data.json',import.meta.url);
 const expectedSourceSha256='11a5c8cc7315d04bc2beece64519247ab86f80e7e9fb37510704b8d1e4ec6451';
 const columns=['汉字','声调','拼音','Standard Chinese (Beijing)','Standard Chinese (Beijing)严','胡裕树《现代汉语》','黄伯荣、廖序东《现代汉语》','钱乃荣《现代汉语》','吴宗济','赵元任《汉语口语语法》','《汉语方音字汇》','UntPhesoca宽','UntPhesoca严'];

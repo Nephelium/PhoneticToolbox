@@ -239,5 +239,11 @@
   "modules.lip-extraction.apply_offset": "应用偏移量",
   "modules.lip-extraction.offset_must_be_within_2_seconds": "offset 必须在 ±2 秒内",
   "modules.lip-extraction.local_recording_reached_its_memory_budget_and_stopped_save": "本地录制达到内存预算，已停止。请保存现有录制，长录制使用桌面文件路径。",
-  "modules.lip-extraction.stoppedInputLevel": "{level}（停止前）"
+  "modules.lip-extraction.stoppedInputLevel": "{level}（停止前）",
+  "modules.lip-extraction.auto_denoise_after_recording": "录制完成后自动降噪",
+  "modules.lip-extraction.denoise_recording": "录制降噪",
+  "modules.lip-extraction.denoising_recording": "正在降噪...",
+  "modules.lip-extraction.recording_denoised": "已完成当前录制的音频降噪并更新预览。",
+  "modules.lip-extraction.recording_denoised_audio_downloaded": "已生成并下载降噪后的 WAV 音频；视频内嵌重封装请使用桌面端。",
+  "modules.lip-extraction.restore_original_recording": "还原原始录音"
 }

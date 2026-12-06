@@ -1,7 +1,11 @@
 {
+  "sources.metadata.REF-M10-YIN.reference_note": "Pitch estimation uses the cumulative mean normalized difference function described in YIN.",
+  "sources.metadata.REF-M10-FORNEY.reference_note": "Method reference for accumulating spectral and transition costs and tracing back a sequence of postures.",
+  "sources.metadata.REF-M10-XU-2021.reference_note": "Research comparison. The authors fitted English vowels by simulated annealing with 1,000 iterations per vowel. The workbench matches candidate postures.",
+  "sources.metadata.REF-M10-TENSORTRACT3.reference_note": "Research comparison. The authors trained an encoder to predict articulatory trajectories. The linked repository contains their demo site and audio. The workbench does not run this encoder.",
   "sources.metadata.WEBSITE-AOKI-SHORT-WINDOWS.reference_note": "Impulse-based phase initialization for short windows. For either reconstruction algorithm, it can be enabled, disabled or selected automatically by window length.",
   "sources.metadata.MODEL-M09-REPAIR80.reference_note": "A spectrogram repair model trained for this project using the NAFNet method. It repairs the 80-band Mel spectrogram extracted from the GL waveform, then passes it to BigVGAN for synthesis.",
-  "sources.metadata.MODEL-M09-PARAMETERS.reference_note": "Trained for this project to predict window length and dynamic range from the spectrogram, duration and frequency calibration. NumPy inference is included and can also be used with basic GL.",
+  "sources.metadata.MODEL-M09-PARAMETERS.reference_note": "Trained for this project. The first prediction downloads and verifies the RGB model; subsequent predictions work offline. Predicted values and reconstruction parameters remain editable.",
   "sources.metadata.REF-BIGVGAN.reference_note": "Used to synthesize waveforms from 80-band Mel spectrograms. This module uses the BigVGAN base 22.05 kHz pretrained model released by NVIDIA.",
   "sources.metadata.REF-NAFNET.reference_note": "The 80-band Mel repair model uses the NAFNet architecture with frequency, coverage and acoustic conditioning. This module uses repair weights trained for this project.",
   "sources.metadata.REF-FAST-GRIFFINLIM.reference_note": "Used for momentum-accelerated Griffin–Lim phase iteration. New application tasks use momentum 0.99. The website comparison uses identical parameters to demonstrate original GL (0), momentum GL (0.99), and the same momentum GL followed by Mel repair and BigVGAN.",
@@ -69,5 +73,8 @@
   "sources.metadata.M19-NLSC.license": "Open Government Data License, version 1",
   "sources.metadata.M19-LANGUAGE-ATLAS.reference_note": "The atlas basis for county-level dialect classification, jointly compiled by two institutes of the Chinese Academy of Social Sciences and the Language Information Sciences Research Centre of City University of Hong Kong. This module uses county-level data compiled from it by 井韶子 and published separately on Zenodo.",
   "sources.metadata.M19-MCA.reference_note": "Provides administrative-unit names, codes and parent relationships at county level and above for checking map-region correspondence.",
-  "sources.metadata.M19-DATAV.license": "DataV GeoAtlas notice for learning and exchange use"
+  "sources.metadata.M19-DATAV.license": "DataV GeoAtlas notice for learning and exchange use",
+  "sources.metadata.MODEL-PAPER-AMPLITUDE-8000.reference_note": "An optional local model trained for this project. Its weights and inference source are bound separately and are not included in public distributions.",
+  "sources.metadata.MODEL-PAPER-AOKI-MEL.reference_note": "An optional local model trained for this project. Its weights and inference source are bound separately and are not included in public distributions.",
+  "sources.metadata.VOXFIGURA-IPA-RECORDINGS.reference_note": "Recordings and estimated parameters use the time origin of the VoxFigura reference library and its TextGrid annotations."
 }

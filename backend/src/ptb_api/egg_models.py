@@ -29,6 +29,8 @@ class EggTaskConfig(WireModel):
     keep_praat_f0: bool = True
     keep_gci_f0: bool = True
     keep_reaper_f0: bool = False
+    keep_swift_f0: bool = False
+    egg_f0_method: Literal['gci/1','praat/2'] = 'gci/1'
     # Missing in historical snapshots: preserve their original Praat search.
     f0_policy: Literal['legacy/1', 'audio-f0/2'] = 'legacy/1'
     # None retains the policy's historical bounds in old task snapshots.
@@ -76,6 +78,7 @@ def expected_names(config):
     if config.mode == 'preview': return names + ['egg_AUDIO.wav', 'egg_PSD.png']
     if config.mode == 'inverse': return names + ['egg_ORIG.wav', 'egg_IF.wav']
     names += ['egg_DATA.csv']
+    if config.keep_swift_f0:names += ['egg_SWIFTF0.csv']
     if config.mode == 'single' or config.generate_images:
         names += ['egg_CQ_SQ.png', 'egg_SPEC_F0.png', 'egg_WAVEFORMS.png']
     return names
@@ -131,6 +134,7 @@ class EggPreviewData(WireModel):
     praat: EggSeries
     gci_f0: EggSeries
     reaper: EggSeries | None = None
+    swift: EggSeries | None = None
     audio: EggSeries
     egg: EggSeries
     gci: list[float] = Field(max_length=10000)

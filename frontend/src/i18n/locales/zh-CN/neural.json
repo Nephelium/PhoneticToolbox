@@ -1,0 +1,11 @@
+{
+  "modules.neural.processing": "正在用 DPDFNet 处理 {name}，首次使用需下载组件…",
+  "modules.neural.batch_done": "已完成 {count} 个降噪副本",
+  "modules.neural.batch_denoise": "批量降噪（选中音频）",
+  "modules.neural.cancel_batch": "完成当前文件后取消",
+  "modules.neural.use_denoised": "使用已生成的降噪版",
+  "modules.neural.denoise_method": "降噪方法",
+  "modules.neural.spectral": "传统谱减法",
+  "modules.neural.model_help": "DPDFNet 无需噪声样本。首次使用下载 CPU 组件和模型，随后可离线使用。",
+  "modules.neural.missing_copy": "{name} 尚未生成降噪副本。请补做降噪，或取消使用降噪版。"
+}

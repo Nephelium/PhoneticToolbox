@@ -6,13 +6,13 @@ import {graphemes,safeSelection,codePoints,suspiciousCharacters} from '../src/mo
 import type {Catalog,SymbolEntry} from '../src/modules/ipa-plus/types.ts';
 const catalog=JSON.parse(fs.readFileSync(new URL('../src/modules/ipa-plus/data/catalog.json',import.meta.url),'utf8')) as Catalog;
 test('M17 catalogue has complete declared counts and unique, attributable entries',()=>{
- assert.equal(catalog.entries.length,625);assert.equal(new Set(catalog.entries.map(e=>e.id)).size,625);
- assert.deepEqual(Object.fromEntries(['ipa','extipa','voqs'].map(s=>[s,catalog.entries.filter(e=>e.system===s).length])),{ipa:351,extipa:209,voqs:65});
+ assert.equal(catalog.entries.length,655);assert.equal(new Set(catalog.entries.map(e=>e.id)).size,655);
+ assert.deepEqual(Object.fromEntries(['ipa','extipa','voqs'].map(s=>[s,catalog.entries.filter(e=>e.system===s).length])),{ipa:381,extipa:209,voqs:65});
  for(const e of catalog.entries){assert(e.nameZh&&e.nameEn&&e.descriptionZh&&e.usageZh&&e.contrastZh&&e.sourceRefs.length);assert.deepEqual(e.codePoints,codePoints(e.insertText));assert(!/[\u0000-\u001f\ue000-\uf8ff]/u.test(e.insertText));assert(!e.insertText.includes('◌'));}
 });
 test('M17 every occurrence resolves exactly once in its system',()=>{
  for(const system of ['ipa','extipa','voqs'] as const){const ids=catalog.charts[system].flatMap(s=>s.ids);assert.equal(new Set(ids).size,ids.length);assert.deepEqual(ids.slice().sort(),catalog.entries.filter(e=>e.system===system).map(e=>e.id).sort());
-  for(const section of catalog.charts[system]){if(section.kind==='matrix')assert.deepEqual(section.rows!.flatMap(r=>r.cells.flatMap(c=>c.ids)).sort(),section.ids.slice().sort());if(section.kind==='vowels')assert.deepEqual(section.points!.flatMap(p=>p.ids).sort(),section.ids.slice().sort());}
+  for(const section of catalog.charts[system]){if(section.kind==='matrix')assert.deepEqual([...new Set(section.rows!.flatMap(r=>r.cells.flatMap(c=>c.ids)))].sort(),section.ids.slice().sort());if(section.kind==='vowels')assert.deepEqual(section.points!.flatMap(p=>p.ids).sort(),section.ids.slice().sort());}
  }
 });
 test('M17 every symbol produces exact text at selection and one undoable transaction',()=>{
@@ -53,12 +53,29 @@ test('M17 extIPA partial parentheses, uncertainty and text downgrade are explici
 });
 test('M17 R1 independently checked screenshot combinations remain distinct from basic symbols',()=>{
  const additions=catalog.entries.filter(e=>e.section==='combinations');
- assert.equal(additions.filter(e=>e.system==='ipa').length,107);
+ assert.equal(additions.filter(e=>e.system==='ipa').length,137);
  assert.equal(additions.filter(e=>e.system==='extipa').length,4);
- for(const value of ['pʰ','t̪ʰ','r̪','s̠','ɻ̊','t͡ɕ','ɖ͡ʐ','ɓ̥','q͡χʼ','p͆͡f͆']){
+ for(const value of ['pʰ','t̪ʰ','r̪','s̠','ɻ̊','ȶɕ','ɖʐ','ɓ̥','qχʼ','p͆f͆','p̪','ȶ','ᶑ̥','ʀ̆']){
   const e=additions.find(e=>e.insertText===value)!;assert(e,value);assert.equal(e.notationStatus,'combination');assert.equal(e.isExample,true);
  }
  for(const value of ['r̪','r̠','ⱱ̟'])assert(!additions.find(e=>e.insertText===value)!.descriptionZh.includes('清化圈'));
+});
+test('M17 Figure 1 extended consonant matrix layout matches 15x13 structure and tie-bar-free policy',()=>{
+ const matrix=catalog.charts.ipa.find(s=>s.id==='extended')!;
+ assert.deepEqual(matrix.columnGroups,[{label:'口腔构音',span:12},{label:'喉部构音',span:3}]);
+ assert.equal(matrix.columns!.length,15);
+ assert.equal(matrix.rows!.length,13);
+ const rowByLabel=(label:string)=>matrix.rows!.find(r=>r.label===label)!;
+ assert(rowByLabel('爆发音').cells[13].split);
+ assert(rowByLabel('爆发音').cells[14].split);
+ assert.equal(rowByLabel('爆发音').cells[13].ids.length,1);
+ assert.equal(rowByLabel('爆发音').cells[14].ids.length,1);
+ assert(rowByLabel('颤音').cells[14].ids.map(id=>catalog.entries.find(e=>e.id===id)!.insertText).includes('ʜ'));
+ assert(rowByLabel('颤音').cells[14].ids.map(id=>catalog.entries.find(e=>e.id===id)!.insertText).includes('ʢ'));
+ assert.deepEqual(rowByLabel('啧音').cells[9].ids.map(id=>catalog.entries.find(e=>e.id===id)!.insertText),['ǂ']);
+ assert.deepEqual(rowByLabel('啧音').cells[8].ids,[]);
+ assert.equal(rowByLabel('近音').cells[0].rows!.length,2);
+ assert.equal(rowByLabel('塞擦音').cells[3].rows!.length,2);
 });
 test('M17 R1 group rows cover every listed entry exactly once',()=>{
  for(const system of ['ipa','extipa'] as const)for(const section of catalog.charts[system]){

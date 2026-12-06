@@ -138,7 +138,10 @@ class InteractivePreview:
                 self.touched=time.monotonic();return result
             if self.owner != owner or self.token != str(token) or self.process is None:
                 raise PreviewError('egg_preview_expired', 410)
-            try: return self._rpc(dict(config=config),timeout=120 if self.long_source else 30)
+            header = dict(config=config)
+            if auto_db: header['auto_db'] = True
+            if need_audio: header['need_audio'] = True
+            try: return self._rpc(header,timeout=120 if self.long_source else 30)
             except PreviewError:
                 # Keep a healthy child after a validation/scientific error.
                 if self.process is not None and self.process.poll() is not None: self.close()
@@ -161,34 +164,45 @@ class InteractivePreview:
 
     def close(self):
         with self.lock:
-            self.linux_raw=None
-            self.linux_audio_key=None
-            if self.linux_cache_fd is not None:
-                os.close(self.linux_cache_fd);self.linux_cache_fd=None
-            if self.linux_source_fd is not None:
-                os.close(self.linux_source_fd);self.linux_source_fd=None
-            if self.timer: self.timer.cancel(); self.timer = None
-            if self.job:
-                from .native import windows as win
-                win.terminate_job(self.job, 1); win.close(self.job); self.job = None
-            if self.process:
-                process, self.process = self.process, None
-                try:
-                    if process.poll() is None: process.terminate()
-                    try:process.wait(timeout=5)
-                    except subprocess.TimeoutExpired:
-                        process.kill()
-                        process.wait(timeout=5)
-                finally:
-                    process.stdin.close(); process.stdout.close()
-            self.owner = self.token = None
-            if self.native_scratch:
-                scratch,self.native_scratch=self.native_scratch,None
-                scratch.close()
-            if self.source_scratch:
-                scratch,self.source_scratch=self.source_scratch,None
-                scratch.cleanup()
-            self.long_source = False
+            try:
+                self.linux_raw=None
+                self.linux_audio_key=None
+                for attr in ('linux_cache_fd','linux_source_fd'):
+                    fd=getattr(self,attr)
+                    if fd is not None:
+                        setattr(self,attr,None)
+                        try:os.close(fd)
+                        except OSError:pass
+                if self.timer:
+                    try:self.timer.cancel()
+                    finally:self.timer=None
+                if self.job:
+                    from .native import windows as win
+                    job,self.job=self.job,None
+                    try:win.terminate_job(job,1)
+                    finally:win.close(job)
+                if self.process:
+                    process, self.process = self.process, None
+                    try:
+                        if process.poll() is None: process.terminate()
+                        try:process.wait(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            process.kill()
+                            process.wait(timeout=5)
+                    finally:
+                        for stream in (process.stdin,process.stdout):
+                            if stream is not None:
+                                try:stream.close()
+                                except OSError:pass
+                if self.native_scratch:
+                    scratch,self.native_scratch=self.native_scratch,None
+                    scratch.close()
+                if self.source_scratch:
+                    scratch,self.source_scratch=self.source_scratch,None
+                    scratch.cleanup()
+            finally:
+                self.owner = self.token = None
+                self.long_source = False
 
     def _linux_rpc(self,raw,config=None,*,auto_db=False,need_audio=False):
         from pathlib import Path

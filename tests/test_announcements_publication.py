@@ -24,11 +24,18 @@ def raw(value):
 
 def test_production_first_notice_matches_confirmed_input_method_launch():
     feed = publisher.validate_feed((ROOT / 'deployment/announcements/public.json').read_bytes())
-    assert len(feed['items']) == 1
-    assert feed['items'][0]['id'] == 'ipa-ime-0-1-5-launched'
-    assert feed['items'][0]['publishedAt'] == '2026-10-24T15:30:45Z'
-    assert feed['items'][0]['minVersion'] == '3.1.0'
-    assert feed['items'][0]['action']['url'] == 'https://www.phonetictoolbox.com/#ipa-ime-download'
+    assert len(feed['items']) == 2
+    vox = feed['items'][0]
+    assert vox['id'] == 'voxfigura-1-0-0-launched'
+    assert vox['minVersion'] == '3.1.0'
+    assert vox['action']['url'] == 'https://www.phonetictoolbox.com/#voxfigura'
+    assert 'https://www.zhihu.com/hackathon/project/159?activity_code=zhihu_hackathon_2026_p3' in vox['body']
+    assert 'https://b23.tv/4boLpJ7' in vox['body']
+    assert len(vox['images']) == 3
+    assert feed['items'][1]['id'] == 'ipa-ime-0-1-5-launched'
+    assert feed['items'][1]['publishedAt'] == '2026-10-24T15:30:45Z'
+    assert feed['items'][1]['minVersion'] == '3.1.0'
+    assert feed['items'][1]['action']['url'] == 'https://www.phonetictoolbox.com/#ipa-ime-download'
     sample = publisher.validate_feed(raw(template()))
     assert sample['items'][0]['id'] == 'ipa-ime-0-1-5-launched'
     assert sample['items'][0]['action']['url'] == 'https://www.phonetictoolbox.com/#ipa-ime-download'
@@ -71,7 +78,7 @@ def test_default_preview_does_not_need_credentials_or_connect():
     result = subprocess.run([sys.executable, '-B', '-X', 'utf8', str(ROOT / 'deployment/announcements/publish.py'),
         '--feed', str(ROOT / 'deployment/announcements/public.json')], capture_output=True, text=True, encoding='utf-8', check=True)
     value = json.loads(result.stdout)
-    assert value['applied'] is False and value['items'] == 1
+    assert value['applied'] is False and value['items'] == 2
 
 
 def test_apply_without_compare_exchange_identity_is_refused():
@@ -79,3 +86,30 @@ def test_apply_without_compare_exchange_identity_is_refused():
         '--feed', str(ROOT / 'deployment/announcements/public.json'), '--apply'], capture_output=True, text=True, encoding='utf-8')
     assert result.returncode == 2
     assert '--expected-sha256' in result.stderr
+
+
+def test_optional_images_validate_official_https_media_boundaries():
+    ok_img = {'src': 'https://www.phonetictoolbox.com/assets/voxfigura-synthesis-thumb.webp', 'alt': 'Preview'}
+    feed = template()
+    feed['items'][0]['images'] = [ok_img]
+    validated = publisher.validate_feed(raw(feed))
+    assert validated['items'][0]['images'] == [ok_img]
+
+    for bad_src in [
+        'http://www.phonetictoolbox.com/a.webp',
+        'https://evil.test/a.webp',
+        'https://www.phonetictoolbox.com/a.webp?v=1',
+        'https://www.phonetictoolbox.com/a.webp#frag',
+        'https://www.phonetictoolbox.com/a.svg',
+        'https://www.phonetictoolbox.com/a.exe',
+    ]:
+        bad = deepcopy(feed)
+        bad['items'][0]['images'] = [{'src': bad_src, 'alt': 'Bad'}]
+        with pytest.raises(ValueError):
+            publisher.validate_feed(raw(bad))
+
+    for bad_images in [[], [ok_img] * 5, [{'src': ok_img['src'], 'alt': ' '}], [{'src': ok_img['src']}]]:
+        bad = deepcopy(feed)
+        bad['items'][0]['images'] = bad_images
+        with pytest.raises(ValueError):
+            publisher.validate_feed(raw(bad))

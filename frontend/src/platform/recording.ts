@@ -2,7 +2,7 @@ import {uiMessage,uiErrorMessage,responseError} from '../modules/module-localiza
 import type {Device, Project, RecordingStatus} from '../modules/recording/types.ts';
 export type RecordingRequest = <T=unknown>(body:Record<string,unknown>)=>Promise<T>;
 export type DirectoryChoice={grant:string;label:string};
-export type RecordingPort={kind?:'browser'|'desktop';request:RecordingRequest;choose:(purpose:'new'|'open'|'export')=>Promise<DirectoryChoice|null>;dispose?:()=>void};
+export type RecordingPort={kind?:'browser'|'desktop';request:RecordingRequest;choose:(purpose:'new'|'open'|'export'|'wave')=>Promise<DirectoryChoice|null>;dispose?:()=>void};
 let installed:RecordingPort|undefined;
 export function installRecordingPort(port:RecordingPort){installed=port;}
 export function getRecordingPort(){return installed;}

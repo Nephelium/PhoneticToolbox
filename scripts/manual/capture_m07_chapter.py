@@ -9,7 +9,7 @@ from manual.capture_a_support import Capture
 
 def run(args):
  with verification_run('m07-manual',args.locale,'Actual maximized Qt, registered source/target WAV read-only, original Parselmouth 50–600Hz/1ms/21 points, actual nine-step continuum and complete save; muted output')as(out,scratch):
-    c=Capture(args,out,scratch,'m07','phonation-synthesis',reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe');print(out,flush=True)
+    c=Capture(args,out,scratch,'m07','phonation-synthesis',reaper_binary=ROOT/'resources/research/reaper.exe');print(out,flush=True)
     from PyQt6.QtWidgets import QFileDialog
     saved=scratch/'saved';saved.mkdir();inputs=ROOT/'manual/assets/software-only'
     input_hashes={name:hashlib.sha256((inputs/name).read_bytes()).hexdigest()for name in ('single-original.wav','single-target.wav')}

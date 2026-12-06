@@ -1,68 +1,93 @@
 # 唇形提取 · M05
 
-本目录提供摄像头采集、候选唇形预览、正式已有视频分析、同步回放与人工偏移保存。名称和持久模块 ID 见[模块注册表](../../app/registry.ts)。完整逐控件正文维护在[可编辑说明书章节](../../../../manual/chapters/m05.json)，既有开发说明见[模块说明](../../../../docs/manual/lip-extraction.md)。本页依据当前源码与最新 M05/P19 验收资料校订，M05 预览演示已使用作者提供的完整屏幕录制，媒体由主编集中维护。静态配图已按当前四种模式、同步回放和采集统计更新，共9张，图注与搜索索引同步。
+本模块提供摄像头与麦克风同步采集、实时候选唇形追踪、已有视频逐帧离线分析、音画同步偏移微调以及可视化动画导出功能。模块持久 ID 为 `M05`，注册于 [模块注册表](../../app/registry.ts)，逐控件说明见 [说明书 M05 章节](../../../../manual/chapters/m05.json)。
 
-## 工作流程
+## 功能特点
 
-- **已有视频离线分析**：顶部模式菜单选择离线分析，右侧选择文件与分析所选文件支持七类视频扩展名及逐文件批量任务，正式路径按实际解码 PTS 处理完整帧，保留检测缺失。
-- **仅采集后处理**：模式选择视频录制。摄像头与麦克风只采集编码，停止并另存后，明确选择所存视频进行离线分析。
-- **边采集边处理**：模式选择实时计算。录制媒体与候选测量同时进行，推理繁忙时可跳帧，记录身份保持 `candidate`。
-- **设备准备**：音频设备尚未授权时，点击授权并刷新设备并允许麦克风访问，读取完整列表后立即释放音轨。可在预览前选择麦克风、声卡或线路输入，切到实时计算或视频录制时沿用；采集或读取设备时锁定选择。预览只请求摄像头，结束清除临时测量，不录音视频且不保存唇形。Windows、macOS和网页共用设备流程，网页须通过HTTPS或localhost访问。
+- **四种工作模式**：
+  - **预览**：仅打开摄像头并实时叠加面部与唇形网格及即时参数读数，不采集音频、不保存录像或测量数据。
+  - **实时计算**：同步录制摄像头画面与麦克风音频，并在录制同时进行候选面部特征点推理与参数计算，推理繁忙时允许跳帧以保障采集流畅。
+  - **视频录制**：高帧率纯媒体编码采集模式，将全部算力留给音视频录制，停止并保存后再送入离线分析执行逐帧精确追踪。
+  - **离线分析**：导入已有视频文件（支持拖拽或文件选择，单批最多 100 个文件），按视频实际解码时间戳（PTS）逐帧推理且不跳帧，显式保留检出缺失帧。
+- **设备权限管理与输入质量检查**：支持一键授权并刷新麦克风列表（读取完整设备列表后立即释放音轨），实时显示当前音频输入设备与峰值电平（dBFS），对立体声混音等系统回环输入、静音轨道及极低电平（峰值低于 -60 dBFS）给出即时提示。与 M16 录音共享硬件采集占用保护。
+- **录制降噪与原声恢复**：在「实时计算」与「视频录制」模式下，停止录制后可直接对采集音轨执行降噪（可选自动谱减或桌面端 DPDFNet，支持勾选录完自动降噪），亦可一键恢复原始未降噪录制媒体并重新核对时间轴。
+- **音画同步检查与人工偏移校准**：内置「检查偏移量」交互窗口，可并排对照真实音频波形与归一化唇形参数曲线（默认 `open`，支持切换全部唇形曲线），以 1 ms 步进在 `±2000 ms` 范围内微调唇形人工偏移量，并在右侧播放器中进行同步视频、网格与参数回放验证。
+- **多质量可视化渲染与批量保存**：支持对离线分析结果以 1080p、720p 或 540p 分辨率导出 MP4 面部网格动画或无声 GIF，支持单条或整批保存，同时写入 `.lip.json` 交换文件供 M01、M02 与 M12 联动使用。对浏览器无法直接解码的原视频容器，桌面端自动准备保留音视频时间原点的兼容回放视频（`playback.webm`）。
 
-## 最短完整流程
+## 输入输出与格式限制
 
-1. 选择模式、摄像头和目标麦克风，开始后核对实际音轨名称、电平、画面与网格。预览不含音频。
-2. 点击结束录制，等待编码及音频时间轴检查收尾。停止不会自动导出，也不会自动提交正式离线计算。
-3. 用右侧视频播放器同步回放中央面部，按需打开检查偏移量，比较真实音频波形与唇形参数。
-4. 点击另存录制。实时计算默认勾选视频与动画，可四种组合；音频与完整已测唇形固定保存。高帧率模式直接保存视频、WAV 与回执。
-5. 选择输出目录，检查保存成功提示及回执。取消或失败保留当前录制，可调整选项重试。
-6. 对已有视频或已保存只采集媒体进行离线分析，检查完整帧和缺口，再按当前偏移或零人工偏移另存。多文件默认一起保存，视频、动画默认勾选，质量默认 1080p。保存区位于右栏最上方；已完成任务自动进入带文件名的本地历史，新结果可恢复原视频回放。
+### 采集、分析与保存预算
 
-离线分析支持 MP4、AVI、MKV、MOV、WMV、M4V、WebM，视频保存为 MP4。播放器无法解码原编码时，桌面适配器自动准备保留相对音视频起点的本机临时兼容回放；科研帧、源视频与保存格式保持原有语义。
-
-采集统计在左下角，切到离线分析后仍保留本页上次采集的数据。呈现为视频帧回调观察到的新画面数，已推理为完成计算的画面数，检出为其中找到面部特征点的数量，跳过推理为上一帧忙碌时未送入模型的次数，呈现缺口为浏览器呈现帧编号的跳号累计值。呈现缺口不能直接解释为录制文件丢帧。当前离线结果单独列解码、已推理、检出和未检出，逐帧计算不跳过推理。
-
-## 控件、输出与限制
-
-| 类型 | 内容 |
+| 类别 | 参数与限制 |
 | --- | --- |
-| 初始采集参数 | 预览，摄像头系统默认，自动选择麦克风，30 fps，CPU，防抖开启，截止 15 Hz，镜像开启 |
-| 请求范围 | 帧率 1–240 fps；截止频率 1–240 Hz；人工偏移 ±2000 ms，按 1 ms 编辑 |
-| 录制输出 | 可选原视频/面部网格动画、PCM16 WAV、实时完整 `capture.m05-preview.json`、预算内交换 `.lip.json`、`recording-export.json` |
-| 正式输出 | `measurements.csv`、`legacy-compatibility.csv`、`frames.jsonl`、预览/manifest、可用音轨及音频时间记录、预算内交换文件 |
-| 偏移另存 | 原帧不改，安全同名交换文件携带所选偏移，另留未调整文件及 `saved-manifest.json` |
-| 可视化输出 | MP4/GIF、1080/720/540 三质量；默认 1080；动画直接读取已有测量并使用完整面部网格，MP4/GIF 共用画面与时间范围，GIF 没有声音；单独导出按钮只保存对应动画文件 |
-| 页面预算 | 每视频 128 MB，每批和当前页 100 项；录制媒体 128 MB、候选参数 32 MB、30 分钟；目录导出 512 MB，单份动画 128 MB |
+| 默认初始设置 | 预览模式、系统默认摄像头、自动选择麦克风、请求帧率 30 fps、CPU 推理、防抖开启、截止频率 15 Hz、镜像预览开启 |
+| 控件合法范围 | 请求帧率 1–240 fps，防抖截止频率 1–240 Hz，人工偏移 ±2000 ms（1 ms 步进） |
+| 实时录制预算 | 单段媒体上限 128 MB、实时候选参数上限 32 MB、最长录制保护时长 30 分钟（1800 秒），分辨率上限 1080p 且宽高为偶数 |
+| 离线分析输入 | 支持 `.mp4`、`.mkv`、`.mov`、`.avi`、`.webm`、`.wmv`、`.m4v` 等常见视频容器，单文件上限 128 MB，每批与当前页面最多保留 100 项结果 |
+| 目录保存上限 | 单次保存输出目录总大小上限 512 MB，单份导出动画上限 128 MB |
 
-当前目录保存以 Windows 桌面本机适配器为准，远程 M05 尚未开放。M05 与 M16 共用设备占用保护。正式历史读取对应本机分析任务，未另存的录制不能从该历史恢复。
+### 导出文件清单
 
-## 科研解释边界
+- **录制保存输出**：原视频或编码后的 `raw_recording.mp4`（若原容器存在非单调视频 PTS，则原样复制源容器并给出警示）、`audio_recording.wav`（PCM16）、`capture.m05-preview.json`（完整实时采集与回调元数据）、`candidate.lip.json`、可用音轨关联文件 `audio_recording.lip.json`（有效唇形帧 ≥ 2 时生成）、可选 `face_animation.mp4` 及 `recording-export.json`。
+- **离线分析正式输出**：`measurements.csv`（标准测量表）、`legacy-compatibility.csv`（兼容格式表）、`frames.jsonl`（逐帧完整坐标与指标）、`manifest.json`、提取的音轨 `audio_recording.wav`（若有音轨）、交换文件 `audio_recording.lip.json`。
+- **偏移另存结构**：保存离线结果时，原始数据帧保持不变，原始交换文件重命名为 `unaligned.lip.json`，写入携带所选人工偏移量的 `audio_recording.lip.json` 与 `aligned.lip.json`，并附带 `alignment.json`、`saved-manifest.json` 以及勾选的视频与 MP4/GIF 动画文件。
 
-- 浏览器 Face Landmarker 与 legacy Face Mesh 0.10.14 未通过等价门。CPU/GPU 控件用于实时浏览器模型，不改变正式离线的冻结方法身份。
-- 面宽/面高为 x/y 投影差，外唇宽为固定轮廓点的最大减最小跨度。`area` 为 `(outer−inner)/face`，`circularity` 为 `4π(outer−inner)/outer_perimeter²`，不能写成真实肌肉、口腔面积或毫米测量。
-- `open=(y14−y13)/face_height` 保留有符号值。缺失与兼容补值分开，`imputed` 不能计为新检测。
-- 额外防抖与模型内部平滑分开记录。镜像、面部放大、偏移弹窗的各轨归一化只影响显示。
-- 人工偏移按 `audio_relative_time + lip_manual_offset` 应用一次，原视频和 WAV 不平移。默认 0 和 1 ms 编辑步长不证明物理同步或设备精度。
-- 直播按新呈现帧计数去重。源PTS不前进时，实时候选推理与防抖使用回调观察时间估计，保留原始源时间并在clock_mapping标记video_clock_estimated；正常PTS原样使用，此估计不证明物理音画同步。
-- 约 12 ms 的起点差异仅为特定合成时钟实验的证据，不外推实体设备，不硬编码为补偿。请求、协商与实际解码帧率也分别解释。
-- 重复/倒退视频 PTS 在录制保存时可保留原容器并提示，正式离线任务继续严格检查时间戳，不制造时间轴。
+## 核心参数与科学口径
 
-## 源码与验证入口
+### 唇形几何指标定义
 
-| 文件 | 职责 |
+基于 478 点面部网格固定索引（外唇轮廓 16 点、内唇轮廓 16 点、面部椭圆 36 点及上下左右边界点）计算二维投影几何参数：
+
+- **`area`**：归一化唇面积，定义为 `(外唇多边形面积 - 内唇多边形面积) / 面部椭圆面积`。
+- **`height`、`outer_width`、`inner_width`、`total_width`**：分别对应外唇纵向跨度、外唇横向跨度、内唇横向跨度与内外唇横向跨度之和，并按面高（`face_height`）或面宽（`face_width`）归一化，同时保留未归一化的像素级字段（`*_px`）与周长（`length`）。
+- **`open`**：上下内唇中心点垂直距离与面高的比值 `(y14 - y13) / face_height`，保留有符号值。
+- **`circularity`**：唇形圆度，定义为 `4π × (外唇面积 - 内唇面积) / 外唇周长²`。
+
+上述指标均为基于二维图像关键点坐标的投影比值，不直接代表真实三维口腔容积或物理毫米尺度。缺失检测与兼容插值在表内显式区分，`imputed` 标记的补值行不能视作模型新检出帧。
+
+### 平滑、时钟与偏移语义
+
+- **实时防抖滤波器**：可选的一欧元风格速度自适应低通滤波器（`LandmarkStabilizer`，默认截止 15 Hz），开启与参数记录在任务元数据中，与模型内部时序平滑区分记录。镜像显示与偏移检查弹窗中的各轨独立归一化仅作用于界面渲染。
+- **采集统计指标**：左下角统计区分别记录 `呈现`（`requestVideoFrameCallback` 回调观测到的新画面数）、`已推理`（送入模型完成推理的画面数）、`检出`（成功找到面部特征点的画面数）、`跳过推理`（上一帧仍在推理时未送入模型的次数）与 `呈现缺口`（浏览器呈现帧编号跳号累计值）。呈现缺口反映浏览器帧回调调度状态，不等同于录制文件的实际丢帧。
+- **人工偏移规则**：应用偏移时按 `time_s + lip_manual_offset` 写入交换文件与动画渲染时间轴，不改动或平移原视频与 WAV 音频流。默认值 0 与 1 ms 步长不隐含对物理设备声画同步精度的保证。
+- **非单调与异常时间戳处理**：实时录制遇到视频源 PTS 停滞时自动切换为回调观察时间估计并标记 `video_clock_estimated`。离线正式分析则严格校验解码帧时间戳，遇到缺帧时间戳、倒退 PTS 或不支持的镜像/旋转变换矩阵时显式报错拒绝，不伪造时间轴。
+
+## 基本操作流程
+
+1. **选择模式与设备**：在顶部模式菜单选择「预览」「实时计算」「视频录制」或「离线分析」。若为采集模式且尚未出现麦克风名称，先点击「授权并刷新设备」，再选定摄像头、目标麦克风与帧率/防抖设置。
+2. **开始与结束采集**：点击「开始预览」或「开始录制」，核对实时画面网格、音轨名称及输入电平。结束后点击「结束录制」等待容器封装与音频时间轴校验完成。
+3. **可选降噪与偏移检查**：录制完成后若背景噪声明显，可点击「录制降噪」处理音轨（不满意可一键「恢复原录音」）。点击「检查偏移量」对比音频波形与唇形曲线，通过鼠标拖拽或 `←` / `→` 1 ms 步进调整偏移并点击「应用偏移」，随后在右侧播放器进行同步回放。
+4. **保存录制或离线分析**：采集模式下点击「另存录制」，选择输出目录并按需勾选原视频或面部动画。已有视频或高帧率录制保存后的 MP4 可切到「离线分析」，点击「选择文件」或拖入视频后点击「分析所选文件」，查看解码/检出统计并在右上方保存结果或导出 1080p/720p/540p MP4/GIF 动画。
+
+## 桌面端与网页端差异
+
+| 对比维度 | 桌面端（Windows / macOS） | 网页端（浏览器） |
+| --- | --- | --- |
+| 实时预览与录制 | 完整支持摄像头预览、实时候选计算、视频录制与音画同步回放 | 完整支持摄像头预览、实时候选计算与浏览器内录制（需 HTTPS 或 `localhost`） |
+| 录制音频降噪 | 支持谱减法与 DPDFNet 降噪，结果直接回写当前录制流用于试听与保存 | 支持浏览器端降噪处理并直接下载降噪后的 WAV 音轨文件 |
+| 离线逐帧分析 | 通过本地 Python 运行时与 PyAV / Face Mesh 执行逐帧正式分析与本机历史加载 | 尚未开放服务端远程正式离线任务提交 |
+| 目录保存与动画导出 | 支持授权目录批量保存完整测量表、交换文件及 MP4/GIF 动画，自动准备兼容回放 | 可完成浏览器内采样检查，正式目录导出与 MP4/GIF 编码需在桌面端执行 |
+
+## 源码结构与延伸阅读
+
+### 源码结构
+
+| 文件或目录 | 职责 |
 | --- | --- |
-| [LipExtractionPage.vue](LipExtractionPage.vue)、[port.ts](port.ts) | 模式、结果、保存与平台能力 |
-| [capture.ts](capture.ts)、[inference.ts](inference.ts)、[audio-input.ts](audio-input.ts)、[devices.ts](devices.ts) | 媒体权限、设备授权与枚举、候选推理和输入信号 |
-| [metrics.ts](metrics.ts)、[stabilizer.ts](stabilizer.ts)、[overlay.ts](overlay.ts) | 固定指标、额外防抖和网格显示 |
-| [OffsetDialog.vue](OffsetDialog.vue)、[alignment.ts](alignment.ts)、[replay.ts](replay.ts) | 实际波形、人工偏移和完整帧回放 |
-| [唇形核心](../../../../packages/phonetic_core/src/phonetic_core/lip/) | 正式指标与序列规则 |
-| [本机保存适配](../../../../desktop/src/ptb_desktop/m05_bridge.py)、[媒体导出](../../../../backend/src/ptb_worker/m05_media_export.py) | 目录授权、完整写入、编码及回执 |
-| [兼容回放](../../../../backend/src/ptb_worker/m05_playback.py) | 有界本机 VP8/Opus 回放、源时间原点与转码核对，视频保存仍为 MP4 |
+| [LipExtractionPage.vue](LipExtractionPage.vue) | 工作台主页面、四模式切换、历史任务加载、回放与保存编排 |
+| [capture.ts](capture.ts)、[inference.ts](inference.ts)、[live-frame-clock.ts](live-frame-clock.ts) | 媒体权限获取、MediaRecorder 编码、实时候选推理与帧时钟跟踪 |
+| [devices.ts](devices.ts)、[audio-input.ts](audio-input.ts) | 音视频设备枚举授权、回环输入识别与实时电平计量 |
+| [metrics.ts](metrics.ts)、[stabilizer.ts](stabilizer.ts)、[overlay.ts](overlay.ts) | 唇形几何指标计算、速度自适应防抖滤波与网格绘制 |
+| [OffsetDialog.vue](OffsetDialog.vue)、[alignment.ts](alignment.ts)、[replay.ts](replay.ts) | 偏移校准弹窗、波形与参数归一化、逐帧同步回放存储 |
+| [denoise.ts](denoise.ts)、[port.ts](port.ts)、[state.ts](state.ts) | 录制降噪、离线批量任务提交、平台端口契约与本地预算校验 |
+| [m05.ts](../../platform/m05.ts) | 桌面端分块上传、兼容性回放读取与本地保存适配器 |
+| [m05_bridge.py](../../../../desktop/src/ptb_desktop/m05_bridge.py) | 桌面端目录授权、录制保存与离线结果渲染协调 |
+| [m05_media_export.py](../../../../backend/src/ptb_worker/m05_media_export.py)、[m05_playback.py](../../../../backend/src/ptb_worker/m05_playback.py) | 音视频转码核对、动画渲染与 VP8/Opus 兼容回放生成 |
+| [phonetic_core/lip/](../../../../packages/phonetic_core/src/phonetic_core/lip/) | 正式唇形指标、对齐相关性估计、序列与防抖核心 |
 
-从仓库根目录使用[源码启动器](../../../../scripts/Start-M05-Workbench.ps1)。公共前端检查为 `npm --prefix frontend run typecheck`、`npm --prefix frontend run test -- --run`、`npm --prefix frontend run build`。定向入口为[采集交互检查](../../../../tests/e2e/m05-r3.cjs)和[Qt 检查](../../../../scripts/verify_m05_r3_qt.py)。
+### 本地开发与延伸阅读
 
-[最新 M05 报告](../../../../docs/testing/2026-10-04-m05-r3-report.md)记录限定 Windows 开发态、合成输入的三模式、四组合保存、回放与文件回读；[最新公共入口报告](../../../../docs/testing/2026-10-05-p19-r14-r16-report.md)记录方法与引用、帮助等入口。报告的界面和成品检查不能扩大为实体摄像头/麦克风同步、自然语料准确性、长录制、Linux 媒体链或跨机器完整发行通过。文档检查只验证结构、来源与链接，不代替产品运行验证。
-
-## 方法与来源
-
-参见[同步审计](../../../../docs/references/m05-r3-timing-audit.md)、[来源映射](../../../../docs/modules/evidence/M05-source-map.md)与[统一来源登记](../../../../third_party/source-registry.json)。官方说明包括 [Face Landmarker Web guide](https://developers.google.com/edge/mediapipe/solutions/vision/face_landmarker/web_js)、[冻结 Face Mesh 文档](https://github.com/google-ai-edge/mediapipe/blob/v0.10.14/docs/solutions/face_mesh.md)、[逐帧显示回调规范](https://wicg.github.io/video-rvfc/)及[媒体录制规范](https://www.w3.org/TR/mediastream-recording/)。模型、媒体二进制和代码许可按登记的具体对象分别核对。
+- **统一源码启动入口**：仓库根目录运行 [Start-Research-Workbench.ps1](../../../../scripts/Start-Research-Workbench.ps1)。
+- **方法与来源文档**：[M05 来源映射](../../../../docs/modules/evidence/M05-source-map.md)、[M05 时钟与同步审计](../../../../docs/references/m05-r3-timing-audit.md)、[统一来源登记](../../../../third_party/source-registry.json)。
+- **外部规范参考**：[MediaPipe Face Landmarker Web 指南](https://developers.google.com/edge/mediapipe/solutions/vision/face_landmarker/web_js)、[requestVideoFrameCallback 规范](https://wicg.github.io/video-rvfc/)、[MediaStream Recording 规范](https://www.w3.org/TR/mediastream-recording/)。
+- **相关模块**：[M16 录音](../recording/README.md)、[M01 参数估计](../parameter-estimation/README.md)、[M02 参数显示](../parameter-display/README.md)。

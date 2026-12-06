@@ -516,13 +516,17 @@ class PaperService:
             return {'cancelled': False, 'name': target.name}
         finally: temp.unlink(missing_ok=True)
 
-    def render(self, paper_id, language, page, width):
+    def render(self, paper_id, language, page, width, region=None):
         if language not in ('original', 'translation', 'analysis') or type(page) is not int or type(width) is not int or not 400 <= width <= 4096:
             raise PaperError('阅读参数无效。')
+        if region is not None and (not isinstance(region, list) or len(region) != 4
+                or not all(type(v) in (int, float) and 0 <= v <= 1 for v in region)
+                or region[0] >= region[2] or region[1] >= region[3]):
+            raise PaperError('PDF 局部范围无效。')
         asset = self.asset(paper_id, language)
         # Objects live and are destroyed on the same serialized worker thread.
-        from PyQt6.QtPdf import QPdfDocument
-        from PyQt6.QtCore import QBuffer, QIODevice, QSize
+        from PyQt6.QtPdf import QPdfDocument, QPdfDocumentRenderOptions
+        from PyQt6.QtCore import QBuffer, QIODevice, QRect, QSize
         import base64
         path = self._path(asset); key = (str(path), asset['sha256'])
         doc = self._documents.get(key)
@@ -536,7 +540,7 @@ class PaperService:
             while len(self._documents) > 2:
                 _, previous = self._documents.popitem(last=False); previous.close()
         self._documents.move_to_end(key)
-        cache_key = (*key, page, width)
+        cache_key = (*key, page, width, tuple(region) if region is not None else None)
         if cache_key in self._pages:
             self._pages.move_to_end(cache_key)
             return self._pages[cache_key]
@@ -546,6 +550,29 @@ class PaperService:
             if size.width() <= 0 or not .1 <= size.height() / size.width() <= 5:
                 raise PaperError('PDF 页面尺寸不受支持。')
             ratio = size.height() / size.width()
+            if region is not None:
+                import math
+                # Render only the enlarged region, without allocating the full
+                # high-DPI page. Return the pixel-rounded region for exact mapping.
+                x0, y0, x1, y1 = region
+                scale = min(width / max(x1-x0, (y1-y0)*ratio), 32768 / max(1, ratio))
+                full_w, full_h = max(1, round(scale)), max(1, round(scale*ratio))
+                left, top = math.floor(x0*full_w), math.floor(y0*full_h)
+                right, bottom = math.ceil(x1*full_w), math.ceil(y1*full_h)
+                options = QPdfDocumentRenderOptions()
+                options.setScaledSize(QSize(full_w, full_h))
+                # Qt 6.11 PDF builds its transform from QRect.right()/bottom(),
+                # which are inclusive. Supply the far pixel boundary explicitly;
+                # otherwise the whole page is slightly rescaled before clipping,
+                # and the error grows with the clip's absolute page position.
+                options.setScaledClipRect(QRect(left, top, right-left+1, bottom-top+1))
+                rendered = doc.render(page-1, QSize(right-left, bottom-top), options)
+                if rendered.isNull(): raise PaperError('PDF 局部渲染失败。')
+                buffer = QBuffer(); buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+                if not rendered.save(buffer, 'PNG'): raise PaperError('PDF 局部渲染失败。')
+                return {'page':page, 'imageWidth':rendered.width(), 'imageHeight':rendered.height(),
+                        'image':'data:image/png;base64,' + base64.b64encode(bytes(buffer.data())).decode('ascii'),
+                        'region':[left/full_w, top/full_h, right/full_w, bottom/full_h]}
             # Bound both dimension and decoded pixels, including unusual tall pages.
             render_width = max(1, int(min(width, 6144 / ratio, (16_777_216 / ratio) ** .5)))
             render_height = max(1, min(6144, 16_777_216 // render_width, round(render_width * ratio)))
@@ -564,8 +591,8 @@ class PaperService:
                         lines.append({'text':line.rstrip('\r\n'),'x':rect.x()/size.width(),'y':rect.y()/size.height(),'w':rect.width()/size.width(),'h':rect.height()/size.height()})
                 index += length
             result = {'pages': doc.pageCount(), 'page': page, 'imageWidth':rendered.width(), 'imageHeight':rendered.height(), 'image': 'data:image/png;base64,' + base64.b64encode(bytes(buffer.data())).decode('ascii'),
-                    'text': text, 'lines':lines, 'ratio': size.height() / size.width(),
-                    'ratios':[doc.pagePointSize(i).height()/doc.pagePointSize(i).width() for i in range(doc.pageCount())]}
+                    'text': text, 'lines':lines, 'ratio': size.height() / size.width() if size.width() > 0 else 1.0,
+                    'ratios':[s.height()/s.width() if s.width()>0 else 1.0 for s in (doc.pagePointSize(i) for i in range(doc.pageCount()))]}
             self._pages[cache_key] = result
             while len(self._pages) > 12 or sum(len(p['image']) for p in self._pages.values()) > 48_000_000:
                 self._pages.popitem(last=False)

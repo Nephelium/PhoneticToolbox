@@ -30,7 +30,7 @@ def main():
     originals={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs.iterdir()}
     os.environ['PTB_EGG_PYTHON']=str(ROOT/'.venv/m03-compatible/python.exe')
     register_scheme();app=QApplication(['M03-owned-QA']);app.setApplicationName('M03-owned-QA')
-    w=Workbench(ROOT/'frontend/dist',test=True,jobs_path=db,local_files_root=cache,vocal_profile=out/'vocal-profile',reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe')
+    w=Workbench(ROOT/'frontend/dist',test=True,jobs_path=db,local_files_root=cache,vocal_profile=out/'vocal-profile',reaper_binary=ROOT/'resources/research/reaper.exe')
     w.resize(1440,1000);w.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating);w.show()
     save_target=[saved/'EGG-IF-four.png']
     QFileDialog.getSaveFileName=lambda *a,**k:(str(save_target[0]),'PNG (*.png)')

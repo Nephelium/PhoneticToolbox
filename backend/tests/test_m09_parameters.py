@@ -39,6 +39,45 @@ def test_prediction_is_repeatable_and_does_not_mutate_input():
     assert all(not v.flags.writeable for v in weights().values())
 
 
+def test_rgb_model_identity_is_shared_by_preview_and_paper_reconstruction():
+    import cv2
+    from PIL import Image
+    from ptb_worker.paper_reconstruction import reconstruct
+    x=np.random.default_rng(20261113).integers(0,256,(64,96,3),dtype=np.uint8)
+    config=dict(time_start=0,time_end=.2,freq_start=0,freq_end=5000)
+    expected=predict(x,config)
+    raw=cv2.imencode('.png',cv2.cvtColor(x,cv2.COLOR_RGB2BGR))[1].tobytes()
+    assert preview(raw,dict(config,auto_parameters=True))['prediction']==expected
+    observed,result=reconstruct(Image.fromarray(x),config,window=12,db_range=55)
+    assert observed==expected
+    assert expected['model']=='parameters-convnext-rgb-20261113'
+    assert expected['model_step']==3584 and expected['input_channels']==3
+    assert result['metadata']['window_ms']==12
+    from phonetic_core.spec2wav.adaptive import reconstruct_calibrated
+    manual=reconstruct_calibrated(np.asarray(Image.fromarray(x).convert('L')),**config,
+        min_db=-55,max_db=0,win_length_ms=12,target_sr=0)
+    assert np.array_equal(result['audio'],manual['audio'])
+
+
+@pytest.mark.parametrize('invert',[False,True])
+def test_rgb_preview_retains_colors_and_existing_geometry(monkeypatch,invert):
+    import cv2
+    from ptb_api.spec2wav_models import Spec2WavConfig
+    from ptb_worker.spec2wav_child import source
+    import ptb_worker.m09_parameters as parameters
+    x=np.random.default_rng(20261113).integers(0,256,(64,96,3),dtype=np.uint8)
+    raw=cv2.imencode('.png',cv2.cvtColor(x,cv2.COLOR_RGB2BGR))[1].tobytes()
+    config=dict(auto_parameters=True,time_end=.2,freq_end=5000,invert_image=invert,
+        corners=[dict(x=.1,y=.1),dict(x=.9,y=.1),dict(x=.9,y=.9),dict(x=.1,y=.9)])
+    original=source(raw,Spec2WavConfig.model_validate(config))[0]
+    colored=source(raw,Spec2WavConfig.model_validate(config),color=True)[0]
+    assert colored.shape[:2]==original.shape and not np.array_equal(colored[:,:,0],colored[:,:,1])
+    captured=[]
+    monkeypatch.setattr(parameters,'predict',lambda pixels,cfg: captured.append(pixels.copy()) or {'test':True})
+    assert preview(raw,config)['prediction']=={'test':True}
+    assert np.array_equal(captured[0],colored)
+
+
 @pytest.mark.parametrize('override', [dict(time_end=0), dict(freq_end=0),
     dict(frequency_axis='log'), dict(frequency_axis='unknown'), dict(time_end=float('nan'))])
 def test_invalid_calibration_is_rejected(override):

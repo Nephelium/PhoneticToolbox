@@ -1,5 +1,5 @@
 """Persistent macOS owner for the existing EGG session and file-backed reader."""
-import os,queue,signal,subprocess,threading,time,uuid
+import os,queue,signal,subprocess,threading,uuid
 from .darwin import command,_memory,_close_group,load_profile
 from ..egg_interactive import InteractivePreview as Base
 from ..spectrogram_preview import PreviewError

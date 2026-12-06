@@ -28,9 +28,12 @@ class Capture:
         self.preview_gain_db=float(config.get('gain_db',0))
 
     def snapshot(self):
+        with self.live_lock:
+            spans = copy.deepcopy(self.spans)
+            events = copy.deepcopy(self.events)
         return {'id':self.id,'started_at':self.started,'config':self.config,'task_snapshot':self.task,
-                'spans':copy.deepcopy(self.spans),'frames':self.written,'received_frames':self.received,
-                'events':copy.deepcopy(self.events),'error':self.error,'status':'recovered_partial' if self.error else 'raw_saved',
+                'spans':spans,'frames':self.written,'received_frames':self.received,
+                'events':events,'error':self.error,'status':'recovered_partial' if self.error else 'raw_saved',
                 'quality':{'raw_clip':self.raw_clips.tolist(),'near_full_scale':self.near_clips.tolist(),'peak':self.peaks.tolist(),
                            'rms':np.sqrt(self.square_sums/max(1,self.written)).tolist()}}
 
@@ -68,7 +71,9 @@ class Capture:
                 self.stream=self.backend.InputStream(device=cfg['device_index'],samplerate=cfg['sample_rate'],channels=cfg['channels'],dtype='float32',blocksize=1024,
                     callback=lambda data,frames,clock,status:self.submit(data,status))
                 if round(self.stream.samplerate)!=cfg['sample_rate']:raise ValueError('设备实际采样率与请求不符，未开始录音')
+                self.last_callback=time.monotonic()
                 self.stream.start()
+                self.last_callback=time.monotonic()
             except BaseException as exc:
                 self.fail('无法打开输入设备：'+str(exc));self.stop();raise
 
@@ -85,7 +90,9 @@ class Capture:
                 if not np.isfinite(block).all():raise ValueError('输入含非有限采样，已停止')
                 metrics=meter(block,self.config.get('gain_db',0));self.raw_clips+=metrics['raw_clip'];self.near_clips+=metrics['near_full_scale']
                 self.peaks=np.maximum(self.peaks,metrics['peak']);self.square_sums+=np.sum(block.astype(np.float64)**2,axis=0)
-                if any(metrics['raw_clip']) and len(self.events)<1024:self.events.append({'frame':at,'type':'raw_clip','counts':metrics['raw_clip']})
+                if any(metrics['raw_clip']):
+                    with self.live_lock:
+                        if len(self.events)<1024:self.events.append({'frame':at,'type':'raw_clip','counts':metrics['raw_clip']})
                 with self.live_lock:
                     self.latest=metrics;self.live.append(block);self.live_frames+=len(block)
                     while self.live_frames>self.config['sample_rate']*5 and len(self.live)>1:self.live_frames-=len(self.live.popleft())
@@ -122,25 +129,32 @@ class Capture:
             gain=float(gain_preview_db);latest=meter(data[-min(len(data),4096):],gain)
             if gain!=self.preview_gain_db:
                 self.preview_gain_db=gain
-                if len(self.events)<1024:self.events.append({'frame':self.received,'type':'preview_gain','gain_db':gain,'raw_unchanged':True})
+                with self.live_lock:
+                    if len(self.events)<1024:self.events.append({'frame':self.received,'type':'preview_gain','gain_db':gain,'raw_unchanged':True})
         out=preview_array(data,self.config['sample_rate'],show_spectrum,channel)
         out.update({'start_frame':max(0,self.received-len(data)),'frames':self.received,'confirmed_frames':self.written,'meter':latest,'error':self.error,
                     'queue_blocks':self.queue.qsize(),'recording':not self.probe and not self.done.is_set(),'probing':self.probe and not self.done.is_set()})
         return out
 
     def stop(self):
+        close_error=None
         if self.stream is not None:
-            stream=self.stream;stop_error=None
+            stream=self.stream
             try:stream.stop()
-            except Exception as exc:stop_error=exc;self.fail('输入流停止异常：'+str(exc))
+            except Exception as exc:self.fail('输入流停止异常：'+str(exc))
             finally:
-                try:stream.close();self.stream=None
+                try:
+                    stream.close()
+                    self.stream=None
                 except Exception as exc:
-                    self.fail('输入流关闭失败：'+str(exc));raise RuntimeError('输入流仍未释放，请重试停止') from exc
+                    close_error=exc
+                    self.fail('输入流关闭失败：'+str(exc))
         self.done.set()
         if self.thread:
             self.thread.join(10)
             if self.thread.is_alive():raise RuntimeError('写盘仍未完成，工程保持打开，请稍后重试')
+        if close_error is not None:
+            raise RuntimeError('输入流仍未释放，请重试停止') from close_error
         return self.snapshot()
 
 

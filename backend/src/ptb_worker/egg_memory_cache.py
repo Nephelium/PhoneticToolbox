@@ -1,16 +1,36 @@
 """Bounded, host-owned anonymous-RAM checkpoint; never a user file or pickle."""
 import json
 import os
-from pathlib import Path
 import re
 import stat
 import zipfile
 
 import numpy as np
 
-MAX_BYTES=192_000_000
-ARRAYS=('time_vector','egg_signal_raw','egg_signal_processed','audio_signal','gci_times','goi_times','peak_times',
-        'cq_times','cq_values','sq_values','gci_f0_times','gci_f0_values','audio_f0_times','audio_f0_values','reaper_f0_times','reaper_f0_values')
+MAX_BYTES = 192_000_000
+ARRAYS = (
+    'time_vector',
+    'egg_signal_raw',
+    'egg_signal_processed',
+    'audio_signal',
+    'gci_times',
+    'goi_times',
+    'peak_times',
+    'cq_times',
+    'cq_values',
+    'sq_values',
+    'gci_f0_times',
+    'gci_f0_values',
+    'egg_praat_f0_times',
+    'egg_praat_f0_values',
+    'audio_f0_times',
+    'audio_f0_values',
+    'reaper_f0_times',
+    'reaper_f0_values',
+    'swift_f0_times',
+    'swift_f0_values',
+    'swift_f0_confidence',
+)
 LISTS={'gci_times','goi_times','peak_times'}
 
 
@@ -61,32 +81,53 @@ def restore(session,path):
                     values[k]=EGGConfig(**meta[k]) if meta[k] is not None else None
                 values.update(meta['scalars']);values['source_ids']=tuple(values['source_ids'])
                 session.result=EGGAnalysisResult(**values)
-                session.prepared_key=tuple(meta['prepared_key']) if meta['prepared_key'] is not None else None
-                session.events_key=tuple(meta['events_key']) if meta['events_key'] is not None else None
-                session.pitch_bounds=tuple(meta['pitch_bounds']) if meta['pitch_bounds'] is not None else None
+                session.prepared_key = tuple(meta['prepared_key']) if meta['prepared_key'] is not None else None
+                session.events_key = tuple(meta['events_key']) if meta['events_key'] is not None else None
+                session.pitch_bounds = tuple(meta['pitch_bounds']) if meta['pitch_bounds'] is not None else None
+                session.egg_praat_key = tuple(meta['egg_praat_key']) if meta.get('egg_praat_key') is not None else None
+                session.swift_key = tuple(meta['swift_key']) if meta.get('swift_key') is not None else None
                 session.main.clear()
                 if meta['main'] is not None:
-                    key,main=meta['main'];key=(key[0],key[1],tuple(tuple(p) for p in key[2]))
-                    main['_spectral_db']=data['main_spectral'] if 'main_spectral' in data else None
-                    main['png']=data['main_png'].tobytes()
-                    for name in ('_display_range','spectral_extent','spectral_shape','raster_shape','suggested_db_range'):
-                        if main.get(name) is not None:main[name]=tuple(main[name])
-                    session.main[key]=main
+                    key, main = meta['main']
+                    key = (key[0], key[1], tuple(tuple(p) for p in key[2]))
+                    main['_spectral_db'] = data['main_spectral'] if 'main_spectral' in data else None
+                    main['png'] = data['main_png'].tobytes()
+                    for name in ('_display_range', 'spectral_extent', 'spectral_shape', 'raster_shape', 'suggested_db_range'):
+                        if main.get(name) is not None:
+                            main[name] = tuple(main[name])
+                    session.main[key] = main
         return True
-    except (OSError,ValueError,KeyError,TypeError,AssertionError,zipfile.BadZipFile,EOFError):
-        session.result=None;session.prepared_key=session.events_key=session.pitch_bounds=None;session.main.clear()
+    except (OSError, ValueError, KeyError, TypeError, AssertionError, zipfile.BadZipFile, EOFError):
+        session.result = None
+        session.prepared_key = session.events_key = session.pitch_bounds = None
+        session.egg_praat_key = session.swift_key = None
+        session.main.clear()
         return False
 
 
-def save(session,path):
-    if not path or session.result is None:return False
+def save(session, path):
+    if not path or session.result is None:
+        return False
     from dataclasses import asdict
-    result=session.result;arrays={k:np.asarray(getattr(result,k)) for k in ARRAYS if getattr(result,k) is not None}
-    if sum(a.nbytes for a in arrays.values())>MAX_BYTES-8_100_000:return False
-    meta=dict(source=session.sha,fs=int(session.fs),samples=len(session.samples),arrays=list(arrays),prepared_key=session.prepared_key,
-              events_key=session.events_key,pitch_bounds=session.pitch_bounds,scalars={k:getattr(result,k) for k in ('fs','file_duration','method_version','source_ids','glottal_movement_events')},
-              preprocessing_config=asdict(result.preprocessing_config) if result.preprocessing_config is not None else None,
-              analysis_config=asdict(result.analysis_config) if result.analysis_config is not None else None,main=None)
+    result = session.result
+    arrays = {k: np.asarray(getattr(result, k)) for k in ARRAYS if getattr(result, k, None) is not None}
+    if sum(a.nbytes for a in arrays.values()) > MAX_BYTES - 8_100_000:
+        return False
+    meta = dict(
+        source=session.sha,
+        fs=int(session.fs),
+        samples=len(session.samples),
+        arrays=list(arrays),
+        prepared_key=session.prepared_key,
+        events_key=session.events_key,
+        pitch_bounds=session.pitch_bounds,
+        egg_praat_key=getattr(session, 'egg_praat_key', None),
+        swift_key=getattr(session, 'swift_key', None),
+        scalars={k: getattr(result, k) for k in ('fs', 'file_duration', 'method_version', 'source_ids', 'glottal_movement_events')},
+        preprocessing_config=asdict(result.preprocessing_config) if result.preprocessing_config is not None else None,
+        analysis_config=asdict(result.analysis_config) if result.analysis_config is not None else None,
+        main=None,
+    )
     if session.main:
         from ptb_api.egg_models import EggSeries
         key,main=next(iter(session.main.items()));meta['main']=(key,{k:(v.model_dump() if isinstance(v,EggSeries) else v) for k,v in main.items() if k not in ('png','_spectral_db')})

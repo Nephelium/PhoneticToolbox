@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "description": "Single Source of Truth (SSOT) for PhoneticToolbox official website tutorial channels, Bilibili BVids, and module mapping (cross-checked against contracts/modules.json).",
+  "intro": {
+    "slug": "intro",
+    "label": "介绍",
+    "bvid": "BV1WWpr67EkX",
+    "title": "PhoneticToolbox 介绍",
+    "noscriptLabel": "工具箱介绍"
+  },
+  "channels": [
+    {
+      "moduleId": "M16",
+      "slug": "recording",
+      "label": "录音",
+      "bvid": "BV1xsnJ6nES2",
+      "title": "PhoneticToolbox 教程 · 01 录音篇",
+      "noscriptLabel": "01 录音篇"
+    },
+    {
+      "moduleId": "M05",
+      "slug": "lip-extraction",
+      "label": "唇形提取",
+      "bvid": "BV1NsnJ6nE2Z",
+      "title": "PhoneticToolbox 教程 · 02 唇形提取篇",
+      "noscriptLabel": "02 唇形提取篇"
+    },
+    {
+      "moduleId": "M01",
+      "slug": "parameter-estimation",
+      "label": "参数估计",
+      "bvid": "BV1NcJd6UEZv",
+      "title": "PhoneticToolbox 教程 · 03 参数估计篇",
+      "noscriptLabel": "03 参数估计篇"
+    },
+    {
+      "moduleId": "M02",
+      "slug": "parameter-display",
+      "label": "参数显示",
+      "bvid": "BV11cJd6UESc",
+      "title": "PhoneticToolbox 教程 · 04 参数显示篇",
+      "noscriptLabel": "04 参数显示篇"
+    },
+    {
+      "moduleId": "M03",
+      "slug": "egg",
+      "label": "EGG 信号分析",
+      "bvid": "BV1KFJd6JEvg",
+      "title": "PhoneticToolbox 教程 · 05 EGG信号分析篇",
+      "noscriptLabel": "05 EGG信号分析篇"
+    },
+    {
+      "moduleId": "M04",
+      "slug": "lpc",
+      "label": "LPC 谱图",
+      "bvid": "BV17mnc6QExx",
+      "title": "PhoneticToolbox 教程 · 06 LPC谱篇",
+      "noscriptLabel": "06 LPC谱篇"
+    },
+    {
+      "moduleId": "M06",
+      "slug": "speech-synthesis",
+      "label": "声学参数合成",
+      "bvid": null,
+      "title": null,
+      "noscriptLabel": null
+    },
+    {
+      "moduleId": "M10",
+      "slug": "vocal-tract",
+      "label": "生理参数合成",
+      "bvid": null,
+      "title": null,
+      "noscriptLabel": null
+    },
+    {
+      "moduleId": "M07",
+      "slug": "phonation-synthesis",
+      "label": "发声类型合成",
+      "bvid": "BV1g1ns63EXQ",
+      "title": "PhoneticToolbox 教程 · 发声类型合成篇",
+      "noscriptLabel": "发声类型合成篇"
+    },
+    {
+      "moduleId": "M08",
+      "slug": "pitch-manipulation",
+      "label": "变速变调",
+      "bvid": "BV1QCns6kEqY",
+      "title": "PhoneticToolbox 教程 · 变速变调篇",
+      "noscriptLabel": "变速变调篇"
+    },
+    {
+      "moduleId": "M09",
+      "slug": "spectrogram",
+      "label": "语谱图转音频",
+      "bvid": "BV17mnc6QEYY",
+      "title": "PhoneticToolbox 教程 · 11 语谱图转音频篇",
+      "noscriptLabel": "11 语谱图转音频篇",
+      "episodes": [
+        {
+          "slug": "spectrogram-special",
+          "label": "专题",
+          "bvid": "BV1RuJm6gEWE",
+          "title": "语谱图转音频 · 专题",
+          "noscriptLabel": "语谱图转音频 · 专题"
+        },
+        {
+          "slug": "spectrogram",
+          "label": "本期教程",
+          "bvid": "BV17mnc6QEYY",
+          "title": "PhoneticToolbox 教程 · 11 语谱图转音频篇",
+          "noscriptLabel": null
+        }
+      ]
+    },
+    {
+      "moduleId": "M17",
+      "slug": "ipa-plus",
+      "label": "国际音标表Plus",
+      "bvid": "BV17mnc6QEYL",
+      "title": "PhoneticToolbox 教程 · 12 国际音标表Plus篇",
+      "noscriptLabel": "12 国际音标表Plus篇"
+    },
+    {
+      "moduleId": "M13",
+      "slug": "mandarin-ipa",
+      "label": "汉字转国际音标",
+      "bvid": "BV13Cns6kExb",
+      "title": "PhoneticToolbox 教程 · 汉字转国际音标篇",
+      "noscriptLabel": "汉字转国际音标篇"
+    },
+    {
+      "moduleId": "M11",
+      "slug": "mfa",
+      "label": "MFA 自动标注",
+      "bvid": "BV1g1ns63EyT",
+      "title": "PhoneticToolbox 教程 · MFA自动标注篇",
+      "noscriptLabel": "MFA自动标注篇"
+    },
+    {
+      "moduleId": "M12",
+      "slug": "annotation",
+      "label": "TextGrid 标注",
+      "bvid": "BV17mnc6QEJN",
+      "title": "PhoneticToolbox 教程 · 13 TextGrid标注篇",
+      "noscriptLabel": "13 TextGrid标注篇"
+    },
+    {
+      "moduleId": "M14",
+      "slug": "phonology",
+      "label": "音系归纳",
+      "bvid": "BV17mnc6QEJf",
+      "title": "PhoneticToolbox 教程 · 14 音系归纳篇",
+      "noscriptLabel": "14 音系归纳篇"
+    },
+    {
+      "moduleId": "M15",
+      "slug": "perception",
+      "label": "感知实验",
+      "bvid": "BV1Bmnc6QEjn",
+      "title": "PhoneticToolbox 教程 · 15 感知实验篇",
+      "noscriptLabel": "15 感知实验篇"
+    },
+    {
+      "moduleId": "M18",
+      "slug": "paper-reading",
+      "label": "语音学论文精读",
+      "bvid": "BV1Bmnc6QELa",
+      "title": "PhoneticToolbox 教程 · 16 语音学论文精读篇",
+      "noscriptLabel": "16 语音学论文精读篇"
+    },
+    {
+      "moduleId": "M19",
+      "slug": "geolinguistics",
+      "label": "语言地图",
+      "bvid": null,
+      "title": null,
+      "noscriptLabel": null
+    }
+  ]
+}

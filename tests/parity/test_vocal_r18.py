@@ -44,18 +44,18 @@ def test_aspiration_preserves_continuous_motion(engine):
     a=frame(engine,tongue_shape=[0]*4);b=frame(engine,'i',tongue_shape=[.2,.4,-.1,-.2])
     sequence=validate_frames(engine,[a,{'aspiration':True,'duration':.01},b]);original=copy.deepcopy(sequence)
     for time in [.05,.099999,.1,.105,.109999,.11,.15]:
-        p=sample_frame(sequence,time)
+        p=sample_frame(sequence,time,engine.source_presets)
         t=np.clip(time/.11,0,1);u=t*t*(3-2*t)
         assert np.allclose(p['params'],(1-u)*np.array(a['params'])+u*np.array(b['params']))
         assert np.allclose(p['tongue_shape'],u*np.array(b['tongue_shape']))
         assert bool(p.get('aspiration'))==(.1<=time<.11)
-        if p.get('aspiration'):assert p['source']['mode']=='voiceless' and p['source']['vibration']==0 and not p.get('silent')
+        if p.get('aspiration'):assert p['source']['mode']=='transition' and p['source']['vibration']==0 and not p.get('silent')
     assert sequence==original
 
 def test_aspiration_leading_trailing_and_multiple(engine):
     a=frame(engine);asp={'aspiration':True,'duration':.02}
     seq=validate_frames(engine,[asp,asp,a,asp])
-    for t in [0,.03,.14,.159]:assert sample_frame(seq,t)['params']==a['params']
+    for t in [0,.03,.14,.159]:assert sample_frame(seq,t,engine.source_presets)['params']==a['params']
     with pytest.raises(ValueError,match='构形帧'):validate_frames(engine,[asp])
     for bad in [{**asp,'silent':True},{**asp,'params':a['params']},{**asp,'duration':.009}]:
         with pytest.raises(ValueError):validate_frames(engine,[a,bad])
@@ -76,7 +76,7 @@ def test_native_10ms_aspiration_is_bounded_at_exact_samples(engine):
     zero_updates=[areas for n,vibration,pressure,areas in calls if n==0]
     assert len(zero_updates)==3
     for time,areas in zip([.1,.11],zero_updates[1:]):
-        pose=sample_frame(validate_frames(engine,sequence),time)
+        pose=sample_frame(validate_frames(engine,sequence),time,engine.source_presets)
         expected=engine.prepare_tube(pose['params'],pose['lip_width'],pose.get('larynx_height',0),pose.get('tongue_shape'))['areas']
         assert np.array_equal(areas,expected)
     assert unvoiced==[(4800,5280)]

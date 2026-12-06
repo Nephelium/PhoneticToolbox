@@ -116,7 +116,7 @@ def main():
     audit=ROOT/'output/validation/website/phonation-reaper-m02-webedit-20261013';audit.mkdir(exist_ok=True)
     before={r['file']:hashlib.sha256((out/r['file']).read_bytes()).hexdigest() for r in rows}
     with Scratch(audit,64_000_000) as scratch:
-        native=Reaper(ROOT/'phonetic_toolbox/core/acoustic/reaper.exe',scratch)
+        native=Reaper(ROOT/'resources/research/reaper.exe',scratch)
         f0_estimator=estimator(native)
         def measure(a,rate):return f0_estimator(a,int(rate),cfg)
         analyses=[m07_api.analyze(s.values[0],s.sampling_frequency,cfg,f0_estimator) for s in endpoints]

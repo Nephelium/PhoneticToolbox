@@ -57,8 +57,10 @@ class ReferenceRefreshTests(unittest.TestCase):
                 if tag=='article' and 'data-source-id' in values:self.ids.append(values['data-source-id'])
         sources=json.loads((ROOT/'frontend/src/generated/sources.json').read_text('utf-8'))
         rendered=module.reference_catalog();parsed=Catalogue();parsed.feed(rendered)
-        self.assertEqual(len(parsed.ids),424)
-        self.assertEqual(len(set(parsed.ids)),424)
+        expected_count=len(sources)
+        self.assertGreaterEqual(expected_count,424)
+        self.assertEqual(len(parsed.ids),expected_count)
+        self.assertEqual(len(set(parsed.ids)),expected_count)
         self.assertEqual(set(parsed.ids),{source['id'] for source in sources})
         for source_id in ['M19-ZENODO','M19-PAPER','M19-SHAOZI','M19-ATLAS','M19-LANGUAGE-ATLAS','M19-DATAV']:
             self.assertIn(source_id,parsed.ids)
@@ -67,5 +69,16 @@ class ReferenceRefreshTests(unittest.TestCase):
                 self.assertIn(module.esc(source['citation']),rendered)
         self.assertIn('areas_v3（页面标注2021.5）',rendered)
         self.assertIn('DataV GeoAtlas学习交流用途告知',rendered)
+
+    def test_tutorials_catalog_matches_contracts_modules(self):
+        spec=module.load_tutorials_spec()
+        rendered=module.tutorials()
+        self.assertIn('class="tutorial-idle tutorial-idle-trigger"',rendered)
+        self.assertIn('class="tutorial-progress"',rendered)
+        self.assertIn('class="tutorial-channel-grid tutorial-planned-grid"',rendered)
+        for ch in spec['channels']:
+            self.assertIn(f'data-tutorial="{ch["slug"]}"',rendered)
+            if ch.get('bvid'):
+                self.assertIn(f'data-bvid="{ch["bvid"]}"',rendered)
 
 if __name__=='__main__':unittest.main()

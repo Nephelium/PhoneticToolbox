@@ -97,8 +97,10 @@ def test_invalid_or_unavailable_inverse_filter_is_explicit(order):
 def test_missing_gci_and_short_praat_are_explicit():
     with pytest.raises(EggError, match='inverse_unavailable'):
         inverse_filter(np.zeros(1000),44100,np.array([]))
-    with pytest.raises(EggError, match='pitch_failed'):
-        praat_pitch(np.zeros(8),44100)
+    short = praat_pitch(np.zeros(8), 44100)
+    assert len(short.times) == 0 and len(short.values) == 0
+    with pytest.raises(EggError, match='invalid_pitch_range'):
+        praat_pitch(np.zeros(16000), 16000, pitch_floor=600., pitch_ceiling=75.)
 
 
 @pytest.mark.parametrize('operation', ['global','cq','events','inverse'])

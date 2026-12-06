@@ -6,7 +6,7 @@ from scipy import signal
 from scipy.linalg import solve_toeplitz
 import warnings
 from typing import Optional
-from .errors import check_cancel, EggCancelled
+from .errors import check_cancel
 
 def autocorrelation(y: np.ndarray, order: int) -> np.ndarray:
     """计算自相关函数"""
@@ -130,7 +130,7 @@ def apply_simplified_cp_inverse_filtering(
                         a_segment = solve_lpc_autocorr(r_segment, lp_order)
                         if a_segment is not None:
                             all_lpc_coeffs.append(a_segment)
-                except Exception as e:
+                except Exception:
                     pass
 
     if len(all_lpc_coeffs) < min_segments_for_avg:
@@ -156,7 +156,7 @@ def apply_simplified_cp_inverse_filtering(
                 a_tilt = np.array([1.0])
         else:
              a_tilt = np.array([1.0])
-    except Exception as e:
+    except Exception:
         a_tilt = np.array([1.0])
 
     if a_tilt is None: a_tilt = np.array([1.0])
@@ -174,12 +174,12 @@ def apply_simplified_cp_inverse_filtering(
             if not np.all(np.isfinite(filtered_preemphasized)):
                  return None
 
-    except Exception as e:
+    except Exception:
         try:
             filtered_preemphasized = signal.lfilter(a_tract, [1.0], audio_preemphasized)
             if not np.all(np.isfinite(filtered_preemphasized)):
                  return None
-        except Exception as e2:
+        except Exception:
              return None
 
     # --- 5. De-emphasis ---

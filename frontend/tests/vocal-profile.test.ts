@@ -2,8 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {webVocalPort} from '../src/platform/vocal.ts';
 import {LocalAssets,MemoryAssetDatabase} from '../src/platform/local-assets.ts';
-import {vocalProfileStore,type VocalProfileStore} from '../src/platform/vocal-profile.ts';
-import {commitSequenceImport} from '../public/vocal-tract/sequence-import.mjs';
+import {parseVocalProfile,vocalProfileStore,type VocalProfileStore} from '../src/platform/vocal-profile.ts';
 
 const originals=new Map(['window','AudioContext','sessionStorage'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
 let legacy:string|null=null;
@@ -20,8 +19,15 @@ class Runtime {
  speaker='JD2';models:any={};audio:any={volume:.8,gain_db:0,device:'browser'};perturbation:any=null;
  get model(){return this.models[this.speaker]??=( {library:fresh(),sequence:{frames:[],pitch_curve:[]}} );}
  async request(op:string,b:any={}){
-  if(op==='meta')return {speaker:this.speaker,speaker_options:['JD2','W02'],audio_settings:{...this.audio}};
+  if(op==='meta')return {speaker:this.speaker,speaker_options:['JD2','JD2-2D','W02','W02-2D'],audio_settings:{...this.audio}};
   if(op==='speaker/select'){this.speaker=b.speaker;return {speaker:this.speaker};}
+  if(op==='library/male-sets')return {speaker:this.speaker.replace('W02','JD2'),sets:fresh().sets};
+  if(op==='library/edit'&&b.action==='adapt-male'){
+   assert.equal(b.source_snapshot.speaker,this.speaker.replace('W02','JD2'));
+   const source=structuredClone(b.source_snapshot.set);
+   this.model.library.sets.push({...source,id:'adapted',name:b.name});
+   this.model.library.active='adapted';return structuredClone(this.model.library);
+  }
   if(op==='library/load')return structuredClone(this.model.library);
   if(op==='library/save'){if(!b.sets)throw Error('invalid library');this.model.library=structuredClone(b);return structuredClone(b);}
   if(op==='presets/save'){this.model.library.sets[0].presets=structuredClone(b.presets);return b.presets;}
@@ -64,18 +70,6 @@ test('preset deletion commits with favorites, rolls back on quota failure and su
  await a.port.close();const reopened=port(store);await reopened.port.request('meta');assert.deepEqual(await reopened.port.request('library/load'),next);
  assert.deepEqual(await reopened.port.request('keyframes/load'),{frames:[{name:'a',f0:120}]});await reopened.port.close();
 });
-test('document import quota failure leaves the live source, durable sequence and display unchanged; retry commits together',async()=>{
- const base=vocalProfileStore(new LocalAssets('import-owner','project',new MemoryAssetDatabase()));let fail=false;
- const a=port({read:()=>base.read(),write:async(e,v)=>{if(fail)throw Error('quota');await base.write(e,v);}});
- const old={frames:[{f0:120}],pitch_curve:[],perturbation:{jitter:0,shimmer:0,seed:1}},incoming={frames:[{f0:240}],pitch_curve:[],perturbation:{jitter:80,shimmer:70,seed:2}};
- let displayed=old.perturbation;
- const set=async p=>{await a.port.request('source/perturbation',{perturbation:p});displayed=p;};
- await a.port.request('keyframes',old);await set(old.perturbation);const before=await base.read();fail=true;
- await assert.rejects(commitSequenceImport(a.port.request,incoming,old,set,old.perturbation),/quota/);
- assert.equal(await base.read(),before);assert.deepEqual(a.runtime.model.sequence,old);assert.deepEqual(a.runtime.perturbation,old.perturbation);assert.deepEqual(displayed,old.perturbation);
- fail=false;await commitSequenceImport(a.port.request,incoming,old,set,old.perturbation);
- assert.deepEqual(a.runtime.model.sequence,incoming);assert.deepEqual(a.runtime.perturbation,incoming.perturbation);assert.deepEqual(JSON.parse((await base.read())!).models.JD2.sequence,incoming);await a.port.close();
-});
 test('quota failure rolls back native state and the following queued write still succeeds',async()=>{
  const base=vocalProfileStore(new LocalAssets('owner','project',new MemoryAssetDatabase()));let writes=0;
  const a=port({read:()=>base.read(),write:async(e,v)=>{if(++writes===1)throw Error('quota');await base.write(e,v);}});
@@ -112,4 +106,50 @@ test('speaker-specific sets and keyframes round trip through a new executor',asy
  await a.port.request('speaker/select',{speaker:'W02'});await a.port.request('library/save',changed('女声'));await a.port.close();
  const b=port(store);await b.port.request('meta');assert.equal(b.runtime.speaker,'W02');assert.equal((await b.port.request('library/load')).sets[0].name,'女声');
  await b.port.request('speaker/select',{speaker:'JD2'});assert.equal((await b.port.request('library/load')).sets[0].name,'男声');assert.equal((await b.port.request('keyframes/load')).frames[0].f0,123);await b.port.close();
+});
+
+test('male planar profile is independent, survives reopening and rolls back a failed model switch',async()=>{
+ const base=vocalProfileStore(new LocalAssets('planar-owner','project',new MemoryAssetDatabase()));let fail=false;
+ const store={read:()=>base.read(),write:async(e:string|null,v:string)=>{if(fail)throw Error('quota');await base.write(e,v);}};
+ const a=port(store);await a.port.request('library/save',changed('三维男声'));
+ await a.port.request('keyframes',{frames:[{f0:123}]});
+ fail=true;await assert.rejects(a.port.request('speaker/select',{speaker:'JD2-2D'}),/quota/);
+ assert.equal(a.runtime.speaker,'JD2');assert.equal((await a.port.request('library/load')).sets[0].name,'三维男声');
+ fail=false;await a.port.request('speaker/select',{speaker:'JD2-2D'});
+ assert.equal((await a.port.request('library/load')).sets[0].name,'默认构型');
+ assert.deepEqual((await a.port.request('keyframes/load')).frames,[]);
+ await a.port.request('library/save',changed('二维男声'));await a.port.request('keyframes',{frames:[{f0:189}]});await a.port.close();
+ const b=port(store);await b.port.request('meta');assert.equal(b.runtime.speaker,'JD2-2D');
+ assert.equal((await b.port.request('library/load')).sets[0].name,'二维男声');assert.equal((await b.port.request('keyframes/load')).frames[0].f0,189);
+ await b.port.request('speaker/select',{speaker:'W02'});assert.equal((await b.port.request('library/load')).sets[0].name,'默认构型');
+ await b.port.request('speaker/select',{speaker:'JD2'});assert.equal((await b.port.request('keyframes/load')).frames[0].f0,123);
+ await b.port.request('speaker/select',{speaker:'W02-2D'});await b.port.request('library/save',changed('二维女声'));
+ await b.port.request('keyframes',{frames:[{f0:217}]});
+ await b.port.close();
+ const c=port(store);await c.port.request('meta');assert.equal(c.runtime.speaker,'W02-2D');
+ assert.equal((await c.port.request('library/load')).sets[0].name,'二维女声');assert.equal((await c.port.request('keyframes/load')).frames[0].f0,217);
+ await c.port.request('speaker/select',{speaker:'W02'});assert.equal((await c.port.request('library/load')).sets[0].name,'默认构型');
+ await c.port.close();
+ for(const speaker of ['JD2','JD2-2D','W02','W02-2D'])assert.equal(parseVocalProfile(JSON.stringify({speaker,models:{[speaker]:{}}})).speaker,speaker);
+ for(const raw of [{speaker:'JD2-2D-unknown'},{models:{unknown:{}}}])assert.throws(()=>parseVocalProfile(JSON.stringify(raw)));
+});
+
+test('female adaptation reads only the matching male bank after a fresh executor opens',async()=>{
+ const db=new MemoryAssetDatabase(),store=vocalProfileStore(new LocalAssets('adapt-owner','project',db));
+ const a=port(store);await a.port.request('library/save',changed('three'));
+ await a.port.request('speaker/select',{speaker:'JD2-2D'});
+ const two=changed('two');two.sets[0]!.presets.push({id:'x',name:'edited'});
+ await a.port.request('library/save',two);
+ await a.port.request('speaker/select',{speaker:'W02-2D'});await a.port.close();
+ const b=port(store);await b.port.request('meta');
+ assert.equal(b.runtime.models['JD2-2D'],undefined);
+ const sources=await b.port.request('library/male-sets');
+ assert.equal(sources.speaker,'JD2-2D');assert.deepEqual(sources.sets,[{name:'two',id:'default'}]);
+ const result=await b.port.request('library/edit',{action:'adapt-male',id:'default',name:'copy'});
+ assert.equal(result.sets[1].presets[0].name,'edited');
+ const persisted=JSON.parse((await store.read())!);
+ assert.deepEqual(persisted.models['JD2-2D'].library,two);
+ assert.equal(persisted.models['W02-2D'].library.active,'adapted');
+ assert.equal(persisted.models.JD2.library.sets.length,1);
+ await b.port.close();
 });

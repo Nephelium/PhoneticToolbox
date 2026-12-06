@@ -88,7 +88,7 @@ def test_catalog_keys_are_not_labels_or_legacy_extensions(selection):
 
 
 def test_catalog_default_and_explicit_legacy_are_separate():
-    assert len(AcousticSelection().keys)==80
+    assert len(AcousticSelection().keys)==110
     assert len(AcousticSettings.model_fields)==14
     assert AcousticSelection(mode='legacy_service',keys=[]).keys==[]
     assert all(parameter_unit(k) for k in PARAMETER_MAPPING)
@@ -101,7 +101,9 @@ def test_catalog_default_and_explicit_legacy_are_separate():
 def test_catalog_labels_units_and_settings_match_independent_audit():
     root=Path(__file__).resolve().parents[2]
     audit=json.loads((root/'docs/modules/evidence/M01-parameter-settings.json').read_text('utf-8'))
-    assert list(PARAMETER_MAPPING)==[p['key'] for p in audit['parameters']]
+    original_keys=[p['key'] for p in audit['parameters']]
+    assert list(PARAMETER_MAPPING)[:len(original_keys)]==original_keys
+    assert set(PARAMETER_MAPPING)-set(original_keys)=={'sF0',*(key.replace('_pF0','_sF0') for key in original_keys if key.endswith('_pF0'))}
     for row in audit['parameters']:
         assert PARAMETER_MAPPING[row['key']]==row['export_label']
         assert parameter_unit(row['key'])==row['legacy_unit']

@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "description": "Explicitly reviewed permanent UI lint exemptions (scientific canvases, panel splitters, PDF mark overlays, and reviewed HTML sanitizers). Never place U1/U4 UI_SPEC defects here; pending defects belong in contracts/quality-baselines/app-baselines.json.",
+  "outline_exemptions": [
+    {
+      "path": "frontend/src/modules/spectrogram-to-audio/SpectralCanvas.vue",
+      "selector_contains": ".brush-cursor",
+      "reason": "Scientific spectrogram drawing brush outline indicator on canvas; not a focus ring."
+    },
+    {
+      "path": "frontend/src/layout/resizablePanels.css",
+      "selector_contains": ".panel-resize-handle:focus-visible",
+      "reason": "1px/4px panel splitter handle has no text label or interior surface for underline focus."
+    },
+    {
+      "path": "frontend/src/components/ScientificPlot.vue",
+      "selector_contains": ".scientific-plot .interactive:focus-visible",
+      "reason": "Inset keyboard focus indicator (-2px offset) on interactive scientific SVG plot viewport."
+    },
+    {
+      "path": "frontend/src/modules/pitch-manipulation/PitchCurve.vue",
+      "selector_contains": ".m08-curve:focus-visible",
+      "reason": "Interactive pitch-manipulation SVG curve viewport keyboard focus boundary."
+    },
+    {
+      "path": "frontend/src/modules/paper-reading/PdfReader.vue",
+      "selector_contains": ".pdf-mark.is-selected",
+      "reason": "Selected annotation bounding frame overlaid directly on white PDF paper surface."
+    }
+  ],
+  "v_html_exemptions": [
+    {
+      "path": "frontend/src/components/AssistantPanel.vue",
+      "expression": "renderAssistantMarkdown(block.text)",
+      "reason": "Rendered exclusively by reviewed safe Markdown renderer (HTML disabled, strict URL policy)."
+    },
+    {
+      "path": "frontend/src/components/UpdatePanel.vue",
+      "expression": "notes",
+      "reason": "Computed exclusively via renderReleaseNotes() safe Markdown renderer (no raw HTML execution)."
+    },
+    {
+      "path": "frontend/src/manual/ManualFormula.vue",
+      "expression": "rendered.html",
+      "reason": "Rendered by restricted KaTeX formula renderer with trust=false."
+    },
+    {
+      "path": "frontend/src/modules/perception/PerceptionPage.vue",
+      "expression_prefix": "safeMarkup(",
+      "reason": "Passed through perception safeMarkup() HTML sanitizer allowlist."
+    }
+  ]
+}

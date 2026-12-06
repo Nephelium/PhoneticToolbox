@@ -12,11 +12,8 @@ def registry_path():
 
 
 def fingerprint(path):
-    path=Path(path).absolute();no_links(path)
-    if not path.is_file() or path.name.lower() not in ('python.exe','python3','python'):
-        raise ValueError('m09_python_invalid')
-    stat=path.stat()
-    return dict(path=str(path),bytes=stat.st_size,mtime_ns=stat.st_mtime_ns)
+    from .model_runtime import identity
+    return identity(path)
 
 
 def registered():
@@ -30,6 +27,8 @@ def registered():
 
 
 def status():
+    from .model_runtime import current, status as shared_status
+    if current():return shared_status()
     saved=registered()
     return dict(gpu_ready=bool(saved),gpu_name=saved.get('gpu_name') if saved else None,
                 python_name=Path(saved['path']).parent.name if saved else None)
@@ -46,20 +45,24 @@ def check_and_register(python):
         validate_assets(component)
         command += ['--component-root',str(component)]
     try:
-        process=subprocess.run(command,capture_output=True,timeout=120,
+        process=subprocess.run(command,stdin=subprocess.DEVNULL,capture_output=True,timeout=120,
             creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
         if process.returncode or len(process.stdout)>16384:raise ValueError('m09_python_check_failed')
         result=json.loads(process.stdout)
     except (OSError,subprocess.TimeoutExpired,json.JSONDecodeError):raise ValueError('m09_python_check_failed') from None
-    if not result.get('cuda'):
+    if not (result.get('cpu') or result.get('cuda')):
         raise ValueError(result.get('error') if result.get('error') in ('m09_gpu_unavailable','m09_python_dependencies','m09_vocoder_failed') else 'm09_python_check_failed')
     if fingerprint(python)!=identity or digest(Path(identity['path']))!=before:raise ValueError('m09_python_changed')
     target=registry_path();no_links(target);target.parent.mkdir(parents=True,exist_ok=True)
     atomic_json(target,dict(schema='ptb-m09-python/1',**identity,python_sha256=before,**result))
+    from .model_runtime import register
+    register(python,result)
     return result
 
 
 def interpreter(component,device):
+    from .model_runtime import current, interpreter as shared_interpreter
+    if current():return shared_interpreter(device=device)
     if device not in ('auto','cpu','cuda'):raise ValueError('invalid_spectrogram_config')
     saved=registered() if device!='cpu' else None
     if saved:

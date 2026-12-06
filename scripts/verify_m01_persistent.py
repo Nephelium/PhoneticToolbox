@@ -30,7 +30,7 @@ ROOT=Path(__file__).resolve().parents[1]
 def verify(config,out):
     jobs=PostgresJobStore(config['dsn'],lease_seconds=2)
     storage=Storage(config['dsn'],ROOT/'output/validation/p07/storage')
-    files=AcousticFiles(jobs,storage);files.reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe'
+    files=AcousticFiles(jobs,storage);files.reaper_binary=ROOT/'resources/research/reaper.exe'
     batches=AcousticBatches(jobs,files)
     with storage._locked() as conn:
         assert not conn.execute("SELECT 1 FROM ptb_jobs.jobs WHERE state IN ('queued','running','cancel_requested')").fetchone(),'Existing active jobs'

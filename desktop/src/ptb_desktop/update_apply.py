@@ -2,17 +2,19 @@
 from __future__ import annotations
 
 import ctypes
-from ctypes import wintypes
 import hashlib
 import json
 import os
+if os.name == 'nt':
+    from ctypes import wintypes
+else:
+    wintypes = None
 from pathlib import Path
 import re
 import shutil
 import stat
 import subprocess
 import sys
-import time
 import uuid
 import zipfile
 
@@ -194,6 +196,8 @@ def extract_portable(package, destination, version):
 
 
 def kernel():
+    if os.name != 'nt':
+        fail('APPLY_PLATFORM', '当前平台不支持 Windows 更新接管。')
     api = ctypes.WinDLL('kernel32', use_last_error=True)
     api.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
     api.OpenProcess.restype = wintypes.HANDLE
@@ -227,7 +231,9 @@ def stage_helper(root, origin):
     origin = Path(origin).resolve()
     helper = folder / APP_EXE
     shutil.copy2(origin, helper)
-    verify_bytes(helper, origin.stat().st_size, hashlib.sha256(origin.read_bytes()).hexdigest())
+    with origin.open('rb') as stream:
+        origin_sha = hashlib.file_digest(stream, 'sha256').hexdigest()
+    verify_bytes(helper, origin.stat().st_size, origin_sha)
     internal = origin.parent / '_internal'
     if not internal.is_dir():
         # A direct one-file EXE carries its own Python/Qt bootstrap. A relocated
@@ -279,8 +285,10 @@ def stage_helper(root, origin):
     files = []
     for item in owned_tree(folder, folder):
         if item.is_file():
+            with item.open('rb') as stream:
+                item_sha = hashlib.file_digest(stream, 'sha256').hexdigest()
             files.append({'path': item.relative_to(folder).as_posix(), 'size': item.stat().st_size,
-                          'sha256': hashlib.sha256(item.read_bytes()).hexdigest()})
+                          'sha256': item_sha})
     _atomic_json(folder / 'helper-files.json', {'schema': 'ptb-update-helper/1', 'files': files})
     for item in files:
         verify_bytes(folder / item['path'], item['size'], item['sha256'])
@@ -324,10 +332,12 @@ def prepare_handoff(root, path, kind, size, sha256, version, current_version, or
     folder = plain_path(root / 'apply' / uuid.uuid4().hex, root)
     folder.mkdir(parents=True)
     request = folder / 'request.json'
+    with Path(helper).open('rb') as h_stream:
+        helper_sha = hashlib.file_digest(h_stream, 'sha256').hexdigest()
     plan = {'schema': 'ptb-apply-update/1', 'token': uuid.uuid4().hex, 'kind': kind, 'size': size,
             'sha256': sha256, 'version': version, 'currentVersion': current_version,
             'package': str(path), 'originExe': str(origin), 'helperExe': str(helper),
-            'helperSha256': hashlib.sha256(helper.read_bytes()).hexdigest(), 'helperSize': helper.stat().st_size,
+            'helperSha256': helper_sha, 'helperSize': helper.stat().st_size,
             'helperFilesSha256': hashlib.sha256((helper.parent / 'helper-files.json').read_bytes()).hexdigest(),
             'userData': str(user_data_root()), 'parentPid': os.getpid()}
     _atomic_json(request, plan)
@@ -393,8 +403,16 @@ def run_handoff(request, token, handle, *, root=None, executable=None, wait=wait
         if package_kind(origin) != plan['kind'] or SemVer(plan['version']) <= SemVer(plan['currentVersion']):
             fail('APPLY_METADATA', '换版类型或版本无效。')
         if plan['kind'] == 'portable':
-            destination = origin.parent.parent / f'PhoneticToolbox-{plan["version"]}-{request.parent.name[:8]}'
-            plain_path(destination, origin.parent.parent)
+            app_manifest = origin.parent / 'application.json'
+            is_standalone_onefile = (
+                origin.parent.name != APP_DIR
+                and not (origin.parent / '_internal').is_dir()
+                and app_manifest.is_file()
+                and read_json(app_manifest).get('layout') == 'onefile/1'
+            )
+            dest_root = origin.parent if is_standalone_onefile else origin.parent.parent
+            destination = dest_root / f'PhoneticToolbox-{plan["version"]}-{request.parent.name[:8]}'
+            plain_path(destination, dest_root)
             exe = extract_portable(package, destination, plan['version'])
         elif plan['kind'] == 'installer':
             if not executable_magic(package):

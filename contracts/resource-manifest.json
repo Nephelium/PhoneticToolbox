@@ -231,18 +231,6 @@
       "source_id": "WEBSITE-AUTHOR-NOTE"
     },
     {
-      "path": "packages/phonetic_core/src/phonetic_core/spec2wav/data/parameters-v5.npz",
-      "sha256": "e6edbf5c450fc08f4ff4c39d2828a15e24c4dd7286c619308c671ed4df7dffdc",
-      "origin": "project",
-      "description": "Built-in window/dynamic-range model v5; float32 weights only, local integration. See adjacent provenance for training checkpoint identity and redistribution boundary."
-    },
-    {
-      "path": "packages/phonetic_core/src/phonetic_core/spec2wav/data/parameters-v5.json",
-      "sha256": "0daeb5527cba127f66230e667b5ae48c4c18a3fa378bff2721d3fa0efa20e8f9",
-      "origin": "project",
-      "description": "Built-in window/dynamic-range model v5; float32 weights only, local integration. See adjacent provenance for training checkpoint identity and redistribution boundary."
-    },
-    {
       "path": "frontend/public/recording-capture.js",
       "sha256": "d1db49736c04d6fb87a50566a9a7043f3c40bd0cd8328a59a89f32796fde70dd",
       "source_id": "PROJECT-M16"
@@ -258,28 +246,28 @@
       "source_id": "WEBSITE-ZCOOL-KUAILE"
     },
     {
+      "path": "frontend/public/licenses/Japanese-MFA-dictionary-CC-BY-4.0.txt",
+      "sha256": "5d74f3f0788b8997ea19c3d780eb6e6b699964334d8c841b8515449c7fff5939",
+      "source_id": "DATA-M10-JAPANESE-MFA"
+    },
+    {
       "path": "frontend/public/vocal-tract/airway-mesh.mjs",
       "sha256": "b8b2103d26833cc78f92f1360535dee6b7ee7a23fc7339b320290f20a1315edb",
       "source_id": "PROJECT-M10"
     },
     {
       "path": "frontend/public/vocal-tract/anatomy.mjs",
-      "sha256": "d32c3df68a785d7d4225dd8a86593ae5f2f53f3bb338fa8ec69ac8345468b716",
+      "sha256": "3b77acb0ceb0e29a6b815baf52a9dc1c41d188b349811158c108291828a043ff",
       "source_id": "PROJECT-M10"
     },
     {
       "path": "frontend/public/vocal-tract/app.js",
-      "sha256": "396085973fc126731019d001b09a4bd5e2c533a89e1aee2bba08277f7ce6343a",
+      "sha256": "254cdb143500316c9af86e07dffde9aa875ae4392f88abe158b5337ac19bac89",
       "source_id": "PROJECT-M10"
     },
     {
       "path": "frontend/public/vocal-tract/area-view.mjs",
-      "sha256": "6363051e3733b2bbb020049ca68c2be62ebb2dafb6692e74f41b4efe4d1520e8",
-      "source_id": "PROJECT-M10"
-    },
-    {
-      "path": "frontend/public/vocal-tract/articulation.mjs",
-      "sha256": "bbba5c1cfc2f7e1e66568fd9a4eb4222b89970b9cfd347d85791e37d0e9dfaad",
+      "sha256": "a2b4b4bee2712371bcedef1761121d08b1f567e40b8924324e6787614046bcae",
       "source_id": "PROJECT-M10"
     },
     {
@@ -293,13 +281,18 @@
       "source_id": "ASSET-NASAL"
     },
     {
+      "path": "frontend/public/vocal-tract/coarticulation.js",
+      "sha256": "52f121ae3c50dda5d6ff96a308083ec4794e909cabaedaa79f05410645659ff0",
+      "source_id": "PROJECT-M10"
+    },
+    {
       "path": "frontend/public/vocal-tract/controls.mjs",
-      "sha256": "e821a3efb3d9ef5e65915faad933e5fa3cada4b1962427a18ad71cf8ee120617",
+      "sha256": "9e16fa2334d83c2e2e4400c1270958efd2dbcaede4bb2a91be12129412a284a5",
       "source_id": "PROJECT-M10"
     },
     {
       "path": "frontend/public/vocal-tract/default-presets.json",
-      "sha256": "ee929d3e800ff2081c540032852dde4a65364ad3b40ca2d341ad2723d3fe9d69",
+      "sha256": "b70ac577d7f345cdc8b9941be83958c68666ab7fe185bf69d8519a27e75f6801",
       "source_id": "PROJECT-M10"
     },
     {
@@ -308,8 +301,63 @@
       "source_id": "PROJECT-M10"
     },
     {
-      "path": "frontend/public/vocal-tract/features.js",
-      "sha256": "a73a3b19adc97949cb4576a6bb79793cb5d266a11084a777d6cb717e19bdd1c9",
+      "path": "frontend/public/vocal-tract/embed.css",
+      "sha256": "07f876b786fecf93bb0c01c730f2b4ccc07ea9a825600cb9159fa63217cf6c8d",
+      "source_id": "PROJECT-M10"
+    },
+    {
+      "path": "frontend/public/vocal-tract/embed.mjs",
+      "sha256": "2da26b6fc45bebadbf5f59f1940b06e10be693f732d92d3ffaba054f348e2d52",
+      "source_id": "PROJECT-M10"
+    },
+    {
+      "path": "frontend/public/vocal-tract/face-model.mjs",
+      "sha256": "662d68ede4b27b6a00c1270824884df0538abbb1c2bfe7bdd8f169361c177c15",
+      "source_id": "PROJECT-M10"
+    },
+    {
+      "path": "frontend/public/vocal-tract/factory/JD2/ipa.json",
+      "sha256": "19e3292074bc67b6d1a49e7e97f1102d09e6dc200144975e892e3d55659b5bb4",
+      "source_id": "PROJECT-M10"
+    },
+    {
+      "path": "frontend/public/vocal-tract/factory/JD2/pinyin.json",
+      "sha256": "069d46bd317aa052d482aa9a8822a652a4ab3cf4f46aeec9c44139aa531d06ec",
+      "source_id": "PROJECT-M10"
+    },
+    {
+      "path": "frontend/public/vocal-tract/factory/JD2-2D/ipa.json",
+      "sha256": "5cfb24f7012949f886eff23a646454fa2c384b0e5bb36e619388bf54a3ee6080",
+      "source_id": "PROJECT-M10"
+    },
+    {
+      "path": "frontend/public/vocal-tract/factory/JD2-2D/pinyin.json",
+      "sha256": "7e2edec8948872e6d5427d8c45c1e5d91ad758a195d3e26881b56fc50c5094cf",
+      "source_id": "PROJECT-M10"
+    },
+    {
+      "path": "frontend/public/vocal-tract/factory/W02/ipa.json",
+      "sha256": "cfa3ce13908fe5b7eca318ea81a3d2bf34ce69daf95380b33bb3ccd929276ebb",
+      "source_id": "PROJECT-M10"
+    },
+    {
+      "path": "frontend/public/vocal-tract/factory/W02/pinyin.json",
+      "sha256": "b792e792b54b9b1dfb8500eb36eab7d18b76acd4346798c676e166cc622d296a",
+      "source_id": "PROJECT-M10"
+    },
+    {
+      "path": "frontend/public/vocal-tract/factory/W02-2D/ipa.json",
+      "sha256": "30d3803156a236478e303fdf94c1dfbbdcee5e1938a26dbdb76296161069260a",
+      "source_id": "PROJECT-M10"
+    },
+    {
+      "path": "frontend/public/vocal-tract/factory/W02-2D/pinyin.json",
+      "sha256": "4d70ff6ec1bf9e8e6f3c85d51022c8d74c9d18171803120436e0142e6781fb86",
+      "source_id": "PROJECT-M10"
+    },
+    {
+      "path": "frontend/public/vocal-tract/factory-catalog.mjs",
+      "sha256": "24044421662baeca30008885f684e2b06bb14d352d37eaa0547663afb93c4948",
       "source_id": "PROJECT-M10"
     },
     {
@@ -324,7 +372,12 @@
     },
     {
       "path": "frontend/public/vocal-tract/geometry.mjs",
-      "sha256": "4fa29f3ff76dda0cbdf419a19580acbd7c83f828c41f9fb26d51304c914e1ef4",
+      "sha256": "3e22df731771f2d58282233ab25466c3c3cb1e637953a38e488fc851200def7f",
+      "source_id": "PROJECT-M10"
+    },
+    {
+      "path": "frontend/public/vocal-tract/head-model.mjs",
+      "sha256": "3adbb56b88d120e42bf4b00f4fae1ccb7aded41e55b20c1bd6284f708fc4389a",
       "source_id": "PROJECT-M10"
     },
     {
@@ -334,27 +387,27 @@
     },
     {
       "path": "frontend/public/vocal-tract/index.html",
-      "sha256": "134e33b0ca6a3a24bb7bc237b58925a5479d0f157016baf10866ee472f4b16c1",
+      "sha256": "de4ebda3135bc951a3a0ab3c73121734622792d90262a9387675b587695a7c73",
       "source_id": "PROJECT-M10"
     },
     {
-      "path": "frontend/public/vocal-tract/keyframes.js",
-      "sha256": "3249f76ba7f0c0f66f7d80cc713fa61ab2216c82e1276d6a33f56f558bde65db",
+      "path": "frontend/public/vocal-tract/jd2-jaw.mjs",
+      "sha256": "3c9272851d84da91a56e258a842c260f4b4ad7975dad62148f87ce09d6ef734a",
       "source_id": "PROJECT-M10"
     },
     {
       "path": "frontend/public/vocal-tract/layout.js",
-      "sha256": "343c6949a3931b8e2d2f48f59c75a412e9bfd05ac04813efe29176bbb0e12e82",
+      "sha256": "b58afb094fef0686f45dd8905bbf706ede2bf85a5aa1504a11bfe11ac766becf",
       "source_id": "PROJECT-M10"
     },
     {
       "path": "frontend/public/vocal-tract/locales/en.mjs",
-      "sha256": "b25d63f97153c50b1ed021e8232d847d543325a5b5f33f1d604baa89102672a6",
+      "sha256": "01ad1ab58bf56f3f4c869e3ddd158116ba3323a8e3b9f04ed0469e60796e8dd6",
       "source_id": "PROJECT-M10"
     },
     {
       "path": "frontend/public/vocal-tract/locales/ja.mjs",
-      "sha256": "77b95a9ccc1c52700451a7ec21cd2fabb9af46358ebbb69cc2f08e5cac5b1be8",
+      "sha256": "4b043ed8e71f59a75ed4fe67b2f0b90f94e81e8eb7d46b81c2dd6c4ef4d663aa",
       "source_id": "PROJECT-M10"
     },
     {
@@ -364,7 +417,7 @@
     },
     {
       "path": "frontend/public/vocal-tract/locales/zh-CN.mjs",
-      "sha256": "ec3c48257c4049ac096f87ae312f282116629ee698f22674816f8a119b772108",
+      "sha256": "7f2ce8b9da5472a2d74bb77237af4ec5bb4b0cb706e963dafc97bf31f9b45f93",
       "source_id": "PROJECT-M10"
     },
     {
@@ -379,32 +432,32 @@
     },
     {
       "path": "frontend/public/vocal-tract/monitor.js",
-      "sha256": "3026842c349ec92a6c5ab14da64b1a73510c8ca4737f4d5723ab1adcb9a6368b",
+      "sha256": "1bd71f9c3ddf1ad3e1e5e01e086310b6125e0f20e86c42f19388b6b3ff1ad064",
       "source_id": "PROJECT-M10"
     },
     {
-      "path": "frontend/public/vocal-tract/pitch.js",
-      "sha256": "6ca227d53f129fb78328aa253bdd455f2597d663145b9c6acc3773b6c42dcf7b",
+      "path": "frontend/public/vocal-tract/planar-viewer.css",
+      "sha256": "088cec6e5803e1cb33ab6f2fa933723dbc02627f6e1a10b787eecbdb38c787b0",
       "source_id": "PROJECT-M10"
     },
     {
       "path": "frontend/public/vocal-tract/platform.js",
-      "sha256": "e1cab9d8c53152519bb7dc18b14d0cfc955e3f3c7f2a04ea99ff66cd39d4fdc6",
+      "sha256": "47d4bc464ef587c5380c3b341096df4ea70fe35c867dbd2df8a4df0aed76e5fa",
       "source_id": "PROJECT-M10"
     },
     {
       "path": "frontend/public/vocal-tract/presentation-metadata.json",
-      "sha256": "17c57ecacfc37dfe3886921e53496a4b2321e68b00813ca945344aa8a4a26a92",
+      "sha256": "0bf4436c8915b5c8e058345a96101e5703812398da442f8d6def2822d1a882ae",
       "source_id": "PROJECT-M10"
     },
     {
       "path": "frontend/public/vocal-tract/preset-pack.js",
-      "sha256": "3be71fddc71169c82ce2eaf494f875e4cf106f5c07582b496fe8b2aa3276a59a",
+      "sha256": "12bbd06849602066ebfc5232972e7a8f57f7b310e2b4b09336213707d1a9eba6",
       "source_id": "PROJECT-M10"
     },
     {
       "path": "frontend/public/vocal-tract/presets.js",
-      "sha256": "6ecbf3a9cbf65edc5375a66329b467a44d7743805bb63282f91affd314ce2cc8",
+      "sha256": "55cfbee7697f16fbb4177d5f89afc2e0712ed287edb2254c09688af816952dcd",
       "source_id": "PROJECT-M10"
     },
     {
@@ -414,7 +467,7 @@
     },
     {
       "path": "frontend/public/vocal-tract/scene.js",
-      "sha256": "c3b149755fca84a4ad9568e6bc1dbc310e31b4ea14d419d4bd441100ae367606",
+      "sha256": "9b240cb61a52eb14bcb9ca10e5c3014e0fe5f61d903abb503671352133938c62",
       "source_id": "PROJECT-M10"
     },
     {
@@ -423,23 +476,13 @@
       "source_id": "PROJECT-M10"
     },
     {
-      "path": "frontend/public/vocal-tract/sequence-controls.js",
-      "sha256": "0086c809e27a498cf0b03c8c6f8b9e716519d13d17f3731769d1c44cf1b27e05",
-      "source_id": "PROJECT-M10"
-    },
-    {
-      "path": "frontend/public/vocal-tract/sequence-import.mjs",
-      "sha256": "1907d049e52b5b8a264b9f295cad7322d2cf4735f68402b0540cd46c9e492686",
-      "source_id": "PROJECT-M10"
-    },
-    {
-      "path": "frontend/public/vocal-tract/stop-editor.js",
-      "sha256": "cc4c858bced2e7c94b6cfab5e66f36a11d01efe73e54f93329c87931e66dadde",
+      "path": "frontend/public/vocal-tract/stage-reference.mjs",
+      "sha256": "d32307797b9c0b8e117f5ac356774c47cfb500783109647ced88510f32bd8117",
       "source_id": "PROJECT-M10"
     },
     {
       "path": "frontend/public/vocal-tract/styles.css",
-      "sha256": "c29897860c0edb277b5629b6664713fda16a4abae933fd17e234b20e5bc20d87",
+      "sha256": "e0da1cc0c2cfd8f9f980f18bad8da0ddbb90f56b51385148499cd0f72baa78cc",
       "source_id": "PROJECT-M10"
     },
     {
@@ -454,7 +497,7 @@
     },
     {
       "path": "frontend/public/vocal-tract/v3.css",
-      "sha256": "7d664307972a78ccc6b55579b2cf233bbba7d074a8675c5b9a9be62cee7ebae9",
+      "sha256": "cca1d63e007028545685222e518ea3d0c5778dc704d6801e6548db1e469a435f",
       "source_id": "PROJECT-M10"
     },
     {
@@ -478,23 +521,18 @@
       "source_id": "SRC-THREE"
     },
     {
-      "path": "frontend/public/vocal-tract/video-timeline.mjs",
-      "sha256": "e74f208eb4cede8ee754303acd870c5959b8b9c03cba5f667fc481811c143485",
-      "source_id": "PROJECT-M10"
-    },
-    {
-      "path": "frontend/public/vocal-tract/video.js",
-      "sha256": "a5d733bb4ba6e78d56a56ec9f2d711c687b403aa00f9d6a3cd9a2fafe9afe5e9",
-      "source_id": "PROJECT-M10"
-    },
-    {
       "path": "frontend/public/vocal-tract/viewer.js",
       "sha256": "e50b83cc2d8dd3fbf1a7c848eb740cf04e1bccf34c55b64e5affa255bc410af6",
       "source_id": "PROJECT-M10"
     },
     {
+      "path": "frontend/public/vocal-tract/vowel-space.mjs",
+      "sha256": "da10ca1c7f1e2c687ce82327e56d458101aea3f14d9f8dbcb599261697dac18b",
+      "source_id": "PROJECT-M10"
+    },
+    {
       "path": "resources/vocal_tract/bundle-manifest.json",
-      "sha256": "f08378da7efb2fb5560903021d452da4b9a54b3ad13c5bce7c9c7f4c3de7e7d1",
+      "sha256": "b67c5ba11096cb81564d892ff386754c95fdd5c0a6f74f9a8968eb3f7194c859",
       "source_id": "SRC-VTL"
     },
     {
@@ -531,6 +569,21 @@
       "path": "resources/vocal_tract/native/M01.speaker",
       "sha256": "438ef8970384444464ddc0ccb82e349323583ab8f87eea70ba227144c8d665c8",
       "source_id": "SRC-VTL"
+    },
+    {
+      "path": "resources/vocal_tract/native/mandarin-pinyin.json",
+      "sha256": "f5b410e4c7cceef1ea1bb5839f9332663c1f615e202a7550759984352a506210",
+      "source_id": "PROJECT-M10"
+    },
+    {
+      "path": "resources/vocal_tract/native/sentence-grid-JD2.npz",
+      "sha256": "d59869580d80cffe0ea0cd77a935a72c126f045b4ae47842f19bc5bbefdc3696",
+      "source_id": "PROJECT-M10"
+    },
+    {
+      "path": "resources/vocal_tract/native/sentence-grid-W02.npz",
+      "sha256": "3262e7e5b5c6a784189182d0da4a5c1e1e96c6898d731ff8a917693d978f4936",
+      "source_id": "PROJECT-M10"
     },
     {
       "path": "resources/vocal_tract/native/VocalTractLabAnalysis.dll",
@@ -644,13 +697,18 @@
     },
     {
       "path": "resources/vocal_tract/THIRD_PARTY_NOTICES.md",
-      "sha256": "a7be21c67a784816b1650c0e17acc4c2b32a95486182979a17a702f9f7458c1f",
+      "sha256": "b9a1045bb5117f338b29d214851f3e7515df73403a9897b1f172088a22c04360",
       "source_id": "SRC-VTL"
     },
     {
       "path": "resources/vocal_tract/VTL-LICENSE.txt",
       "sha256": "230184f60bae2feaf244f10a8bac053c8ff33a183bcc365b4d8b876d2b7f4809",
       "source_id": "SRC-VTL"
+    },
+    {
+      "path": "frontend/public/licenses/CMUdict-LICENSE.txt",
+      "sha256": "bd4ce8e44170a5f9f481310ca85c51de3c4f851a65e679b40e603b143bd3542a",
+      "source_id": "DATA-CMUDICT"
     }
   ],
   "generated_resources": [
@@ -659,6 +717,12 @@
       "kind": "manual-reader",
       "source_project": "manual",
       "distribution": "software"
+    },
+    {
+      "kind": "ipa-reference-recordings",
+      "path": "frontend/public/ipa-reference-media",
+      "source_id": "VOXFIGURA-IPA-RECORDINGS",
+      "lock": "contracts/ipa-reference-snapshot.json"
     }
   ]
 }

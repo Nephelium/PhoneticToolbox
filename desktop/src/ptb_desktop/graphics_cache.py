@@ -1,6 +1,5 @@
 """Explicit shader-cache cleanup after shared browser profiles stop using it."""
 import json
-from . import cache_location as location
 from .platform_paths import user_data_root, windows_workbench_storage
 from .startup_cache import FileLock, active_leases, atomic_json, lease, plain, remove_owned
 

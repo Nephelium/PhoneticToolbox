@@ -1,7 +1,8 @@
 /** Public, device-local notices. No account, project, telemetry or upload data. */
 export const announcementsUrl='https://www.phonetictoolbox.com/announcements/v1.json';
 export type AnnouncementPlatform='windows'|'macos'|'linux'|'web';
-export interface Announcement {id:string;title:string;body:string;publishedAt:string;expiresAt?:string;minVersion?:string;maxVersion?:string;platforms?:AnnouncementPlatform[];action?:{label:string;url:string}}
+export interface AnnouncementImage {src:string;alt:string}
+export interface Announcement {id:string;title:string;body:string;publishedAt:string;expiresAt?:string;minVersion?:string;maxVersion?:string;platforms?:AnnouncementPlatform[];action?:{label:string;url:string};images?:AnnouncementImage[]}
 export interface AnnouncementManifest {schema:'ptb-announcements/1';items:Announcement[]}
 const limit=65_536,seenKey='ptb.v3.announcements.seen.v1',cacheKey='ptb.v3.announcements.feed.v1',leaseKey='ptb.v3.announcements.presenting.v1';
 const idPattern=/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/;
@@ -20,6 +21,14 @@ export function announcementActionUrl(value:unknown):string|undefined {
   return url.href;
  }catch{return;}
 }
+export function announcementImageUrl(value:unknown):string|undefined {
+ const href=announcementActionUrl(value);
+ if(!href)return;
+ try{const url=new URL(href);
+  if(url.hash||!/\.(?:webp|png|jpg)$/i.test(decodeURIComponent(url.pathname)))return;
+  return url.href;
+ }catch{return;}
+}
 export function parseAnnouncements(value:unknown):AnnouncementManifest {
  if(!object(value)||value.schema!=='ptb-announcements/1'||!Array.isArray(value.items)||value.items.length>20)throw Error('Invalid announcements manifest');
  const ids=new Set<string>(),items:Announcement[]=[];
@@ -31,6 +40,14 @@ export function parseAnnouncements(value:unknown):AnnouncementManifest {
   if(item.minVersion&&item.maxVersion&&compareAnnouncementVersions(item.minVersion,item.maxVersion)>0)throw Error('Invalid announcement version range');
   if(raw.platforms!==undefined){if(!Array.isArray(raw.platforms)||!raw.platforms.length||raw.platforms.length>4||raw.platforms.some(p=>!['windows','macos','linux','web'].includes(p))||new Set(raw.platforms).size!==raw.platforms.length)throw Error('Invalid announcement platforms');item.platforms=[...raw.platforms];}
   if(raw.action!==undefined){if(!object(raw.action)||!text(raw.action.label,80))throw Error('Invalid announcement action');const url=announcementActionUrl(raw.action.url);if(!url)throw Error('Invalid announcement URL');item.action={label:raw.action.label as string,url};}
+  if(raw.images!==undefined){
+   if(!Array.isArray(raw.images)||!raw.images.length||raw.images.length>4)throw Error('Invalid announcement images');
+   item.images=raw.images.map(entry=>{
+    if(!object(entry)||!text(entry.alt,160))throw Error('Invalid announcement image metadata');
+    const src=announcementImageUrl(entry.src);if(!src)throw Error('Invalid announcement image URL');
+    return {src,alt:entry.alt as string};
+   });
+  }
   items.push(item);
  }
  return {schema:'ptb-announcements/1',items};
@@ -83,7 +100,7 @@ export class AnnouncementService {
   const raw=new Uint8Array(size);let offset=0;for(const part of chunks){raw.set(part,offset);offset+=part.byteLength;}
   return parseAnnouncements(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw)));
  }
- acknowledge(ids:string[]){for(const id of ids)if(idPattern.test(id))this.seen.add(id);this.readSeen();this.persistSeen();if(this.claimed&&ids.includes(this.claimed))this.release();this.notify();}
+ acknowledge(ids:string[]){for(const id of ids)if(idPattern.test(id))this.seen.add(id);this.readSeen();const saved=this.persistSeen();if(this.claimed&&ids.includes(this.claimed))this.release();this.notify();return saved;}
  private acquireLease(){
   const raw=this.read(leaseKey);try{const lease=raw?JSON.parse(raw):null;if(lease&&lease.owner!==this.owner&&typeof lease.until==='number'&&lease.until>this.now()&&lease.until<this.now()+60_000)return false;}catch{}
   if(!this.write(leaseKey,JSON.stringify({owner:this.owner,until:this.now()+15_000}))){this.persistenceAvailable=false;this.notify();return false;}

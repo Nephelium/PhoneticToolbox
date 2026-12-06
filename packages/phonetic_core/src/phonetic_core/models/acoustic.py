@@ -1,6 +1,6 @@
 # M01-B source_ids: SRC-PRAAT, SRC-VOICESAUCE; migration evidence: docs/modules/evidence/M01-core-migration.json
 from dataclasses import dataclass, field
-from typing import Dict, Optional, List, TYPE_CHECKING
+from typing import Dict, Optional, TYPE_CHECKING
 import numpy as np
 if TYPE_CHECKING:
     import pandas as pd
@@ -51,7 +51,7 @@ class AcousticConfig:
             if isinstance(self.selected_parameter_keys,str): raise ValueError('selection must be a sequence')
             from ..acoustic.catalog import PARAMETER_MAPPING
             keys=tuple(self.selected_parameter_keys)
-            if any(k not in PARAMETER_MAPPING and k not in ('Energy','SOE_pF0','SOE_rF0') for k in keys):
+            if any(k not in PARAMETER_MAPPING and k not in ('Energy', 'SOE_pF0', 'SOE_rF0', 'SOE_sF0') for k in keys):
                 raise ValueError('unknown parameter key')
             object.__setattr__(self,'selected_parameter_keys',keys)
 
@@ -97,7 +97,7 @@ class AnalysisResult:
     sampling_rate: int = 16000
     backend_events: list[dict] = field(default_factory=list)
     config_snapshot: dict = field(default_factory=dict)
-    computation_revision: str = 'acoustic/3'
+    computation_revision: str = 'acoustic/4'
 
     def to_dataframe(self) -> 'pd.DataFrame':
         """Convert result to pandas DataFrame"""

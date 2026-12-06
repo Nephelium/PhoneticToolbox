@@ -2,7 +2,7 @@
 import {uiErrorMessage as displayErrorValue} from '../module-localization.ts';
 import {localized} from '../module-localization.ts';
 import {tr,message as localizedMessage,messageRef} from '../../i18n/index.ts';
-import {useWebSettings,settingsFields} from '../../state/web-settings.ts';
+import {useWebSettings,settingsFields,applyingWebSettings} from '../../state/web-settings.ts';
 import AppIcon from '../../components/AppIcon.vue';
 import {vResizablePanels} from '../../layout/resizablePanels.ts';
 import {computed,nextTick,onBeforeUnmount,onMounted,reactive,ref,shallowRef,watch} from 'vue';
@@ -14,10 +14,11 @@ import FontFamilySelect from '../../components/FontFamilySelect.vue';
 import ModalDialog from '../../components/ModalDialog.vue';
 import {candidates,quoteFamily,validFamily} from '../../design/fonts.ts';
 import {desktopFontFamilies} from '../../platform/desktop.ts';
+import {copyText} from '../../platform/clipboard.ts';
 import {host} from '../../state/workspace.ts';
 import type {MandarinIpaExportSnapshot} from './export.ts';
 import PngExportDialog from './PngExportDialog.vue';
-import {autoErhuaPairs,convertText,createPageDraft,effectiveIpaSize,moveErhuaPairs,moveVariantChoices,restoreDraft,restoreTableDraft,snapshotDraft,standards,variantKey,variantsFor,type MappedToken} from './state.ts';
+import {autoErhuaPairs,convertText,copyOutput,createPageDraft,effectiveIpaSize,moveErhuaPairs,moveVariantChoices,restoreDraft,restoreTableDraft,snapshotDraft,standards,variantKey,variantsFor,type MappedToken} from './state.ts';
 import {isUnt} from './unt.ts';
 import {resultMetrics} from './layout.ts';
 import CustomTableImport from './CustomTableImport.vue';
@@ -89,7 +90,23 @@ function standardLabel(value:string){return tr(standardKeys[value]??'modules.man
 const standardKeys:Record<string,string>={"Standard Chinese (Beijing)严": "modules.mandarin-ipa.text.338898d4c079", "胡裕树《现代汉语》": "modules.mandarin-ipa.text.bbd94b1a8792", "黄伯荣、廖序东《现代汉语》": "modules.mandarin-ipa.text.ffd92bff3ca6", "钱乃荣《现代汉语》": "modules.mandarin-ipa.text.12dc3c155c74", "吴宗济": "modules.mandarin-ipa.text.c8591479f203", "赵元任《汉语口语语法》": "modules.mandarin-ipa.text.35c4e10d6d24", "《汉语方音字汇》": "modules.mandarin-ipa.text.e82f3449d03f", "UntPhesoca宽": "modules.mandarin-ipa.text.80c37b8ec983", "UntPhesoca严": "modules.mandarin-ipa.text.50befcde04d0", "汉语拼音": "modules.mandarin-ipa.text.e10b52fff358"};
 const fontLabels=localized(()=>({SimSun:tr('modules.mandarin-ipa.text.bcce34b035bf'),KaiTi:tr('modules.mandarin-ipa.text.bba1d7806df9'),FangSong:tr('modules.mandarin-ipa.text.0e8f151436f2'),'Microsoft YaHei':tr('modules.mandarin-ipa.text.f18e498de92f')}));
 onMounted(async()=>{readThemeColors();themeObserver=new MutationObserver(()=>{readThemeColors();scheduleCellMeasure();});themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-palette','style']});if(desktopFontFamilies)try{installedFonts.value=[...new Set((await desktopFontFamilies()).map(name=>name.trim()).filter(name=>name&&validFamily(name)))];}catch{/* Common names and custom input remain available. */}});
-const dirty=ref(false),error=messageRef(),exporting=ref(false),outputArea=ref<HTMLElement>(),activeVariant=ref<{char:string;index:number}|null>(null);
+const dirty=ref(false),error=messageRef(),exporting=ref(false),copied=ref(false),copyStatus=messageRef(),outputArea=ref<HTMLElement>(),activeVariant=ref<{char:string;index:number}|null>(null);
+let copyTimer:ReturnType<typeof setTimeout>|undefined;
+function resetCopyFeedback(){clearTimeout(copyTimer);copyTimer=undefined;copied.value=false;copyStatus.value='';}
+async function copyResult(){
+  const text=copyOutput(tokens.value);
+  if(!draft.text.trim()||!text)return;
+  error.value='';
+  try{
+    await copyText(text);
+    copied.value=true;copyStatus.value=localizedMessage('modules.mandarin-ipa.copy.copiedStatus');
+    clearTimeout(copyTimer);
+    copyTimer=setTimeout(()=>{copied.value=false;copyStatus.value='';copyTimer=undefined;},2000);
+  }catch(cause){
+    resetCopyFeedback();
+    error.value=displayErrorValue(cause);
+  }
+}
 const tokens=computed(()=>convertText(draft.text,draft.standard,draft.selectedVariants,draft.showTone,draft.erhuaPairs,customTable.value));
 const paragraphs=computed(()=>{
   const rows:ConversionToken[][]=[[]];
@@ -99,6 +116,7 @@ const paragraphs=computed(()=>{
 const cellWidth=ref(0),metrics=computed(()=>resultMetrics(draft));
 let measureFrame=0,outputResize:ResizeObserver|undefined;
 function measureCells(){
+  if(!draft.equalWidth)return;
   const area=outputArea.value;if(!area)return;
   const zoom=area.getBoundingClientRect().width/area.offsetWidth||1;
   let width=0;
@@ -110,7 +128,7 @@ function measureCells(){
   cellWidth.value=Math.ceil(width);
 }
 function scheduleCellMeasure(){cancelAnimationFrame(measureFrame);measureFrame=requestAnimationFrame(measureCells);}
-watch(()=>[tokens.value,draft.display,draft.hanziSize,draft.ipaSize,draft.ipaSizeUserSet,draft.bold,draft.italic,draft.hanziFont,draft.equalWidth],scheduleCellMeasure,{flush:'post'});
+watch(()=>[tokens.value,draft.display,draft.hanziSize,draft.ipaSize,draft.ipaSizeUserSet,draft.bold,draft.italic,draft.hanziFont,draft.equalWidth],()=>{if(draft.equalWidth)scheduleCellMeasure();},{flush:'post'});
 onMounted(()=>{
   outputResize=new ResizeObserver(scheduleCellMeasure);if(outputArea.value)outputResize.observe(outputArea.value);
   document.fonts.addEventListener('loadingdone',scheduleCellMeasure);
@@ -124,7 +142,7 @@ const options=computed(()=>selectedToken.value?variantsFor(selectedToken.value,d
 const outputStyle=computed(()=>({'--m13-hanzi-size':draft.hanziSize+'px','--m13-ipa-size':effectiveIpaSize(draft)+'px','--m13-gap':draft.gap+'px','--m13-row-gap':metrics.value.rowGap+'px','--m13-unit-height':metrics.value.unitHeight+'px','--m13-cell-width':draft.equalWidth&&cellWidth.value?cellWidth.value+'px':'auto','--m13-ipa-color':draft.ipaColor||'var(--accent)','--m13-hanzi-color':draft.hanziColor||'var(--text)','--m13-hanzi-font':draft.hanziFont&&validFamily(draft.hanziFont)?quoteFamily(draft.hanziFont)+', var(--font)':'var(--font)'}));
 const hanziStyle=computed(()=>({fontSize:draft.hanziSize+'px',fontWeight:draft.bold?'700':'400',fontStyle:draft.italic?'italic':'normal',textDecoration:draft.underline?'underline':'none'}));
 
-watch(draft,()=>{if(!restoringTableSelection)dirty.value=true;error.value='';},{deep:true,flush:'sync'});
+watch(draft,()=>{if(!restoringTableSelection&&!applyingWebSettings(props.stateKey))dirty.value=true;error.value='';},{deep:true,flush:'sync'});
 watch(dirty,value=>emit('dirty',value),{immediate:true});
 watch(()=>draft.text,(next,previous)=>{draft.selectedVariants=moveVariantChoices(previous,next,draft.selectedVariants);draft.erhuaPairs=moveErhuaPairs(previous,next,draft.erhuaPairs);},{flush:'sync'});
 const variantPanel=ref<HTMLElement>(),variantPosition=ref({left:'0px',top:'0px',visibility:'hidden' as 'hidden'|'visible'});
@@ -175,7 +193,8 @@ function toggleErhua(token:MappedToken){
 }
 function splitAllErhua(){draft.erhuaPairs={};closeVariants();}
 watch(()=>[draft.text,draft.layout,draft.display,draft.standard],()=>closeVariants());
-onBeforeUnmount(()=>{closeVariants();themeObserver?.disconnect();outputResize?.disconnect();cancelAnimationFrame(measureFrame);document.fonts.removeEventListener('loadingdone',scheduleCellMeasure);});
+watch(tokens,resetCopyFeedback);
+onBeforeUnmount(()=>{resetCopyFeedback();closeVariants();themeObserver?.disconnect();outputResize?.disconnect();cancelAnimationFrame(measureFrame);document.fonts.removeEventListener('loadingdone',scheduleCellMeasure);});
 function save(){const snapshot=snapshotDraft(draft),ok=host.projects.write(draftKey.value,snapshot);if(ok){saved.value=snapshot;dirty.value=false;error.value='';}else error.value=localizedMessage('modules.mandarin-ipa.text.5685e059e8d0');return ok;}
 async function loadSaved(){if(dirty.value||!canRestore.value)return;const restored=restoreTableDraft(saved.value,library.value,draft.standard);delete draft.tableRevision;Object.assign(draft,restored.draft);await nextTick();dirty.value=!!restored.notice;tableNotice.value=restored.notice;error.value='';}
 function exportImage(){
@@ -234,6 +253,10 @@ useWebSettings(props.stateKey,{standard:accountStandard,...settingsFields(draft,
     </ModuleSection>
 
     <ModuleSection class="m13-result-section" :label="tr('modules.mandarin-ipa.text.54a8366124bb')" :title="tr('modules.mandarin-ipa.text.54a8366124bb')">
+      <template #actions>
+        <span class="visually-hidden" role="status" aria-live="polite">{{copyStatus}}</span>
+        <button type="button" class="m13-copy-button" :disabled="!draft.text.trim()" @click="copyResult">{{copied?tr('modules.mandarin-ipa.copy.copied'):tr('modules.mandarin-ipa.copy.action')}}</button>
+      </template>
       <div ref="outputArea" class="m13-output" :class="{'m13-paired':draft.display==='paired'}" :style="outputStyle" :data-standard="draft.standard">
         <ModuleStatus v-if="!draft.text.trim()" kind="empty" :message="tr('modules.mandarin-ipa.text.0e330468bc1e')"/>
         <template v-else><div v-for="(paragraph,index) in paragraphs" :key="index" class="m13-paragraph">
@@ -279,6 +302,15 @@ useWebSettings(props.stateKey,{standard:accountStandard,...settingsFields(draft,
 .mandarin-ipa-page{height:100%;overflow:auto}.m13-local-note{color:var(--muted);font-size:var(--support-size)}
 .m13-workspace{display:grid;grid-template-columns:var(--panel-right,300px) var(--panel-left,300px) minmax(240px,1fr);grid-template-areas:'settings input result';gap:var(--module-gap);align-items:stretch;min-height:0}.m13-input-section{grid-area:input}.m13-result-section{grid-area:result}.m13-settings-section{grid-area:settings}.m13-workspace.m13-workspace-stacked{grid-template-columns:var(--panel-right,300px) minmax(320px,1fr);grid-template-areas:'settings input' 'settings result'}.m13-workspace-stacked .m13-input-section textarea{min-height:180px}.m13-workspace-stacked .m13-output{min-height:260px}.m13-local-note{margin:10px 0 14px}
 .m13-input-section,.m13-result-section,.m13-settings-section{display:flex;flex-direction:column}.m13-input-section textarea{flex:1;width:100%;min-height:360px;resize:vertical;padding:12px;border:1px solid var(--border);border-radius:6px;background:var(--panel);color:var(--text);font:2rem/1.8 var(--font);overflow-wrap:anywhere}.m13-count{color:var(--muted);font-size:var(--support-size);text-align:right;white-space:nowrap}
+.m13-input-section :deep(.module-section-heading),
+.m13-result-section :deep(.module-section-heading){
+  min-height:28px;
+}
+.m13-copy-button{
+  min-height:28px;
+  padding:3px 10px;
+  font-size:var(--support-size);
+}
 .m13-output{flex:1;min-height:360px;padding:16px;border:1px solid var(--border);border-radius:6px;background:var(--app);color:var(--text);overflow:auto}
 .m13-output :deep(.module-status-empty){font:2rem/1.8 var(--font)}
 .m13-output :deep(.module-status-empty p){font:inherit}

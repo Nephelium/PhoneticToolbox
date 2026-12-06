@@ -13,6 +13,7 @@ export interface LipPort {
  load?(id:string):Promise<LipResult>;
  replay?(result:LipResult,start:number):Promise<{rows:LipRow[];complete:boolean}>;
  inspectRecording?(blob:Blob):Promise<Record<string,any>>;
+ denoiseRecording?(blob:Blob,method:'spectral'|'dpdfnet',strength?:number):Promise<{blob:Blob;inspection:Record<string,any>}>;
  audioPreview?(result:LipResult):Promise<Record<string,any>>;
  saveRecording?(name:string,blob:Blob,metadata:Blob):Promise<{saved:boolean;recording?:Record<string,any>}>;
  analyzeRecording?(token:string,config:OfflineConfig,signal:AbortSignal,progress:(s:string|MessageDescriptor)=>void):Promise<LipResult>;

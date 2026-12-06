@@ -111,6 +111,9 @@ def pack(analysis, output, runtime_archive=None, application_native=False):
             output.mkdir(parents=True, exist_ok=False)
             print('Host archive cache changed; rebuilding from current native inputs.', flush=True)
         else:
+            from lossless_xz import repack
+            metadata = repack(archive, metadata, cache_root=output.parent.parent / 'cache/lossless-xz')
+            descriptor.write_text(json.dumps(metadata, indent=2) + '\n', 'utf8')
             if previous != contents:
                 # shared_manifest already checked the new scientific archive
                 # and matched each shared file by exact size/hash. The actual
@@ -126,7 +129,8 @@ def pack(analysis, output, runtime_archive=None, application_native=False):
                 print('Host archive bytes unchanged; verified cache rebound to the current scientific manifest.', flush=True)
             analysis.datas = retained_data + [(path.name, str(path), 'DATA') for path in (archive, manifest, descriptor)]
             return
-    with tarfile.open(archive, 'w:xz', preset=9) as stream:
+    from lossless_xz import PROFILE, tar_writer
+    with tar_writer(archive) as stream:
         for name in sorted(files, key=lambda n: (files[n]['sha256'], n)):
             if name in shared:
                 continue
@@ -136,6 +140,7 @@ def pack(analysis, output, runtime_archive=None, application_native=False):
                 stream.addfile(info, content)
     manifest.write_text(json.dumps(contents, indent=2) + '\n', 'utf8')
     descriptor.write_text(json.dumps(dict(schema=schema, size=archive.stat().st_size,
+                         compression=PROFILE,
                          sha256=digest(archive), manifestSha256=digest(manifest),
                          expandedBytes=sum(row['size'] for row in files.values()), files=len(files),
                          sharedFiles=len(shared), sharedBytes=sum(records[n]['size'] for n in shared)), indent=2) + '\n', 'utf8')

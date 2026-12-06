@@ -79,7 +79,7 @@ def verify(config, out):
         worker = subprocess.Popen([sys.executable, '-m', 'ptb_worker.cli'], stdin=subprocess.PIPE,
                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
                                   encoding='utf-8', creationflags=HIDDEN)
-        worker.stdin.write(json.dumps(options | dict(kind='postgres', reaper_binary=str(ROOT / 'phonetic_toolbox/core/acoustic/reaper.exe'))) + '\n')
+        worker.stdin.write(json.dumps(options | dict(kind='postgres', reaper_binary=str(ROOT / 'resources/research/reaper.exe'))) + '\n')
         worker.stdin.flush()
         assert json.loads(worker.stdout.readline()) == {'ready': True}
         runtime = Path.home() / '.cache/codex-runtimes/codex-primary-runtime/dependencies/node'

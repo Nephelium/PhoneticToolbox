@@ -4,6 +4,8 @@
 
 ## 专题决策
 
+- [M01：数字零窗的谱测量与结果版本](ADR-M01-zero-spectrum.md)
+
 - [M12：切换保存与标注历史](ADR-M12-edit-history.md)
 - [M12：参考标注按时间交集复用与音频首尾定界](ADR-M12-reference-overlap.md)
 
@@ -40,6 +42,7 @@
 - [M10-R13 圆弧与组织连接](ADR-M10-R13.md)
 - [ADR-M10-R14 舌体厚度、表面控制与 257 截面](ADR-M10-R14.md)
 - [M10 可选采样、静音动程与 MP4](ADR-M10-sampling-and-video.md)
+- [M10 声源预设统一到 VTL speaker 形状，基频抖动改接 flutter](ADR-M10-vtl-source-presets.md)
 - [ADR-M10-R6 音标索引的本机构形库](ADR-M10-R6.md)
 - [ADR-M11-001：可选运行时、旧运行适配故障与准入](ADR-M11-001.md)
 - [ADR-M11-R1：显式转写来源与 CPU 运行开销](ADR-M11-R1.md)
@@ -62,6 +65,7 @@
 - [Preview 1 单文件与必要运行时](ADR-Preview1-compact-packaging.md)
 - [Preview 1 Windows 包装与独立科学环境](ADR-Preview1-packaging.md)
 - [开发源码统一绑定与发行快照](ADR-source-entry-and-snapshot.md)
+- [五项科研算法语义与口径修订（2026-12-05）](ADR-20261205-scientific-semantics-revisions.md)
 
 ## 早期汇总
 

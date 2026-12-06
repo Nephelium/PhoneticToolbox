@@ -1,16 +1,11 @@
 <script setup lang="ts">
-import {uiError,uiErrorMessage} from '../module-localization.ts';
-import {uiMessage,joinMessages} from '../module-localization.ts';
-import {tr,messageRef,messageText,type MessageDescriptor} from '../../i18n/index.ts';
+import {uiError,uiErrorMessage as uem,uiMessage as msg,joinMessages} from '../module-localization.ts';
+import {tr,messageRef,messageText} from '../../i18n/index.ts';
 import {useMediaAudition} from '../../state/media-audition.ts';
 import {useWebSettings,settingsFields} from '../../state/web-settings.ts';
 import AppIcon from '../../components/AppIcon.vue';
-import ModuleWorkbench from '../../components/ModuleWorkbench.vue';
+import {ModuleWorkbench,ModuleToolbar,ModuleFrame,ModuleSection,ModuleStatus,ModalDialog,OffsetDialog} from './lip-imports.ts';
 import {computed,onMounted,onUnmounted,ref,shallowRef,watch,nextTick,markRaw} from 'vue';
-import ModuleToolbar from '../../components/ModuleToolbar.vue';
-import ModuleFrame from '../../components/ModuleFrame.vue';
-import ModuleSection from '../../components/ModuleSection.vue';
-import ModuleStatus from '../../components/ModuleStatus.vue';
 import {LipCapture,type CaptureSettings} from './capture.ts';
 import {drawLegacyOverlay,faceBounds,fitFace} from './overlay.ts';
 import {isLoopback} from './audio-input.ts';
@@ -20,10 +15,9 @@ import type {LipPort,LipResult,LipRow} from './port.ts';
 import {unavailableLipPort} from '../../platform/m05.ts';
 import resources from '../../../../resources/m05/resources.json';
 import {LipReplay} from './replay.ts';
-import ModalDialog from '../../components/ModalDialog.vue';
-import OffsetDialog from './OffsetDialog.vue';
 import {waveformEnvelope,type AlignmentWaveform} from './alignment.ts';
 import {claimCapture,releaseCapture} from '../../platform/capture-lease.ts';
+import {MEDIA_ACCEPT,useLipMediaTools,lipCurvePath,buildLipCaptureMetadata} from './denoise.ts';
 const props=defineProps<{stateKey?:string;active?:boolean;port?:LipPort}>();
 const emit=defineEmits<{references:[];dirty:[boolean]}>();
 const video=ref<HTMLVideoElement|null>(null),canvas=ref<HTMLCanvasElement|null>(null),revision=ref(0);
@@ -36,7 +30,8 @@ const localSaved=ref(false),confirmDiscard=ref(false),resultDirty=ref(false);
 const saveDialog=ref(false),saveVideo=ref(true),saveAnimation=ref(true),offsetDialog=ref(false),offsetPreview=ref<number|null>(null),alignmentError=messageRef(''),alignmentLoading=ref(false),waveform=shallowRef<AlignmentWaveform|null>(null),inspection=shallowRef<Record<string,any>>(),captureOffset=ref(0);
 let saveDecision:((value:boolean)=>void)|undefined,canvasObserver:ResizeObserver|undefined;
 const effectiveOffset=computed(()=>offsetPreview.value??offset.value);
-const recordingUrl=ref('');
+const recordingUrl=ref(''),autoDenoise=ref(false),denoiseMethod=ref<'spectral'|'dpdfnet'>('spectral'),denoising=ref(false),isDenoised=ref(false),dropActive=ref(false);
+let rawBlob:Blob|undefined,currBlob:Blob|undefined,tools:ReturnType<typeof useLipMediaTools>|undefined;
 function clearRecordingUrl(){if(recordingUrl.value)URL.revokeObjectURL(recordingUrl.value);recordingUrl.value='';}
 const mediaFailure=ref(false),offsets=ref<Record<string,number>>({});let restoringOffset=false;
 const replayVideo=ref<HTMLVideoElement|null>(null),sourceUrls=ref<Record<string,string>>({});const unsaved=new Set<string>();
@@ -47,9 +42,11 @@ let capture:LipCapture|undefined,abort:AbortController|undefined,replayTimer=0,r
 let replayStore:LipReplay|undefined,disposed=false,historySourceId='';
 const replayRow=shallowRef<LipRow>(),exportInfo=ref<Record<string,any>>();
 const cloudOptIn=ref(false),history=ref<{id:string;name:string}[]>([]),historyId=ref('');
-async function refreshHistory(){try{const stored=await port.value.history?.()??[];const current=results.value.map(r=>({id:r.id,name:r.name}));history.value=[...current.slice().reverse(),...stored.filter(h=>!current.some(r=>r.id===h.id))];if(!history.value.some(h=>h.id===historyId.value))historyId.value=history.value[0]?.id??'';}catch(e){error.value=uiErrorMessage(e);}}
-async function loadHistory(){if(!historyId.value||!port.value.load||busy.value||recording.value)return;const old=results.value.findIndex(r=>r.id===historyId.value);if(old>=0){selection.value=old;batchIds.value=[historyId.value];return;}if(results.value.length>=100){error.value=uiMessage('modules.lip-extraction.this_page_retains_up_to_100_results_save_and');return;}busy.value=true;try{const result=await port.value.load(historyId.value);if(disposed)return;results.value.forEach(r=>r.rows=[]);result.rows=markRaw(result.rows);results.value.push(result);selection.value=results.value.length-1;batchIds.value=[result.id];}catch(e){error.value=uiErrorMessage(e);}finally{busy.value=false;}}
+async function refreshHistory(){try{const stored=await port.value.history?.()??[];const current=results.value.map(r=>({id:r.id,name:r.name}));history.value=[...current.slice().reverse(),...stored.filter(h=>!current.some(r=>r.id===h.id))];if(!history.value.some(h=>h.id===historyId.value))historyId.value=history.value[0]?.id??'';}catch(e){error.value=uem(e);}}
+async function loadHistory(){if(!historyId.value||!port.value.load||busy.value||recording.value)return;const old=results.value.findIndex(r=>r.id===historyId.value);if(old>=0){selection.value=old;batchIds.value=[historyId.value];return;}if(results.value.length>=100){error.value=msg('modules.lip-extraction.this_page_retains_up_to_100_results_save_and');return;}busy.value=true;try{const result=await port.value.load(historyId.value);if(disposed)return;results.value.forEach(r=>r.rows=[]);result.rows=markRaw(result.rows);results.value.push(result);selection.value=results.value.length-1;batchIds.value=[result.id];}catch(e){error.value=uem(e);}finally{busy.value=false;}}
 const port=computed(()=>props.port??unavailableLipPort),state=computed(()=>{revision.value;return capture?{...capture.state,stats:{...capture.state.stats}}:undefined;}),recording=computed(()=>!!state.value&&['opening','previewing','recording','stopping','finalizing'].includes(state.value.phase));
+const getTools=()=>tools??=useLipMediaTools({error,notice,progress,busy,recording,mode,files,inspection,waveform,recordingUrl,port,isDisposed:()=>disposed,captureBlob:()=>capture?.blob(),decodeWaveform,setupCaptureReplay,clearRecordingUrl,autoDenoise,denoiseMethod,denoising,isDenoised,dropActive,getRaw:()=>rawBlob,setRaw:b=>{rawBlob=b;},getCurr:()=>currBlob,setCurr:b=>{currBlob=b;}});
+const denoiseCurrentRecording=(f=false)=>getTools().denoiseCurrentRecording(f),restoreOriginalRecording=()=>getTools().restoreOriginalRecording(),choose=(e:Event)=>getTools().choose(e),dropOfflineFiles=(e:DragEvent)=>getTools().dropOfflineFiles(e),activeBlob=()=>currBlob??capture?.blob();
 const canAnalyze=computed(()=>port.value.available&&(port.value.kind==='desktop'||cloudOptIn.value));
 const selected=computed(()=>results.value[selection.value]);
 const saveTargets=computed(()=>saveAll.value&&batchIds.value.length>1?results.value.filter(r=>batchIds.value.includes(r.id)):selected.value?[selected.value]:[]);
@@ -72,7 +69,7 @@ watch(dirty,value=>emit('dirty',value));
 watch(recording,value=>{if(!value)releaseCapture('M05');});
 onUnmounted(()=>{if(!deviceBusy.value)releaseCapture('M05');});
 watch(selected,async result=>{mediaGeneration++;mediaPreparing.value=false;mediaMessage.value='';resumeMedia=false;pendingMediaTime=null;mediaFailure.value=false;stopReplay();replayStore=undefined;replayRow.value=undefined;replayIndex.value=0;restoringOffset=true;offset.value=result?(offsets.value[result.id]??result.metadata.timing?.lip_manual_offset??0):captureOffset.value;restoringOffset=false;if(!result)return;
- try{if(!result.rows.length&&port.value.load){const loaded=await port.value.load(result.id);if(disposed||selected.value?.id!==result.id)return;results.value.forEach(r=>r.rows=[]);result.rows=markRaw(loaded.rows);}if(selected.value?.id!==result.id)return;replayStore=new LipReplay(result,port.value);await seekFrame(0,false);if(!sourceUrls.value[result.id]&&port.value.sourceVideo&&result.metadata.input_asset){const blob=await port.value.sourceVideo(result);if(disposed||selected.value?.id!==result.id)return;if(historySourceId){URL.revokeObjectURL(sourceUrls.value[historySourceId]);delete sourceUrls.value[historySourceId];delete sourceOrigins.value[historySourceId];compatibleSources.delete(historySourceId);}historySourceId=result.id;sourceOrigins.value[result.id]=0;compatibleSources.delete(result.id);sourceUrls.value[result.id]=URL.createObjectURL(blob);}}catch(e){error.value=uiErrorMessage(e);}});
+ try{if(!result.rows.length&&port.value.load){const loaded=await port.value.load(result.id);if(disposed||selected.value?.id!==result.id)return;results.value.forEach(r=>r.rows=[]);result.rows=markRaw(loaded.rows);}if(selected.value?.id!==result.id)return;replayStore=new LipReplay(result,port.value);await seekFrame(0,false);if(!sourceUrls.value[result.id]&&port.value.sourceVideo&&result.metadata.input_asset){const blob=await port.value.sourceVideo(result);if(disposed||selected.value?.id!==result.id)return;if(historySourceId){URL.revokeObjectURL(sourceUrls.value[historySourceId]);delete sourceUrls.value[historySourceId];delete sourceOrigins.value[historySourceId];compatibleSources.delete(historySourceId);}historySourceId=result.id;sourceOrigins.value[result.id]=0;compatibleSources.delete(result.id);sourceUrls.value[result.id]=URL.createObjectURL(blob);}}catch(e){error.value=uem(e);}});
 watch(offset,()=>{if(restoringOffset)return;if(selected.value){offsets.value[selected.value.id]=offset.value;unsaved.add(selected.value.id);resultDirty.value=true;}else if(recordingUrl.value&&capture){captureOffset.value=offset.value;capture.state.dirty=true;update();}syncReplay();},{flush:'sync'});
 watch(effectiveOffset,()=>syncReplay());
 watch(()=>props.active,active=>{if(active===false){stopReplay();capture?.hidden();}});
@@ -83,70 +80,66 @@ async function refresh(authorizeAudio=false,announce=false){
  if(deviceBusy.value||disposed)return;deviceBusy.value=true;deviceAbort=new AbortController();let leased=false,prepared=false;
  if(announce){error.value='';notice.value='';}
  try{
-  if(!navigator.mediaDevices?.enumerateDevices)throw uiError(uiMessage('modules.lip-extraction.cannot_read_devices_open_via_https_or_the_desktop'));
+  if(!navigator.mediaDevices?.enumerateDevices)throw uiError(msg('modules.lip-extraction.cannot_read_devices_open_via_https_or_the_desktop'));
   const listed=await readCaptureDevices(navigator.mediaDevices,{authorizeAudio,signal:deviceAbort.signal,prepareAudio:async()=>{claimCapture('M05');leased=true;await port.value.prepareCapture?.('devices');prepared=true;}});
   if(disposed)return;devices.value=listed;
-  if(announce)notice.value=audioDevicesHidden(listed)?uiMessage('modules.lip-extraction.audio_device_list_is_not_available_yet_check_microphone'):uiMessage('modules.lip-extraction.device_list_refreshed_choose_a_microphone_or_sound_card');
- }catch(e){if(!disposed){const display=deviceAccessErrorMessage(e),raw=messageText(display);const message=prepared?await port.value.captureError?.(raw,'devices').catch(()=>raw)??raw:raw;error.value=message===raw?display:uiErrorMessage(uiError(message));}}
+  if(announce)notice.value=audioDevicesHidden(listed)?msg('modules.lip-extraction.audio_device_list_is_not_available_yet_check_microphone'):msg('modules.lip-extraction.device_list_refreshed_choose_a_microphone_or_sound_card');
+ }catch(e){if(!disposed){const display=deviceAccessErrorMessage(e),raw=messageText(display);const message=prepared?await port.value.captureError?.(raw,'devices').catch(()=>raw)??raw:raw;error.value=message===raw?display:uem(uiError(message));}}
  finally{if(leased)releaseCapture('M05');deviceBusy.value=false;deviceAbort=undefined;}
 }
-async function start(){if(mode.value==='offline'||recording.value||busy.value||deviceBusy.value)return;error.value='';notice.value='';stopReplay();if(dirty.value&&!await save())return;clearRecordingUrl();results.value=[];selection.value=0;Object.values(sourceUrls.value).forEach(URL.revokeObjectURL);sourceUrls.value={};files.value=[];offsets.value={};exportInfo.value=undefined;localSaved.value=false;inspection.value=undefined;waveform.value=null;captureOffset.value=0;offset.value=0;replayRow.value=undefined;replayStore=undefined;
- try{claimCapture('M05');await port.value.prepareCapture?.();await capture!.start({camera:camera.value,microphone:microphone.value,mode:mode.value,filter:filter.value,cutoff:cutoff.value,delegate:delegate.value,requestedFps:fps.value,preferMp4:!port.value.saveRecording} as CaptureSettings);await refresh();}catch(e){if(!recording.value)releaseCapture('M05');const display=uiErrorMessage(e),raw=messageText(display);const message=await port.value.captureError?.(raw).catch(()=>raw)??raw;error.value=message===raw?display:uiErrorMessage(uiError(message));}}
-async function stop(){try{await capture?.stop();if(capture?.chunks.length){
- clearRecordingUrl();recordingUrl.value=URL.createObjectURL(capture.blob());
- busy.value=true;alignmentError.value='';progress.value=uiMessage('modules.lip-extraction.checking_audio_timeline');
- try{if(port.value.inspectRecording){inspection.value=await port.value.inspectRecording(capture.blob());waveform.value=inspection.value.waveform;}else await decodeWaveform(capture.blob());}catch(e){alignmentError.value=uiErrorMessage(e);notice.value=uiMessage('modules.lip-extraction.audio_timeline_check_failed_recording_is_retained_retry_the');}finally{busy.value=false;progress.value='';}
- setupCaptureReplay();if(!alignmentError.value)notice.value=recordedMode.value==='record_then_analyze'?uiMessage('modules.lip-extraction.recording_ended_save_video_and_audio_then_compute_lip'):uiMessage('modules.lip-extraction.recording_ended_play_video_and_animation_in_sync_or');
- }else notice.value=uiMessage('modules.lip-extraction.preview_ended_no_video_audio_or_lip_records_were');}catch(e){error.value=uiErrorMessage(e);}}
+async function start(){if(mode.value==='offline'||recording.value||busy.value||deviceBusy.value)return;error.value='';notice.value='';stopReplay();if(dirty.value&&!await save())return;clearRecordingUrl();rawBlob=currBlob=undefined;isDenoised.value=false;results.value=[];selection.value=0;Object.values(sourceUrls.value).forEach(URL.revokeObjectURL);sourceUrls.value={};files.value=[];offsets.value={};exportInfo.value=undefined;localSaved.value=false;inspection.value=undefined;waveform.value=null;captureOffset.value=0;offset.value=0;replayRow.value=undefined;replayStore=undefined;
+ try{claimCapture('M05');await port.value.prepareCapture?.();await capture!.start({camera:camera.value,microphone:microphone.value,mode:mode.value,filter:filter.value,cutoff:cutoff.value,delegate:delegate.value,requestedFps:fps.value,preferMp4:!port.value.saveRecording} as CaptureSettings);if(disposed){capture?.dispose();return;}await refresh();}catch(e){if(!recording.value)releaseCapture('M05');const display=uem(e),raw=messageText(display);const message=await port.value.captureError?.(raw).catch(()=>raw)??raw;error.value=message===raw?display:uem(uiError(message));}}
+async function stop(){try{await capture?.stop();if(disposed)return;if(capture?.chunks.length){
+ rawBlob=currBlob=capture.blob();isDenoised.value=false;clearRecordingUrl();recordingUrl.value=URL.createObjectURL(currBlob);
+ busy.value=true;alignmentError.value='';progress.value=msg('modules.lip-extraction.checking_audio_timeline');
+ try{if(port.value.inspectRecording){inspection.value=await port.value.inspectRecording(activeBlob()!);waveform.value=inspection.value.waveform;}else await decodeWaveform(activeBlob()!);}catch(e){alignmentError.value=uem(e);notice.value=msg('modules.lip-extraction.audio_timeline_check_failed_recording_is_retained_retry_the');}finally{busy.value=false;progress.value='';}
+ setupCaptureReplay();if(!alignmentError.value)notice.value=recordedMode.value==='record_then_analyze'?msg('modules.lip-extraction.recording_ended_save_video_and_audio_then_compute_lip'):msg('modules.lip-extraction.recording_ended_play_video_and_animation_in_sync_or');
+ if(autoDenoise.value&&port.value.denoiseRecording){await denoiseCurrentRecording(true);}
+ }else notice.value=msg('modules.lip-extraction.preview_ended_no_video_audio_or_lip_records_were');}catch(e){error.value=uem(e);}}
 function setupCaptureReplay(){if(!rows.value.length)return;replayStore=new LipReplay({id:'capture',name:tr('modules.lip-extraction.current_recording'),backend:'candidate',rows:recordedRows.value,metadata:{},files:[]},{...port.value,replay:undefined});void seekFrame(0,false);}
-async function decodeWaveform(blob:Blob){const context=new AudioContext();try{const buffer=await context.decodeAudioData(await blob.arrayBuffer());if(buffer.length>60000000)throw uiError(uiMessage('modules.lip-extraction.audio_exceeds_waveform_preview_limits'));waveform.value=waveformEnvelope(buffer);}finally{await context.close();}}
+async function decodeWaveform(blob:Blob){const context=new AudioContext();try{const buffer=await context.decodeAudioData(await blob.arrayBuffer());if(buffer.length>60000000)throw uiError(msg('modules.lip-extraction.audio_exceeds_waveform_preview_limits'));waveform.value=waveformEnvelope(buffer);}finally{await context.close();}}
 async function openOffset(){stopReplay();offsetDialog.value=true;offsetPreview.value=offset.value;alignmentError.value='';alignmentLoading.value=true;
- try{if(selected.value){waveform.value=null;if(!port.value.audioPreview)throw uiError(uiMessage('modules.lip-extraction.result_audio_cannot_be_read_now'));const data=await port.value.audioPreview(selected.value);waveform.value=data.waveform;}
- else if(!inspection.value&&port.value.inspectRecording){inspection.value=await port.value.inspectRecording(capture!.blob());waveform.value=inspection.value.waveform;setupCaptureReplay();}
- else if(!waveform.value)await decodeWaveform(capture!.blob());}
- catch(e){alignmentError.value=uiErrorMessage(e);}finally{alignmentLoading.value=false;}}
+ try{const blob=activeBlob();if(selected.value){waveform.value=null;if(!port.value.audioPreview)throw uiError(msg('modules.lip-extraction.result_audio_cannot_be_read_now'));const data=await port.value.audioPreview(selected.value);waveform.value=data.waveform;}
+ else if(!inspection.value&&port.value.inspectRecording&&blob){inspection.value=await port.value.inspectRecording(blob);waveform.value=inspection.value.waveform;setupCaptureReplay();}
+ else if(!waveform.value&&blob)await decodeWaveform(blob);}
+ catch(e){alignmentError.value=uem(e);}finally{alignmentLoading.value=false;}}
 function closeOffset(){offsetDialog.value=false;offsetPreview.value=null;}
-function applyOffset(value:number){offset.value=value;closeOffset();notice.value=uiMessage('modules.lip-extraction.offset_applied_to_playback_save_the_recording_separately_or');}
-
-function choose(event:Event){error.value='';notice.value='';files.value=Array.from((event.target as HTMLInputElement).files??[]);if(files.value.length>100){files.value=[];error.value=uiMessage('modules.lip-extraction.up_to_100_videos_per_batch');}}
-async function analyze(){if(!files.value.length||recording.value||busy.value||!canAnalyze.value)return;if(results.value.length+files.value.length>100){error.value=uiMessage('modules.lip-extraction.this_page_processes_up_to_100_results_work_in');return;}error.value='';notice.value='';busy.value=true;abort=new AbortController();batchIds.value=[];saveAll.value=true;saveVideo.value=saveAnimation.value=true;const failures:(string|MessageDescriptor)[]=[];
- try{stopReplay();for(const file of files.value){if(abort.signal.aborted)break;try{progress.value=uiMessage('modules.lip-extraction.preparing_value',{v0:(file.name)});const result=await port.value.analyze(file,{filter_enabled:filter.value,cutoff_hz:cutoff.value},abort.signal,text=>progress.value=joinMessages(file.name,'：',text));if(disposed)return;results.value.forEach(r=>r.rows=[]);result.rows=markRaw(result.rows);sourceUrls.value[result.id]=URL.createObjectURL(file);results.value.push(result);selection.value=results.value.length-1;batchIds.value.push(result.id);unsaved.add(result.id);resultDirty.value=true;}catch(e){failures.push(joinMessages(file.name,'：',uiErrorMessage(e)));if(abort.signal.aborted)break;}}notice.value=uiMessage('modules.lip-extraction.completed_value_value_files_results_await_saving',{v0:(batchIds.value.length),v1:(files.value.length)});if(failures.length)error.value=joinMessages(...failures.flatMap((item,index)=>index?['；',item]:[item]));}
- finally{progress.value='';abort=undefined;try{if(!disposed)await refreshHistory();}finally{busy.value=false;}}}
-function captureMetadata(){const meta=capture!.metadata();return new Blob([JSON.stringify({...meta,resources:meta.inference_requested?resources.files:null,lip_manual_offset:captureOffset.value,inspection:inspection.value?{audio:inspection.value.audio,first_video_pts_s:inspection.value.first_video_pts_s}:null,save_options:recordedMode.value==='record_then_analyze'?{video:true,animation:false}:{video:saveVideo.value,animation:saveAnimation.value},frames:capture!.frames})],{type:'application/json'});}
+function applyOffset(value:number){offset.value=value;closeOffset();notice.value=msg('modules.lip-extraction.offset_applied_to_playback_save_the_recording_separately_or');}
+const analyze=()=>getTools().analyzeBatch({recording:recording.value,canAnalyze:canAnalyze.value,filter:filter.value,cutoff:cutoff.value,results:results.value,selection,batchIds,saveAll,saveVideo,saveAnimation,sourceUrls,unsaved,resultDirty,stopReplay,refreshHistory,setAbort:a=>{abort=a;}});
+function captureMetadata(){return buildLipCaptureMetadata(capture!.metadata(),capture!.frames,resources.files,captureOffset.value,inspection.value,recordedMode.value,saveVideo.value,saveAnimation.value);}
 function requestSave():Promise<boolean>{if(saveDialog.value)return Promise.resolve(false);if(busy.value||!canSaveRecording.value)return Promise.resolve(false);if(recordedMode.value==='record_then_analyze')return saveRecording();saveVideo.value=saveAnimation.value=true;saveDialog.value=true;return new Promise(resolve=>{saveDecision=resolve;});}
 function cancelSave(){saveDialog.value=false;saveDecision?.(false);saveDecision=undefined;}
 async function confirmSave(){const ok=await saveRecording();if(ok){saveDialog.value=false;saveDecision?.(true);saveDecision=undefined;}}
-async function saveRecording(){if(busy.value)return false;stopReplay();error.value='';busy.value=true;try{const blob=capture!.blob();
- if(!port.value.saveRecording)throw uiError(uiMessage('modules.lip-extraction.recording_retained_use_the_desktop_app_to_export'));
- progress.value=uiMessage('modules.lip-extraction.saving_selected_media_audio_and_lip_data');const saved=await port.value.saveRecording('唇形原始录制.'+(blob.type.includes('mp4')?'mp4':'webm'),blob,captureMetadata());
- if(saved.saved){localSaved.value=true;exportInfo.value=saved.recording;capture?.markSaved();notice.value=joinMessages(uiMessage('modules.lip-extraction.selected_recording_files_saved_and_verified'),(saved.recording?.video_timing_warning??''));return true;}
- notice.value=uiMessage('modules.lip-extraction.save_cancelled_recording_retained');return false;
- }catch(e){error.value=joinMessages(uiMessage('modules.lip-extraction.save_failed'),uiErrorMessage(e));return false;}finally{busy.value=false;progress.value='';}}
+async function saveRecording(){if(busy.value)return false;stopReplay();error.value='';busy.value=true;try{const blob=activeBlob()!;
+ if(!port.value.saveRecording)throw uiError(msg('modules.lip-extraction.recording_retained_use_the_desktop_app_to_export'));
+ progress.value=msg('modules.lip-extraction.saving_selected_media_audio_and_lip_data');const saved=await port.value.saveRecording('唇形原始录制.'+(blob.type.includes('mp4')?'mp4':'webm'),blob,captureMetadata());
+ if(saved.saved){localSaved.value=true;exportInfo.value=saved.recording;capture?.markSaved();notice.value=joinMessages(msg('modules.lip-extraction.selected_recording_files_saved_and_verified'),(saved.recording?.video_timing_warning??''));return true;}
+ notice.value=msg('modules.lip-extraction.save_cancelled_recording_retained');return false;
+ }catch(e){error.value=joinMessages(msg('modules.lip-extraction.save_failed'),uem(e));return false;}finally{busy.value=false;progress.value='';}}
 async function saveResults(targets:LipResult[],action:'apply'|'save_without_offset'){if(busy.value||!targets.length)return false;stopReplay();error.value='';busy.value=true;let savedCount=0;
  const onSaved=(id:string)=>{unsaved.delete(id);resultDirty.value=unsaved.size>0;savedCount++;};
  const items=targets.map(result=>({result,offset:action==='apply'?(result.id===selected.value?.id?offset.value:offsets.value[result.id]??result.metadata.timing?.lip_manual_offset??0):0}));
- try{progress.value=uiMessage('modules.lip-extraction.saving_value_results',{v0:(items.length)});const ok=port.value.saveBatch?await port.value.saveBatch(items,action,{video:saveVideo.value,animation:saveAnimation.value,quality:quality.value},onSaved):await (async()=>{for(const item of items){if(!await port.value.save(item.result,item.offset,action))return false;onSaved(item.result.id);}return true;})();notice.value=ok?uiMessage('modules.lip-extraction.saved_value_results',{v0:(savedCount)}):uiMessage('modules.lip-extraction.saved_value_results_remaining_results_are_retained_and_can',{v0:(savedCount)});return ok;}catch(e){error.value=uiErrorMessage(e);notice.value=uiMessage('modules.lip-extraction.saved_value_results_remaining_results_are_retained_you_can',{v0:(savedCount)});return false;}finally{busy.value=false;progress.value='';}}
+ try{progress.value=msg('modules.lip-extraction.saving_value_results',{v0:(items.length)});const ok=port.value.saveBatch?await port.value.saveBatch(items,action,{video:saveVideo.value,animation:saveAnimation.value,quality:quality.value},onSaved):await (async()=>{for(const item of items){if(!await port.value.save(item.result,item.offset,action))return false;onSaved(item.result.id);}return true;})();notice.value=ok?msg('modules.lip-extraction.saved_value_results',{v0:(savedCount)}):msg('modules.lip-extraction.saved_value_results_remaining_results_are_retained_and_can',{v0:(savedCount)});return ok;}catch(e){error.value=uem(e);notice.value=msg('modules.lip-extraction.saved_value_results_remaining_results_are_retained_you_can',{v0:(savedCount)});return false;}finally{busy.value=false;progress.value='';}}
 async function saveResult(action:'apply'|'save_without_offset'){return saveResults(saveTargets.value,action);}
-async function save(){if(recording.value||busy.value){error.value=uiMessage('modules.lip-extraction.capture_or_analysis_is_not_finished_stop_it_and');return false;}const pending=results.value.filter(r=>unsaved.has(r.id));if(pending.length&&!await saveResults(pending,'apply'))return false;if(capture?.state.dirty&&!await requestSave())return false;return !dirty.value;}
-
+async function save(){if(recording.value||busy.value){error.value=msg('modules.lip-extraction.capture_or_analysis_is_not_finished_stop_it_and');return false;}const pending=results.value.filter(r=>unsaved.has(r.id));if(pending.length&&!await saveResults(pending,'apply'))return false;if(capture?.state.dirty&&!await requestSave())return false;return !dirty.value;}
 defineExpose({save,dispose:()=>capture?.dispose()});
-function discard(){stopReplay();clearRecordingUrl();capture?.discard();results.value=[];batchIds.value=[];unsaved.clear();Object.values(sourceUrls.value).forEach(URL.revokeObjectURL);sourceUrls.value={};resultDirty.value=false;confirmDiscard.value=false;inspection.value=undefined;waveform.value=null;exportInfo.value=undefined;replayRow.value=undefined;replayStore=undefined;notice.value=uiMessage('modules.lip-extraction.unsaved_content_on_this_page_discarded_original_disk_files');}
+function discard(){stopReplay();clearRecordingUrl();rawBlob=currBlob=undefined;isDenoised.value=false;capture?.discard();results.value=[];batchIds.value=[];unsaved.clear();Object.values(sourceUrls.value).forEach(URL.revokeObjectURL);sourceUrls.value={};resultDirty.value=false;confirmDiscard.value=false;inspection.value=undefined;waveform.value=null;exportInfo.value=undefined;replayRow.value=undefined;replayStore=undefined;notice.value=msg('modules.lip-extraction.unsaved_content_on_this_page_discarded_original_disk_files');}
 function cancelReplayClock(){if(replayTimer)cancelAnimationFrame(replayTimer);if(replayFrameCallback)replayVideo.value?.cancelVideoFrameCallback(replayFrameCallback);replayTimer=replayFrameCallback=0;}
 function stopReplay(cancelIntent=true){if(cancelIntent){playGeneration++;resumeMedia=false;}replaying.value=false;cancelReplayClock();replayVideo.value?.pause();replayRequest++;}
 function replayOrigin(){return selected.value?(sourceOrigins.value[selected.value.id]??0)-(selected.value.metadata.timing?.anchor_s??0):-(inspection.value?.audio?.first_decoded_pts_s??0);}
 async function preparePlayback(){
  const result=selected.value;if(!result||!port.value.playbackVideo||mediaPreparing.value)return;
  const generation=++mediaGeneration,position=(replayVideo.value?.currentTime??0)+replayOrigin();
- mediaPreparing.value=true;mediaMessage.value=uiMessage('modules.lip-extraction.preparing_audio_video_playback');stopReplay(false);
+ mediaPreparing.value=true;mediaMessage.value=msg('modules.lip-extraction.preparing_audio_video_playback');stopReplay(false);
  try{const media=await port.value.playbackVideo(result);if(disposed||generation!==mediaGeneration||selected.value?.id!==result.id)return;
   const previous=sourceUrls.value[result.id];sourceOrigins.value[result.id]=media.origin_s;pendingMediaTime=Math.max(0,position-replayOrigin());compatibleSources.add(result.id);mediaFailure.value=false;mediaMessage.value='';sourceUrls.value[result.id]=URL.createObjectURL(media.blob);if(previous)URL.revokeObjectURL(previous);
- }catch(e){if(generation===mediaGeneration){mediaFailure.value=true;mediaMessage.value=joinMessages(uiMessage('modules.lip-extraction.failed_to_prepare_audio_video_playback'),uiErrorMessage(e));resumeMedia=false;}}
+ }catch(e){if(generation===mediaGeneration){mediaFailure.value=true;mediaMessage.value=joinMessages(msg('modules.lip-extraction.failed_to_prepare_audio_video_playback'),uem(e));resumeMedia=false;}}
  finally{if(generation===mediaGeneration)mediaPreparing.value=false;}
 }
 function mediaError(){
  mediaFailure.value=true;stopReplay(false);
  if(selected.value&&port.value.playbackVideo&&!compatibleSources.has(selected.value.id)){void preparePlayback();return;}
- mediaMessage.value=uiMessage('modules.lip-extraction.this_video_cannot_play_now_retry_preparing_audio_video');
+ mediaMessage.value=msg('modules.lip-extraction.this_video_cannot_play_now_retry_preparing_audio_video');
 }
 function mediaLoaded(){
  if(replayVideo.value&&!replayVideo.value.videoWidth){mediaError();return;}
@@ -159,15 +152,15 @@ function missingAudio(time:number){
 }
 async function seekFrame(index:number,moveVideo=true){
  const store=replayStore,request=++replayRequest;if(!store)return;
- try{const row=await store.frame(Number(index));if(disposed||request!==replayRequest||store!==replayStore||!row)return;replayRow.value=row;replayIndex.value=row.index;store.prefetch(row.index);if(moveVideo&&replayVideo.value)replayVideo.value.currentTime=Math.max(0,row.time_s-replayOrigin()+effectiveOffset.value);draw();}catch(e){if(request===replayRequest)error.value=uiErrorMessage(e);}
+ try{const row=await store.frame(Number(index));if(disposed||request!==replayRequest||store!==replayStore||!row)return;replayRow.value=row;replayIndex.value=row.index;store.prefetch(row.index);if(moveVideo&&replayVideo.value)replayVideo.value.currentTime=Math.max(0,row.time_s-replayOrigin()+effectiveOffset.value);draw();}catch(e){if(request===replayRequest)error.value=uem(e);}
 }
 async function showTime(t:number){
  const store=replayStore,request=++replayRequest;if(!store)return;
- try{const row=await store.time(t);if(disposed||request!==replayRequest||store!==replayStore||!row)return;replayRow.value=t<(rows.value[0]?.time_s??0)||t>(rows.value.at(-1)?.time_s??0)+.15?{...row,detected:false,points:null,metrics:null}:row;replayIndex.value=row.index;store.prefetch(row.index);}catch(e){if(request===replayRequest){stopReplay();error.value=uiErrorMessage(e);}}
+ try{const row=await store.time(t);if(disposed||request!==replayRequest||store!==replayStore||!row)return;replayRow.value=t<(rows.value[0]?.time_s??0)||t>(rows.value.at(-1)?.time_s??0)+.15?{...row,detected:false,points:null,metrics:null}:row;replayIndex.value=row.index;store.prefetch(row.index);}catch(e){if(request===replayRequest){stopReplay();error.value=uem(e);}}
 }
 function replayAllowed(){return !disposed&&props.active!==false;}
 async function play(){if(!replayAllowed()||!rows.value.length)return;const ticket=++playGeneration;if(mediaPreparing.value){resumeMedia=true;return;}if(mediaFailure.value&&playbackUrl.value){resumeMedia=true;await preparePlayback();return;}if(replayIndex.value>=frameCount.value-1)await seekFrame(0);if(!replayAllowed()||ticket!==playGeneration)return;const media=replayVideo.value;
- if(!mediaFailure.value&&playbackUrl.value&&media){try{await media.play();}catch(e){error.value=uiErrorMessage(e);stopReplay();}return;}
+ if(!mediaFailure.value&&playbackUrl.value&&media){try{await media.play();}catch(e){error.value=uem(e);stopReplay();}return;}
  replaying.value=true;const first=performance.now(),origin=replayRow.value?.time_s??rows.value[0].time_s;
  const tick=()=>{if(!replaying.value)return;const now=origin+(performance.now()-first)/1000;void showTime(now);if(now>=(rows.value.at(-1)?.time_s??0)){replaying.value=false;return;}replayTimer=requestAnimationFrame(tick);};tick();
 }
@@ -184,24 +177,26 @@ function draw(){const el=canvas.value;if(!el)return;const row=shown.value;const 
  const context=el.getContext('2d');if(!context)return;context.clearRect(0,0,width,height);
  if(row?.points)drawLegacyOverlay(context,fitFace(row.points,width,height,animationBounds.value??undefined,.94),width,height);}
 
-function curve(key:string){const data=selected.value?selected.value.rows:rows.value.slice(-300);if(!data.length)return '';const values=data.map(r=>r.metrics?.[key]).filter((x):x is number=>typeof x==='number'&&Number.isFinite(x));if(!values.length)return '';const low=Math.min(...values),high=Math.max(...values),start=data[0].time_s,end=data.at(-1)!.time_s;let path='',connected=false;for(const r of data){const value=r.metrics?.[key];if(typeof value!=='number'||!Number.isFinite(value)){connected=false;continue;}const x=10+(r.time_s-start)/Math.max(.001,end-start)*580,y=110-(value-low)/Math.max(1e-9,high-low)*90;path+=`${connected?'L':'M'}${x.toFixed(2)},${y.toFixed(2)} `;connected=true;}return path;}
+function curve(key:string){return lipCurvePath(selected.value?selected.value.rows:rows.value.slice(-300),key);}
 
-async function exportAnimation(format:'mp4'|'gif'){if(busy.value||!selected.value||!port.value.exportAnimation)return;error.value='';busy.value=true;progress.value=uiMessage('modules.lip-extraction.exporting_animation');abort=new AbortController();try{const ok=await port.value.exportAnimation({...selected.value,metadata:{...selected.value.metadata,timing:{...selected.value.metadata.timing,lip_manual_offset:offset.value}}},format,quality.value,abort.signal);notice.value=ok?uiMessage('modules.lip-extraction.animation_written'):uiMessage('modules.lip-extraction.animation_export_cancelled');}catch(e){error.value=uiErrorMessage(e);}finally{busy.value=false;progress.value='';abort=undefined;}}
+async function exportAnimation(format:'mp4'|'gif'){if(busy.value||!selected.value||!port.value.exportAnimation)return;error.value='';busy.value=true;progress.value=msg('modules.lip-extraction.exporting_animation');abort=new AbortController();try{const ok=await port.value.exportAnimation({...selected.value,metadata:{...selected.value.metadata,timing:{...selected.value.metadata.timing,lip_manual_offset:offset.value}}},format,quality.value,abort.signal);notice.value=ok?msg('modules.lip-extraction.animation_written'):msg('modules.lip-extraction.animation_export_cancelled');}catch(e){error.value=uem(e);}finally{busy.value=false;progress.value='';abort=undefined;}}
 function beforeUnload(event:BeforeUnloadEvent){if(dirty.value){event.preventDefault();event.returnValue='';}}
 function hidden(){if(document.hidden)capture?.hidden();}
 onMounted(()=>{capture=new LipCapture(video.value!,update);canvasObserver=new ResizeObserver(()=>draw());if(canvas.value)canvasObserver.observe(canvas.value);void refresh();void refreshHistory();window.addEventListener('beforeunload',beforeUnload);document.addEventListener('visibilitychange',hidden);});
 onUnmounted(()=>{disposed=true;deviceAbort?.abort();mediaGeneration++;canvasObserver?.disconnect();saveDecision?.(false);clearRecordingUrl();Object.values(sourceUrls.value).forEach(URL.revokeObjectURL);abort?.abort();stopReplay();capture?.dispose();window.removeEventListener('beforeunload',beforeUnload);document.removeEventListener('visibilitychange',hidden);});
-useWebSettings(props.stateKey,{camera,microphone,filter,cutoff,fps,delegate,mirror,quality,saveAll,saveVideo,saveAnimation});
+useWebSettings(props.stateKey,{camera,microphone,filter,cutoff,fps,delegate,mirror,quality,saveAll,saveVideo,saveAnimation,autoDenoise,denoiseMethod});
 </script>
 <template>
-<ModuleFrame unified fit :label="tr('modules.lip-extraction.lip_extraction_workspace')" class="lip-page" :aria-busy="busy">
+<ModuleFrame unified fit :label="tr('modules.lip-extraction.lip_extraction_workspace')" class="lip-page" :class="{'lip-drop-active':dropActive}" :aria-busy="busy" @dragover.prevent="dropActive=true" @dragleave.prevent="dropActive=false" @drop.prevent="dropOfflineFiles">
  <template #toolbar><ModuleToolbar>
   <label>{{tr('modules.lip-extraction.mode')}} <select v-model="mode" :aria-label="tr('modules.lip-extraction.capture_mode')" :disabled="recording||busy||deviceBusy"><option value="preview">{{tr('modules.lip-extraction.preview')}}</option><option value="realtime">{{tr('modules.lip-extraction.live_computation')}}</option><option value="record_then_analyze">{{tr('modules.lip-extraction.video_recording')}}</option><option value="offline">{{tr('modules.lip-extraction.offline_analysis')}}</option></select></label>
-  <input ref="fileInput" class="lip-file-input" type="file" accept=".mp4,.mov,.avi,.mkv,.wmv,.m4v,.webm" multiple :disabled="busy||recording" :aria-label="tr('modules.lip-extraction.select_offline_videos')" @change="choose"/>
+  <input ref="fileInput" hidden type="file" :accept="MEDIA_ACCEPT" multiple :disabled="busy||recording" :aria-label="tr('modules.lip-extraction.select_offline_videos')" @change="choose"/>
   <button v-if="mode==='offline'" class="primary" :disabled="recording||busy" @click="fileInput?.click()">{{tr('modules.lip-extraction.select_files')}}</button>
   <button v-if="mode==='offline'" class="primary" :disabled="busy||recording||!files.length||!canAnalyze" @click="analyze">{{tr('modules.lip-extraction.analyse_selected_files')}}</button>
   <button v-else class="primary" :disabled="recording||busy||deviceBusy" @click="start">{{dirty?tr('modules.lip-extraction.save_and_start_next'):mode==='preview'?tr('modules.lip-extraction.open_preview'):tr('modules.lip-extraction.start_recording')}}</button>
   <button v-if="mode!=='offline'" class="primary" :disabled="!state||!['opening','previewing','recording'].includes(state.phase)" @click="stop">{{tr('modules.lip-extraction.end_recording')}}</button>
+  <button v-if="mode!=='offline'" :disabled="recording||busy||denoising||!canSaveRecording" @click="denoiseCurrentRecording(false)">{{denoising?tr('modules.lip-extraction.denoising_recording'):tr('modules.lip-extraction.denoise_recording')}}</button>
+  <button v-if="mode!=='offline'&&isDenoised" :disabled="recording||busy||denoising" @click="restoreOriginalRecording">{{tr('modules.lip-extraction.restore_original_recording')}}</button>
   <button v-if="mode!=='offline'" class="primary" :disabled="!canSaveRecording" @click="requestSave">{{tr('modules.lip-extraction.save_recording_as')}}</button>
   <button v-if="busy&&abort&&progress" @click="abort?.abort()">{{tr('modules.lip-extraction.cancel_this_task')}}</button>
   <button :disabled="recording||busy||!dirty" @click="confirmDiscard=true">{{tr('modules.lip-extraction.discard_unsaved_content')}}</button>
@@ -225,6 +220,8 @@ useWebSettings(props.stateKey,{camera,microphone,filter,cutoff,fps,delegate,mirr
   <label>{{tr('modules.lip-extraction.cutoff_frequency')}} <span><input v-model.number="cutoff" type="number" min="1" max="240" :disabled="recording||busy||!filter"/> Hz</span></label>
   <label v-if="mode!=='offline'">{{tr('modules.lip-extraction.inference_device')}} <select v-model="delegate" :disabled="recording||busy"><option>CPU</option><option>GPU</option></select></label>
   <label><input v-model="mirror" type="checkbox"/>{{tr('modules.lip-extraction.mirror_preview')}}</label>
+  <label v-if="mode!=='offline'"><input v-model="autoDenoise" type="checkbox" :disabled="recording||busy"/>{{tr('modules.lip-extraction.auto_denoise_after_recording')}}</label>
+  <label v-if="mode!=='offline'">{{tr('modules.neural.denoise_method')}} <select v-model="denoiseMethod" :disabled="recording||busy"><option value="spectral">{{tr('modules.neural.spectral')}}</option><option v-if="port.kind==='desktop'" value="dpdfnet">DPDFNet</option></select></label>
  </div></ModuleSection>
  <ModuleSection v-if="selected" :label="tr('modules.lip-extraction.offline_analysis_statistics')" :title="tr('modules.lip-extraction.analysis_status')"><div class="lip-state">
   <span class="lip-state-wide">{{selected.name}}</span><span>{{tr('modules.lip-extraction.decoded')}} {{frameCount}}</span><span>{{tr('modules.lip-extraction.inferred')}} {{frameCount}}</span><span>{{tr('modules.lip-extraction.detected')}} {{selected.metadata.validity?.detected??'—'}}</span><span>{{tr('modules.lip-extraction.not_detected')}} {{selected.metadata.validity?.missing??'—'}}</span><span>{{tr('modules.lip-extraction.skipped_inference_0')}}</span>
@@ -271,7 +268,8 @@ useWebSettings(props.stateKey,{camera,microphone,filter,cutoff,fps,delegate,mirr
 </ModuleFrame>
 </template>
 <style scoped>
-.lip-file-input{display:none}.lip-file-list{padding-left:20px;overflow-wrap:anywhere}.lip-input-level{display:grid;gap:4px;overflow-wrap:anywhere}.lip-input-level meter{width:100%}.lip-input-warning{color:var(--warning,var(--accent))}.lip-save-note{font-size:var(--support-size);overflow-wrap:anywhere;color:var(--muted);margin:8px 0 0}
+.lip-drop-active{box-shadow:inset 0 0 0 2px var(--accent)}
+.lip-file-list{padding-left:20px;overflow-wrap:anywhere}.lip-input-level{display:grid;gap:4px;overflow-wrap:anywhere}.lip-input-level meter{width:100%}.lip-input-warning{color:var(--warning,var(--accent))}.lip-save-note{font-size:var(--support-size);overflow-wrap:anywhere;color:var(--muted);margin:8px 0 0}
 .lip-fields{display:grid;gap:8px}.lip-fields>label{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.lip-fields>label:has(input[type=checkbox]){justify-content:flex-start}.lip-fields select{flex:1;min-width:90px;max-width:100%}.lip-fields input[type=number]{width:78px}.lip-fields label>span{white-space:nowrap}
 .lip-face-section{container:lip-face / inline-size;display:flex;flex-direction:column;flex:1!important;min-height:440px;overflow:hidden}.lip-video{position:relative;width:100%;flex:1;min-height:180px;background:var(--panel);overflow:hidden}.lip-video canvas{position:absolute;inset:0;width:100%;height:100%}.lip-video.mirrored canvas,video.mirrored{transform:scaleX(-1)}.lip-face-empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--muted)}
 .lip-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 16px;font-family:var(--font-figure);font-size:var(--figure-size);padding-top:10px;flex:none}.lip-metrics>span{display:flex;justify-content:space-between;gap:8px;min-width:0;font-variant-numeric:tabular-nums}.lip-metrics strong{font-weight:400}.lip-metrics span span{overflow-wrap:anywhere}

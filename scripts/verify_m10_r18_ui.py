@@ -32,7 +32,7 @@ def exercise(local,click,until,settled,capture,w,target,report,drag_handle):
     until('[...d.querySelectorAll("#presets button")].some(b=>b.textContent==="qa-local")')
     assert local('return d.querySelector("[data-common-name=qa-local]").getAttribute("aria-pressed")==="true"')
     click('#presetFavorites')
-    assert local('return win.getComputedStyle(d.querySelector("[data-ipa=qa-local]"),"::after").content.includes("★")')
+    assert local('const b=d.querySelector("[data-ipa=qa-local]");return b.classList.contains("favorite")&&win.getComputedStyle(b,"::after").content==="none"')
     click('#presetFavorites')
     click('[data-common-id=\"a\"]');assert not local('return !!d.querySelector("#presets [data-preset=a]")')
     click('[data-common-id=\"a\"]')

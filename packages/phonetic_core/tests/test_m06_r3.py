@@ -29,7 +29,8 @@ def test_actual_praat_matches_shared_time_grid_and_retains_gap(method):
     av=np.array(result['curves']['AV']['points'])
     assert not av[(av[:,0]>.4)&(av[:,0]<.6),1].any()
     assert av[1,0]==.01 and av[-1,0]==1
-    assert info['actual_f0_backend']==method and info['extraction_revision']=='m06-extract/2'
+    assert info['actual_f0_backend']==method and info['extraction_revision']=='m06-extract/3'
+    assert info['slope_unit']=='dB/kHz' and info['slope_harmonic_ceiling_hz']==5000
     np.testing.assert_array_equal(source.samples,before)
 
 
@@ -68,3 +69,12 @@ def test_shimmer_measurement_percent_becomes_stored_fraction(monkeypatch):
     result=extract(defaults(),audio())
     assert all(v==.005 for _,v in result['curves']['Shimmer']['points'])
     assert all(v==.5 for _,v in result['curves']['Jitter']['points'])
+
+
+def test_slope_export_declares_unit_and_existing_full_snapshots_keep_their_curve():
+    config=defaults()
+    config['curves']['Slope']['override']=-7
+    rows=export_parameters(config).splitlines()
+    assert '__SLOPE_UNIT__,0,dB/kHz,False' in rows
+    old='\n'.join(row for row in rows if not row.startswith('__SLOPE_UNIT__'))
+    assert import_parameters(old)['curves']['Slope']==config['curves']['Slope']

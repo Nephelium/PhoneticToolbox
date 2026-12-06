@@ -1,6 +1,6 @@
-<h1 align="center">PhoneticToolbox 3.1.3</h1>
+<h1 align="center">PhoneticToolbox 3.2.0</h1>
 
-<p align="center"><strong>语音学工具箱</strong><br>把录音、分析、标注、合成与感知实验放进同一个工作台。</p>
+<p align="center"><strong>语音学工具箱</strong><br>把录音、声学与生理分析、标注、合成、感知实验与文献地图放进同一个工作台。</p>
 
 <p align="center">
 <a href="https://www.phonetictoolbox.com/"><img src="docs/assets/readme/website-button.svg" alt="访问软件官网 ↗" width="300" height="58"></a>
@@ -8,126 +8,115 @@
 
 <p align="center"><a href="#下载与开始使用">下载与开始使用</a> · <a href="#全部模块">全部模块</a> · <a href="#文档与开发">开发文档</a> · <a href="#来源许可与历史版本">来源与许可</a></p>
 
-**Windows x64 正式版 · macOS Apple Silicon 测试版 · 19 个工具**
+**Windows x64 正式版 · macOS Apple Silicon 测试版 · 19 个研究模块与音视频格式转换工具 · 中英日三语界面**
 
-PhoneticToolbox 是韶子为语言学、实验语音学研究与教学制作的一只语音学工具箱。希望把准备材料、分析信号、制作刺激和整理结果这些日常工作放到一起，让大家在不同工具之间切换时，少花些找窗口和搬文件的力气。
+PhoneticToolbox 是韶子为语言学、实验语音学研究与教学制作的一只语音学工具箱，希望把准备语料、分析声学与生理信号、制作刺激以及整理成果放进同一套界面里，减少在不同软件之间搬运文件和切换窗口的消耗。
 
-到了 v3，十九个工具共用侧栏、标签页、设置和使用说明。从一段录音出发，可以查看波形与语谱图、提取参数、整理标注，再继续做语音合成、音系分析或感知实验。也可以打开音标表、设计实验、读几页论文，或在地图上比较各地的语言现象。
+在 v3 工作台中，19 个研究模块与独立的音视频格式转换工具共用侧栏、多标签页、工作区设置与内置说明书。您可以从录音、视频或既有语料出发，完成降噪、参数提取、多轨对齐与人工标注，再继续进行声学或生理合成、音系归纳、感知实验、论文精读与语言地理比较。本页对应 **3.2.0 源码**，详细新增特性与数值口径变更见 [3.2.0 更新说明](release/notes/3.2.0.md)，公开发布的成品信息以[官网](https://www.phonetictoolbox.com/)为准。
 
-下面先介绍下载与使用，再逐个展示工具和实际示例。本页对应 **3.1.3 源码**，新增中、英、日三语界面，并修正声学分析、任务排队和文件管理问题。具体数值变化及使用说明见[3.1.3 更新说明](release/notes/3.1.3.md)。已发布的安装包与版本信息以[官网](https://www.phonetictoolbox.com/)为准。
-
-![旧版 Windows 工作台首页，按分析与采集、合成与操控、标注与实验、文献与学习组织原有十八个工具](docs/assets/readme/absolutely-home.png)
+![PhoneticToolbox 3.1.5 工作台首页，Everforest 浅色配色](docs/assets/readme/home-v3.1.5.png)
 
 ## 下载与开始使用
 
 ### 选择 Windows 版本
 
-可以在[官方网站](https://www.phonetictoolbox.com/)获取已发布的 Windows 版本。日常使用选安装版即可；想放在自己的目录里直接运行，可以选免安装版。两类应用提供相同的工具，按自己的使用习惯选择就好。下表列出 3.1.3 的构建文件名。
+可以在[官方网站](https://www.phonetictoolbox.com/)获取已发布的 Windows 版本。日常使用推荐安装版；若希望放进自定义目录随拷随用，可以选择免安装版，两类构建包含完全一致的研究工具。下表列出 3.2.0 的发布文件名。
 
 | 版本 | 文件名 | 使用方式 |
 | --- | --- | --- |
-| 免安装版 | `PhoneticToolbox-windows-x64.exe` | 双击启动，无需运行安装向导 |
-| 安装版 | `PhoneticToolbox-3.1.3-windows-x64-setup.exe` | 按当前用户安装，默认不要求管理员权限，创建应用入口 |
+| 免安装版 | `PhoneticToolbox-windows-x64.exe` | 双击即可选择缓存目录并启动，无需安装向导 |
+| 安装版 | `PhoneticToolbox-3.2.0-windows-x64-setup.exe` | 按当前用户安装，默认不要求管理员权限，创建应用入口 |
 
-Windows 版本要求 **Windows 10 1809 及以上或 Windows 11、64 位 x64 系统**。可在 Windows **设置 → 系统 → 关于 → 系统类型**中核对。
+Windows 版本要求 **Windows 10 1809 及以上或 Windows 11、64 位 x64 系统**，可在 Windows **设置 → 系统 → 关于 → 系统类型**中核对。安装版默认安装至 `%LOCALAPPDATA%\Programs\PhoneticToolbox`，主包体积控制在 500 MB 以内；**MFA 运行环境与模型、DPDFNet 降噪权重及神经声码器等扩展组件按需独立下载，不包含在主包内。**
 
-安装版默认放在 `%LOCALAPPDATA%\Programs\PhoneticToolbox`。安装完成后，从开始菜单或已创建的桌面快捷方式启动应用。主程序下载包小于 500 MB，第一次打开会准备本机运行文件，展开后的磁盘占用更大。**MFA 运行环境、声学模型和发音词典独立下载，主包不包含这些组件。**
-
-也可以从 [GitHub Releases](https://github.com/Nephelium/PhoneticToolbox/releases)选择已发布的 Windows 版，旧版本仍然保留，查阅或对照时都能找到。本次 Windows 版和网页版的实际检查及发布状态见[3.1.3 发行验收](docs/testing/release-3.1.3.md)。
+历史版本与安装包也可从 [GitHub Releases](https://github.com/Nephelium/PhoneticToolbox/releases) 获取，3.1.5 桌面与官网验收情况见[3.1.5 发行检查](docs/testing/release-3.1.5.md)。
 
 ### macOS 测试版
 
-[官方网站](https://www.phonetictoolbox.com/#macos-download)已提供 **3.1.1 Apple Silicon（M 系列芯片）测试版**。下载文件为 `PhoneticToolbox-3.1.1-macos14-arm64-preview.zip`，最低系统目标为 macOS 14，本轮实际验证平台为 macOS 26.6.2。解压后将 `PhoneticToolbox.app` 拖入“应用程序”，再双击打开。
+[官方网站](https://www.phonetictoolbox.com/#macos-download)提供 **3.1.1 Apple Silicon（M 系列芯片）测试版**，下载包为 `PhoneticToolbox-3.1.1-macos14-arm64-preview.zip`，最低目标系统为 macOS 14，解压后将 `PhoneticToolbox.app` 拖入「应用程序」目录即可运行。测试包尚未经过 Apple 公证，首次打开请参照官网说明操作。若在部分机型上遇到语言地图底图闪烁或异常，可在外观设置中暂时关闭背景图。
 
-测试包尚未经过 Apple 公证，首次打开请参照官网 Mac 下载按钮内的安装说明。Windows 与 Mac 的下载入口均在官网，按自己的系统选择即可。
+### 快速上手
 
-macOS 本轮暂时保留 3.1.1。如遇语言地图闪烁或底图不显示，可先在设置的外观页点击**不使用背景图**，暂时关闭背景图片。
-
-### 第一次使用
-
-1. 打开应用，先从首页或侧栏选一个需要的工具。工具会留在标签页里，后面可以随时切回来。
-2. 导入对应的音频、视频、TextGrid、参数表或工程文件。
-3. 核对输入声道、时间范围、分析方法与参数，再开始分析、编辑或合成。
-4. 完成后，用工具中的保存或导出入口保留成果，再按需要进入下一个研究环节。
-5. 遇到不熟悉的操作，点工具里的**帮助**即可查看对应章节，左下角的**使用说明**则可以打开整本说明书。
+1. 打开工作台，从首页卡片或左侧分类导航选择目标模块，常用模块会保留在顶部标签页中。
+2. 通过文件夹选择、拖拽或导入按钮载入音频、视频、TextGrid、参数表、调查字表或 PDF。多数研究模块现已支持直接导入 MP3、FLAC、M4A、MP4、MOV 等常见媒体格式。
+3. 在参数栏核对声道分工、时间范围、基频与分析窗设置，启动计算或实时试听。
+4. 通过各模块右侧或底部保存入口导出成果，并在后续模块中衔接使用。
+5. 点击模块工具栏**帮助**即可直达内置说明书对应章节，左下角**使用说明**可打开全书。
 
 ## 用一个工作台连接研究环节
 
-做语音学研究时，同一份材料往往要经过好几个步骤。韶子把常见的工作整理在下面，大家可以按手头的任务选择入口。
-
-| 研究任务 | 可以这样开始 | 常见成果 |
+| 研究环节 | 典型入口 | 常见交付产物 |
 | --- | --- | --- |
-| 采集与声学分析 | 录音或导入已有音频，提取参数，再查看时间轨迹、EGG 与局部频谱 | 音频、参数表、分析图 |
-| 标注与音系整理 | 导入 TextGrid，编辑标注边界和标签，或用已有转写进行 MFA 对齐 | TextGrid、调查字表、同音字表 |
-| 语音操控与合成 | 编辑基频和时长，调整声学参数、发声类型或声道构形 | 合成音频、参数工程、动作视频 |
-| 教学与感知研究 | 查询音标、转换汉字读音，设计感知实验，阅读和批注语音学论文 | 音标文本与图片、实验配置和记录、阅读批注 |
-| 方言与语言地理 | 在中国地图上浏览方言与语言现象，比较调查点，编辑自己的研究地图 | 对照表、地图、研究工程 |
-
-波形、语谱图、参数轨迹与 TextGrid 在相应工具中共享时间位置。找到需要观察的一小段语音后，就可以围着这一段核对信号、标签和数值。MFA 得到的自动对齐结果，也可以接着在 TextGrid 标注工具里人工复核。
+| 采集、降噪与声学分析 | 自由录音或导入双声道 WAV/EGG，执行 DPDFNet/谱降噪与 80 项声学参数批量提取，多轨对照与局部 LPC 检查 | 音频、XLSX / `.ptb.sqlite` 参数表、分析图 |
+| 标注、对齐与音系整理 | 使用 MFA 对已有转写做强制对齐，在 TextGrid 标注中人工校对与唇形同步，从调查字表归纳声韵调体系 | TextGrid、音系框架表、同音字表（DOCX / XLSX） |
+| 语音合成与声学操控 | 基于 Klatt 轨迹合成、JD2/W02 声道构型试听、发声连续统、变速变调与语谱图图像重建 | 合成音频、参数工程、连续统与频谱重建结果 |
+| 教学、感知与文献研究 | 使用国际音标表 Plus 点击试听原音、汉字转音标、设计含重复与多遍播放及 E-Prime 互通的感知实验、阅读与扫描论文语谱图 | 音标卡片、实验结果（E-DataAid/XLSX）、论文批注 |
+| 语言地理与格式准备 | 浏览各地音系与特征地图并双图/四图对比，导出统计表或矢量图；批量转码音视频、提取音轨或生成可视化视频 | 对照表、SVG / PNG 地图、标准 WAV/MP4/WebM |
 
 ## 全部模块
 
-想先看工具能做什么，可以从下面的表格和示例图开始。每个模块还有独立 README，记录输入输出、计算方法与验证范围；具体怎么操作，应用内说明书里有图文步骤。
+下表列出全部研究模块与辅助工具的独立技术说明。每个模块 README 均依据对应源码整理，覆盖功能边界、输入输出格式、科研默认参数及桌面端/网页端差异。
 
 | 方向 | 模块与独立说明 | 主要用途 |
 | --- | --- | --- |
-| 分析与采集 | [录音](frontend/src/modules/recording/README.md) | 本机采集、任务录音与可恢复剪辑 |
-| 分析与采集 | [唇形提取](frontend/src/modules/lip-extraction/README.md) | 视频采集、唇形识别与时间对齐 |
-| 分析与采集 | [参数估计](frontend/src/modules/parameter-estimation/README.md) | 批量提取声学与唇形参数，关联 TextGrid |
-| 分析与采集 | [参数显示](frontend/src/modules/parameter-display/README.md) | 多轨参数对照、时间选区与图像导出 |
-| 分析与采集 | [EGG 信号分析](frontend/src/modules/egg-analysis/README.md) | 音频与 EGG 联动、接触商、声门事件与逆滤波 |
-| 分析与采集 | [LPC 谱图](frontend/src/modules/lpc-spectrum/README.md) | 波形、标注与局部 LPC 频谱联动 |
-| 合成与操控 | [声学参数合成](frontend/src/modules/speech-synthesis/README.md) | Klatt 参数化语音合成 |
-| 合成与操控 | [生理参数合成](frontend/src/modules/vocal-tract/README.md) | 声道建模、动态发音与动作视频 |
-| 合成与操控 | [发声类型合成](frontend/src/modules/phonation-synthesis/README.md) | 探索发声方式连续统 |
-| 合成与操控 | [变速变调](frontend/src/modules/pitch-manipulation/README.md) | 调整语速与基频，试听和批量生成 |
-| 合成与操控 | [语谱图转音频](frontend/src/modules/spectrogram-to-audio/README.md) | 从谱图重建声音，进行频谱编辑 |
-| 标注与实验 | [国际音标表Plus](frontend/src/modules/ipa-plus/README.md) | IPA、extIPA 与 VoQS 查找、介绍和输入 |
-| 标注与实验 | [汉字转国际音标](frontend/src/modules/mandarin-ipa/README.md) | 汉字读音转换、字音对照与图片导出 |
-| 标注与实验 | [MFA 自动标注](frontend/src/modules/mfa/README.md) | 依据已有转写进行强制对齐 |
-| 标注与实验 | [TextGrid 标注](frontend/src/modules/annotation/README.md) | 多层标注编辑、边界调整与唇形对齐 |
-| 标注与实验 | [音系归纳](frontend/src/modules/phonology-induction/README.md) | 调查字表、音系分析与同音字表 |
-| 标注与实验 | [感知实验](frontend/src/modules/perception/README.md) | 实验设计、配置与运行 |
-| 文献与学习 | [语音学论文精读](frontend/src/modules/paper-reading/README.md) | 论文库、PDF 阅读、译读对照与批注 |
-| 文献与学习 | [语言地图](frontend/src/modules/geolinguistics/README.md) | 中国省市县方言分布、语言现象、两地比较与研究地图 |
+| 分析与采集 | [录音](frontend/src/modules/recording/README.md) | 自由录音与任务清单录音、双声道预览、DPDFNet/谱降噪及可恢复剪辑 |
+| 分析与采集 | [唇形提取](frontend/src/modules/lip-extraction/README.md) | 音视频采集、关键点追踪、录制降噪与时间偏移校准 |
+| 分析与采集 | [参数估计](frontend/src/modules/parameter-estimation/README.md) | 80 项声学指标（含 SwiftF0）、联合 EGG 与唇形批量提取、按 TextGrid 切分 |
+| 分析与采集 | [参数显示](frontend/src/modules/parameter-display/README.md) | 多轨参数同步浏览、多图窗时间选区联动与图像导出 |
+| 分析与采集 | [EGG 信号分析](frontend/src/modules/egg-analysis/README.md) | 音频/EGG 双通道联动、Praat/GCI 基频、接触商 CQ/SQ、声门事件与逆滤波 |
+| 分析与采集 | [LPC 谱图](frontend/src/modules/lpc-spectrum/README.md) | 波形、TextGrid 与局部 LPC 频谱包络及共振峰联动对比 |
+| 合成与操控 | [声学参数合成](frontend/src/modules/speech-synthesis/README.md) | Klatt 串联/并联参数提取、轨迹编辑与谐波斜率可控合成 |
+| 合成与操控 | [生理参数合成](frontend/src/modules/vocal-tract/README.md) | JD2/W02 声道 2D/3D 构型建模、flutter 微扰与实时声学监测 |
+| 合成与操控 | [发声类型合成](frontend/src/modules/phonation-synthesis/README.md) | 嗓音质量与发声类型连续统插值合成 |
+| 合成与操控 | [变速变调](frontend/src/modules/pitch-manipulation/README.md) | 语速、基频曲线（Praat / SwiftF0）交互编辑与批量生成 |
+| 合成与操控 | [语谱图转音频](frontend/src/modules/spectrogram-to-audio/README.md) | 语谱图 RGB 窗长/动态范围预测、绘谱编辑与 GL/NSPP/BigVGAN 声学重建 |
+| 标注与实验 | [国际音标表Plus](frontend/src/modules/ipa-plus/README.md) | 655 项 IPA/extIPA/VoQS 检索、290 项原音与声道构型联动试听、输入草稿 |
+| 标注与实验 | [汉字转国际音标](frontend/src/modules/mandarin-ipa/README.md) | 普通话汉字读音转换、逐字多音/儿化选择、字音排版导出与快速复制 |
+| 标注与实验 | [MFA 自动标注](frontend/src/modules/mfa/README.md) | 基于独立 MFA 3.3.8-r1 环境的离线强制对齐（WAV + LAB/TXT/TextGrid） |
+| 标注与实验 | [TextGrid 标注](frontend/src/modules/annotation/README.md) | 多层区间与点层编辑、自动保存目标定制与唇形动作同步校准 |
+| 标注与实验 | [音系归纳](frontend/src/modules/phonology-induction/README.md) | 方言调查字表导入、声韵调交互归纳、双向同音字表及音系表导出 |
+| 标注与实验 | [感知实验](frontend/src/modules/perception/README.md) | 多范式实验设计、刺激重复与多遍播放、E-Prime 刺激表/结果双向互通 |
+| 文献与学习 | [语音学论文精读](frontend/src/modules/paper-reading/README.md) | PDF 文献库、双语译读对照、批注，以及论文语谱图自动定位与重建试听 |
+| 文献与学习 | [语言地图](frontend/src/modules/geolinguistics/README.md) | 省市县方言分布、语言现象地图、双图/四图对照、自建调查点与 SVG/PNG 导出 |
+| 实用工具 | [音视频格式转换](frontend/src/modules/media-converter/README.md) | 批量音频转码、视频音轨提取与转码、波形/语谱图/封面可视化视频生成 |
 
-为了便于比较，下面的配图统一采用 **Windows 工作台的 Absolutely 日间配色**。日常使用时可以换成自己喜欢的主题。点击图片可查看完整尺寸，示例与采集来源见[配图说明](docs/assets/readme/README.md)。
+配图展示实际 Windows 桌面工作台界面；除新版首页、语言地图及深色自定义背景图外，各模块功能图保持统一的 **Absolutely 浅色配色** 以便横向对比。完整采集来源与校验摘要见[配图说明](docs/assets/readme/README.md)。
 
 ### 分析与采集
 
 #### 录音
 
-可以自由录音，也可以把要读的材料整理成任务清单。录完以后，继续查看音频与 EGG 声道，剪辑并保存需要的片段。
+支持免建工程的**自由录音**与基于表格清单的**任务录音**。开始自由录音时自动收起设备检验面板；支持查看音频与 EGG 双通道波形/语谱图、按可见峰值缩放、裁剪编辑以及离线 **DPDFNet / 谱降噪**。
 
 ![录音工作台，Absolutely 浅色配色](docs/assets/readme/absolutely-recording.png)
 
 #### 唇形提取
 
-需要观察发音时的唇部动作，可以在这里选择设备、采集模式和帧率，完成录制，再进行唇形分析。
+选择摄像头、麦克风与采集帧率，在采集与离线视频中追踪唇部关键点与面积/开度曲线，支持录制后音频降噪与音视频时间偏移手动校准。
 
 ![唇形提取工作台，Absolutely 浅色配色](docs/assets/readme/absolutely-lip-extraction.png)
 
 #### 参数估计
 
-先看波形与语谱图，选好需要的声学参数，再批量分析。已有 TextGrid 时，也可以把参数与标注关联起来。
+支持波形与 Praat 语谱图同步浏览、关联 TextGrid 与唇形轨迹、单行收敛工具栏与批量提交。覆盖 80 项声学参数（含 **SwiftF0** 与派生指标）、20 秒分块长音频有界分析、联合双声道 **EGG** 指标及 DPDFNet 批量降噪副本生成。
 
 ![参数估计工作台，Absolutely 浅色配色](docs/assets/readme/absolutely-acoustic-analysis.png)
 
 #### 参数显示
 
-提取完参数，可以把几条轨迹放在一起比较。图窗共享时间选区，方便回到同一段语音检查，也可以导出图像。
+多图窗并排比较提取完成的参数曲线，支持跨轨迹联动时间选区、参考线叠加与高分辨率图像导出。
 
 ![参数显示工作台，Absolutely 浅色配色](docs/assets/readme/absolutely-parameter-display.png)
 
 #### EGG 信号分析
 
-把音频、EGG、接触商与声门事件放在一起查看，再到局部窗口核对波形。观察细节时，时间位置也能对应起来。
+同时展示音频波形、滤波/原始 EGG、声门接触商 CQ、SQ 与 GCI/GOI 事件点。支持滤波后 EGG 的 Praat 自相关基频（eF0）、稳定元音逆滤波估计以及 CSV 与三联图导出。
 
 ![EGG 信号分析工作台，Absolutely 浅色配色](docs/assets/readme/absolutely-egg-analysis.png)
 
 #### LPC 谱图
 
-想仔细看某一小段的频谱，可以从波形中选取片段，比较 LPC 包络与频谱，也可以参考标注来定位。
+从波形或关联的 TextGrid 区间定位局部稳定段，计算并对比不同阶数的 LPC 包络、原始窄带谱与共振峰候选。
 
 ![LPC 谱图工作台，Absolutely 浅色配色](docs/assets/readme/absolutely-lpc-analysis.png)
 
@@ -135,170 +124,146 @@ macOS 本轮暂时保留 3.1.1。如遇语言地图闪烁或底图不显示，�
 
 #### 声学参数合成
 
-可以从音频提取 Klatt 参数，再编辑轨迹、设置合成与淡入淡出参数，按需要制作合成声音。
+从真实语音提取或手动绘制 Klatt 串联/并联控制轨迹，修正了频域滤波整体延迟与尾音截断，并提供以谐波峰值计算、单位为 dB/kHz 的可控谱倾斜合成。
 
 ![声学参数合成工作台，Absolutely 浅色配色](docs/assets/readme/absolutely-speech-synthesis.png)
 
 #### 生理参数合成
 
-调整发音器官的构形，看看声道截面、面积函数与传递函数怎样变化，再把不同构形组织成动态发音。
+聚焦单个发声构型调控：支持 JD2（男声）与 W02（女声）解剖模型、二维正中矢状面与三维实时联动、音标构型起点调用，以及使用 VTL flutter（默认 25%）的实时合成与声学监测。
 
 ![生理参数合成工作台，Absolutely 浅色配色](docs/assets/readme/absolutely-vocal-tract.png)
 
 #### 发声类型合成
 
-选好源音与目标音，比较它们的参数，再生成不同插值位置的声音，制作发声类型的连续统。
+选取源音与目标音对比基频及发声参数，沿插值比例连续调节并批量合成不同发声质量状态的刺激样本。
 
 ![发声类型合成工作台，Absolutely 浅色配色](docs/assets/readme/absolutely-phonation-synthesis.png)
 
 #### 变速变调
 
-想调整一条调型，或为实验制作变调刺激，可以在这里编辑基频、调整语速，合成后再查看和试听结果。
+在 Praat 或 SwiftF0 基频轨上直接手绘或导入数值序列调整基频，独立调节语速与移调比例，支持单句精细对比或批量笛卡尔组合生成。
 
 ![变速变调工作台，Absolutely 浅色配色](docs/assets/readme/absolutely-pitch-manipulation.png)
 
-示例使用单音节 ma，导入 230→110 Hz 的下降基频序列后合成整段，查看原音、合成波形和输出 F0。
-
 #### 语谱图转音频
 
-可以导入图片重建声音，也可以在图片或音频频谱上绘制信息，再观察生成的声音与频谱。填写时长、频率范围和坐标类型后，可离线预测窗长与动态范围，预测值也能手动调整。新任务默认使用 0.99 动量加速的 Griffin–Lim，迭代次数默认为 32 次。
+支持导入论文/实验语谱图或直接在画布上绘制频谱修改：内建 RGB 图像窗长与动态范围自动预测模型，以及 0.99 动量 Griffin–Lim（默认 32 次迭代）、NSPP、幅度/Mel 修复、青木 GL 与 BigVGAN 级联重建。
 
 ![语谱图转音频工作台，Absolutely 浅色配色](docs/assets/readme/absolutely-spectrogram-to-audio.png)
-
-示例把单音节的灰度语谱图作为图片输入，完成重建后对照输入频谱、输出频谱和实际音频波形。
 
 ### 标注与实验
 
 #### 国际音标表Plus
 
-需要查符号、组合音标时，可以在这里查看 IPA、extIPA 与 VoQS 的介绍和例音，输入音标并保存草稿。
+整合完整 IPA、extIPA 与 VoQS 符号体系（共 655 项）。打开「点击播放」后可直接试听 **290 项原音示例**（含 261 条原始录音与 198 条实时联动声道轮廓动画），并在编辑器中安全插入或复制组合音标。
 
 ![国际音标表Plus工作台，Absolutely 浅色配色](docs/assets/readme/absolutely-ipa-chart.png)
 
 #### 汉字转国际音标
 
-把汉字文本放进来，就可以查看字音对照。多音字和儿化形式可逐个选择，排版也能按讲义或材料的需要调整。
+将中文文本转换为国际音标与字音对照排版，支持逐字多音字与儿化形式点选、多种声调标记格式切换、图片导出以及「复制结果」功能。
 
 ![汉字转国际音标工作台，Absolutely 浅色配色](docs/assets/readme/absolutely-mandarin-ipa.png)
 
-示例输入张若虚《春江花月夜》全文，共 36 句、252 个汉字，展示字音同显的转换结果。
-
 #### MFA 自动标注
 
-准备好音频和已有转写，核对模型与词典后进行强制对齐。结果保存为 TextGrid，可以接着人工复核。
+集成桌面端 **MFA 3.3.8-r1** 离线强制对齐工作流，一键下载或导入官方标准模型与词典，把成批 WAV 与对应 LAB/TXT/TextGrid 转写对齐并写入独立结果目录，保留原始文件不变。
 
 ![MFA 自动标注工作台，Absolutely 浅色配色](docs/assets/readme/absolutely-mfa-alignment.png)
 
 #### TextGrid 标注
 
-对照波形编辑标注层、边界和标签，也可以把唇形数据关联进来，让声音与动作一起帮助判断。
+对照波形、语谱图与关联唇形轨迹完成区间与点层精细标注。支持 1.2 秒停顿自动保存（默认添加 `_自动保存` 后缀防止误覆盖，清空后缀前会明确提示）。
 
 ![TextGrid 标注工作台，Absolutely 浅色配色](docs/assets/readme/absolutely-textgrid-annotation.png)
 
 #### 音系归纳
 
-把调查字表导入后，逐步整理调类与声韵分类，再生成两种排列的同音字表和二维声韵表。记录比较多时，可以直接在结果里搜索字头或 IPA。
+导入方言或田野调查字表后，交互式归并调类、声母与韵母结构，即刻检索字头或 IPA 并导出两种排版的同音字表（DOCX）与二维声韵调配合表（XLSX）。
 
 ![音系归纳工作台，Absolutely 浅色配色](docs/assets/readme/absolutely-phonology-induction.png)
 
-示例使用《测试.xlsx》的全部 5,453 条记录，从第一行导入，生成两份同音字表和二维声韵表。
-
 #### 感知实验
 
-把准备好的刺激分组导入，选择实验范式，安排试次、呈现与响应流程，再保存设计，供后续实验使用。
+覆盖识别、AX、ABX、AXB 等经典范式：支持统一或逐条设定出现次数（1–100）与相邻避重排布、单试次内多遍播放（1–20 遍及遍间隔），以及与 **E-Studio List / E-DataAid** 兼容的制表符双向表格交换。
 
 ![感知实验工作台，Absolutely 浅色配色](docs/assets/readme/absolutely-perception-experiment.png)
-
-示例为单音节 ABX 辨别设计：36 份分组素材、12 个试次，已生成并洗牌保存。
 
 ### 文献与学习
 
 #### 语音学论文精读
 
-论文也有独立的阅读空间。可以整理本机 PDF 和收藏夹，阅读原文与译读内容，把需要回头看的地方标亮或写下批注。
+提供 PDF 文献管理、原文阅读、中文译读与解读对照、高亮批注，以及新版内置的**论文语谱图自动定位与逐幅重建试听**（支持本地视觉模型或自定义视觉 API、四角透视与曲页校正、分文献 token 用量统计）。
 
 ![语音学论文精读工作台，Absolutely 浅色配色](docs/assets/readme/absolutely-paper-reading.png)
 
-示例在普通工作台内以 50% 缩放阅读协同发音论文，完整显示首页，可切换原文、中文译文与论文解读。
-
 #### 语言地图
 
-在中国地图上按省、市、县筛选方言分布，浏览语音、词汇和语法现象。可以把两幅或四幅地图并排比较，也可以选两地对照调查记录。加入自己的调查点和标记后，保存研究工程，或导出表格与 SVG、PNG 地图。
+支持省、市、县多级方言地理分布浏览、双图与四图同步对照、两地记录对比、自建调查点管理，以及高精度 SVG / PNG 地图与数据表格导出。完整地图数据包下载后全本机离线运行。
 
-地图资料单独下载，也可选择完整资料夹导入。载入后保存在本机，重新打开可离线使用，研究工程可以另外保存和导出。
+![语言地图单图特征分布视图，Notion 浅色配色](docs/assets/readme/m19-language-map.png)
 
-### 工作台设置
+![语言地图双图并排对比视图，Notion 浅色配色](docs/assets/readme/m19-map-compare.png)
 
-看得舒服也很重要。外观、字体、图标、本机存储与自动清理都放在设置中，支持浅色、深色和跟随系统。页面缩放、正文与图表字体、按钮高亮和波形颜色，可以按屏幕和使用习惯调整。
+### 实用工具与工作台外观
 
-![工作台设置，选用 Absolutely 浅色配色](docs/assets/readme/absolutely-settings.png)
+#### 音视频格式转换
 
-## MFA 独立组件
+桌面与网页通用的媒体准备入口：支持多格式音频转码与采样率/声道调整、从视频中无损提取音轨、视频尺寸与码率转换，以及配合波形、语谱图或自定义封面生成可视化语音视频。详细说明见[音视频格式转换 README](frontend/src/modules/media-converter/README.md)。
 
-第一次使用 MFA，可以在模块里点**下载并安装组件**，按进度提示完成安装。已经准备好组件 ZIP 或解压后的文件夹，也可以直接选择导入，应用会校验并检查是否可运行。
+#### 工作台设置与个性化外观
 
-Windows 独立组件为 **MFA 3.3.8-r1 / Windows x64 / CPU**，包含默认普通话声学模型和发音词典。组件通过应用内入口从官网独立下载，也支持同版 ZIP 离线安装。其他语言可从模块内的官方资源按钮取得匹配的模型和词典，再导入检查。
+支持浅色/深色/跟随系统、丰富的学术与编程主题配色、页面缩放与图文/音标字体定制、按钮材质（纯色 / 毛玻璃）及全局自定义壁纸背景，内建本地存储监控与一键安全清理旧缓存。
 
-组件下载约 813 MB，安装后约 2.81 GB，解压过程中还需要临时空间。
+![工作台外观设置，Absolutely 浅色配色](docs/assets/readme/absolutely-settings.png)
 
-MFA 根据已有文本寻找音频中的对齐位置。请准备同名 WAV 与 LAB、TXT 或适用的 TextGrid 转写，并核对词典覆盖与模型音素。结果保存到独立目录，原有 TextGrid 保留。详细流程、兼容要求和方法来源见[MFA 模块说明](frontend/src/modules/mfa/README.md)。
+![自定义背景图与深色主题下的首页效果](docs/assets/readme/custom-background-home-dark.png)
 
-## 帮助、反馈与数据保存
+## 帮助、反馈与数据安全
 
-**不熟悉的操作，可以先翻翻说明书。** 说明书随应用提供，模块内的帮助会直接打开对应章节。图片可以放大，音频和演示媒体也能边读边播放，便于对照自己的材料试一试。
-
-**遇到问题，欢迎从关于页提交反馈。** 第一次提交时验证联系邮箱即可，无需注册账号。带上问题描述、操作步骤和截图，会更方便定位问题；后续回复保存在应用内，也可以选择接收邮件提醒。关于页还提供官网、软件与代码来源、字体许可等入口。
-
-**需要长期保留的成果，请导出到自己的研究目录。** 本机存储与自动清理页提供当前占用和缓存清理入口。运行缓存清理后，下次启动会重新准备；未导出的内部处理结果被清理后，需要重新计算。用户导入的原始录音和保存到研究目录的成果由用户管理。
-
-Windows 免安装版首次启动时需要选择缓存保存位置，程序会在所选位置创建 `PhoneticToolbox-cache` 文件夹，存放运行文件、更新下载和普通浏览器缓存。取消选择即退出。设置中的**本机存储与自动清理**显示实际路径，并可一键**打开缓存目录**。覆盖 EXE 更新后继续使用原目录；停止使用时，关闭全部窗口后可将缓存文件夹与 EXE 一起删除。设置、草稿和研究资料保留在原位置。设置页也会检查应用已知的旧缓存位置，列出路径并请用户亲自核对，确认后才清理；使用中的目录及无法确认归属的文件保留。少量浏览器图形缓存单独列出实际路径，核对后可安全退出并清理，其他窗口仍在使用时等待最后一个窗口退出。
-
-应用通过**检查更新**获取新版信息，当前更新下载完整新版应用包。也可以关闭应用后，在原目录安装或替换新版。设置、草稿、研究文件及已安装的 MFA 组件沿用原存储位置。卸载安装版时，可选择删除应用管理的 MFA 组件，默认保留；自行指定的外部环境保留。
+- **内置中文说明书**：点击右下角或左下角**使用说明**可阅读完整图文教程，图片支持点击放大，随文音视频与交互示例可直接播放验证。
+- **应用内反馈与多语言**：支持中、英、日实时切换与右上角语言速切。遇到问题可通过关于页或悬浮帮助提交带截图的反馈，验证联系邮箱后回复将同步回工作台。
+- **本机缓存与研究数据隔离**：免安装版首次启动选择 `PhoneticToolbox-cache` 目录集中存放运行缓存；用户原始录音与导出产物始终由用户自己的目录保存，更新或卸载默认保留研究材料与已下载的 MFA 组件。
 
 ## 文档与开发
 
-设置 → 音频提供默认开启的**音频音量自动增益**，用于提高偏小的试听音量，可随时关闭。原始音频和导出文件保持原样。感知实验的正式刺激由实验者在参数页单独设置**实验播放音量**，默认 100%，独立于试听自动增益。
-
-| 想做什么 | 从这里开始 |
+| 关注主题 | 推荐入口 |
 | --- | --- |
-| 学习操作 | 应用内**使用说明**，或各模块**帮助** |
-| 查某个模块的功能、格式与限制 | 上方模块表中的独立 README |
-| 了解源码结构与职责 | [总架构](ARCHITECTURE.md)、[文档导航](docs/README.md) |
-| 配置环境并启动源码 | [开发说明](docs/development.md)、[统一源码入口](docs/development/source-entry.md)、[依赖清单](requirements/README.md) |
-| 修改正式说明书 | [说明书工程](manual/README.md)、[独立说明书编辑器](tools/manual-studio/README.md) |
-| 构建 Windows 发行包 | [发行工程](release/README.md)、[打包要求](release/PACKAGING_RULES.md) |
-| 查看进展与验证 | [当前状态](docs/project-status.md)、[验证策略](docs/testing/verification-plan.md) |
+| 了解源码分层与架构边界 | [总架构说明](ARCHITECTURE.md)、[文档导航](docs/README.md) |
+| 配置 Python/Node 环境并启动源码 | [开发说明](docs/development.md)、[统一源码入口](docs/development/source-entry.md)、[依赖清单](requirements/README.md) |
+| 阅读与维护官方说明书 | [说明书工程](manual/README.md)、[独立说明书编辑器](tools/manual-studio/README.md) |
+| 构建与校验 Windows 安装包 | [发行工程](release/README.md)、[严格打包规则](release/PACKAGING_RULES.md) |
+| 查看当前版本状态与测试策略 | [项目当前状态](docs/project-status.md)、[验证策略](docs/testing/verification-plan.md) |
 
-界面使用 Vue 3，桌面宿主使用 PyQt6 / Qt WebEngine。科学计算与文件格式位于 `packages/phonetic_core`，本机任务由 `backend` 管理；浏览器适配与受限服务器计算共用这些核心。网页版目前处于私测阶段，进展见[当前状态](docs/project-status.md)。
+应用前端基于 Vue 3 + TypeScript + Vite，桌面宿主采用 PyQt6 / Qt WebEngine；科学算法与格式读写集中在 `packages/phonetic_core`，本机作业调度与网页服务计算位于 `backend`。
 
-Windows 开发环境需要 Python、Node.js、各科学模块环境及相应原生组件，按[统一源码入口](docs/development/source-entry.md)配置后，在工程根目录启动：
+在根目录使用统一脚本检查环境并启动源码工作台：
 
 ```powershell
 .\scripts\Start-Research-Workbench.ps1 -CheckOnly
 .\scripts\Start-Research-Workbench.ps1
 ```
 
-前端命令在 `frontend` 目录运行：
+前端检查与全量质量门禁命令如下：
 
 ```powershell
-npm ci
-npm run contracts:check
-npm run ui-data:check
-npm run typecheck
-npm test
-npm run build
+# 前端检查
+npm --prefix frontend run contracts:check
+npm --prefix frontend run ui-data:check
+npm --prefix frontend run i18n:check
+npm --prefix frontend run typecheck
+npm --prefix frontend test
+npm --prefix frontend run build
+
+# 全仓库统一门禁
+.\.venv\m14\Scripts\python.exe -B -X utf8 scripts/run_quality_gate.py --scope all --mode full
 ```
-
-如果准备参与开发，建议先阅读对应模块的 README，再按改动范围运行验证。报告会记录实际检查的平台、设备与范围，科学准确率、实体音视频设备、长期运行和其他系统分别核验。
-
-源码仓库保留加载器、算法适配和构建脚本。运行环境、MFA 组件及语谱图预测模型等资源按[依赖清单](requirements/README.md)与[来源登记](third_party/README.md)另行准备。
 
 ## 来源、许可与历史版本
 
-科学方法、代码、字体、模型、词典和数据分别登记。应用内**方法与引用**及**关于**可查相关信息，详细记录见[第三方来源与许可](third_party/README.md)。项目整体发行许可证及部分第三方代码的再分发条件仍在确认，当前不作统一的商用许可承诺。
+项目中引用的声学/生理算法、开源代码、字库、神经网络权重、词典与地图资料均独立建档登记，可在应用内「方法与引用」「关于」及仓库 [第三方来源与许可](third_party/README.md) 中查阅。
 
-公开仓库提供维护源码、必要资源和可公开文档。用户原始录音、研究数据、下载的论文全文，以及说明书中仅限随软件分发的媒体不随公开源码提供。本页当前截图使用任务专属的隔离配置与示例文本，来源见[配图说明](docs/assets/readme/README.md)。
+公开仓库仅包含可公开的源码、必要资源与说明书可公开部分；用户私有录音、未公开语料、授权下载的第三方模型权重与标有仅随发行包分发的素材均不随公开仓库提交。
 
-默认分支 `main` 承载 v3，旧版源码保留在独立的 [v2 分支](https://github.com/Nephelium/PhoneticToolbox/tree/v2)。旧版本可通过[历史发布](https://github.com/Nephelium/PhoneticToolbox/releases)和 [v2.1.4 标签](https://github.com/Nephelium/PhoneticToolbox/tree/v2.1.4)查阅。
-
-韶子希望这只工具箱能为大家的研究与教学帮上一点忙。欢迎使用，也欢迎带着具体材料和操作步骤提出建议，让它更贴近实际的语音学工作。
+默认分支 `main` 承载 v3；旧版 v2 源码保留在独立的 [v2 分支](https://github.com/Nephelium/PhoneticToolbox/tree/v2)，历史归档版本见 [GitHub Releases](https://github.com/Nephelium/PhoneticToolbox/releases) 与 [v2.1.4 标签](https://github.com/Nephelium/PhoneticToolbox/tree/v2.1.4)。

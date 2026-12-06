@@ -35,6 +35,18 @@
         ]
       },
       {
+        "type": "paragraph",
+        "attrs": {
+          "id": "m06-neural-audio-preview"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "本地测试版从录音提取参数时可选 SwiftF0。原生帧距16 ms，频率范围46.875–2093.75 Hz，再对齐到模块的参数网格，所选后端随工程保存。"
+          }
+        ]
+      },
+      {
         "type": "heading",
         "attrs": {
           "id": "m06-purpose",

@@ -150,14 +150,16 @@ def generate_batch_linear(snd, stem, times, original_f0, xmin, xmax,
         
         # Add points to PitchTier
         for t, f in zip(win_times, base_curve_win):
-            call(new_pitch_tier, "Add point", t, f)
-            
+            if np.isfinite(f) and float(f) > 0.0:
+                call(new_pitch_tier, "Add point", float(t), float(f))
+
         # Ensure control points are added explicitly
         for si, ta in enumerate(all_times):
             # Find closest original F0 if offset mode
             base_val = original_f0[(np.abs(times - ta)).argmin()]
             final_val = ctrl_vals[si] if not offset_mode else (base_val + ctrl_vals[si])
-            call(new_pitch_tier, "Add point", ta, final_val)
+            if np.isfinite(final_val) and float(final_val) > 0.0:
+                call(new_pitch_tier, "Add point", float(ta), float(final_val))
             
         manipulation = call(part_snd, "To Manipulation", 0.01, 75, 600)
         call([manipulation, new_pitch_tier], "Replace pitch tier")

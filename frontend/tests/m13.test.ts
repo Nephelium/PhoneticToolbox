@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {addToneMark,convertText,createDraft,createPageDraft,dataInventory,displayEntry,effectiveIpaSize,mappingStandards,moveVariantChoices,plainOutput,restoreDraft,snapshotDraft,standards,variantsFor} from '../src/modules/mandarin-ipa/state.ts';
+import {addToneMark,convertText,copyOutput,createDraft,createPageDraft,dataInventory,displayEntry,effectiveIpaSize,mappingStandards,moveVariantChoices,plainOutput,restoreDraft,snapshotDraft,standards,variantsFor} from '../src/modules/mandarin-ipa/state.ts';
 
 test('M13 equal width remains opt-in and survives v1 draft snapshots',()=>{
   assert.equal(createDraft().equalWidth,false);
@@ -81,8 +81,20 @@ test('M13 long text conversion is complete and deterministic',()=>{
 test('M13 local mapping and Doulos asset match the reviewed legacy resources',()=>{
   assert.deepEqual(dataInventory,{schemaVersion:'m13-ipa-data/1',sourcePath:'phonetic_toolbox/gui/resources/ipa_trans/ipa_converter.html',sourceSha256:'11a5c8cc7315d04bc2beece64519247ab86f80e7e9fb37510704b8d1e4ec6451',rows:21572,uniqueCharacters:20771,duplicateCharacters:681,maxVariants:7});
   const hash=(url:URL)=>createHash('sha256').update(readFileSync(url)).digest('hex');
-  assert.equal(hash(new URL('../src/assets/DoulosSIL-Regular.ttf',import.meta.url)),hash(new URL('../../phonetic_toolbox/gui/resources/ipa_trans/DoulosSIL-Regular.ttf',import.meta.url)));
+  assert.equal(hash(new URL('../src/assets/DoulosSIL-Regular.ttf',import.meta.url)),'cc89b87c047bcc8dc00246398218bb6343e0f2372b153cf560c29a77f27068ef');
   assert.ok(readFileSync(new URL('../src/assets/Doulos-OFL.txt',import.meta.url),'utf8').includes('SIL OPEN FONT LICENSE'));
+});
+
+test('M13 copyOutput separates adjacent syllables while preserving punctuation, spaces, newlines and chosen readings',()=>{
+  assert.equal(copyOutput([]),'');
+  assert.equal(copyOutput(convertText('妈麻马骂吗','Standard Chinese (Beijing)',{},false)),'ma ma ma ma ma');
+  assert.equal(copyOutput(convertText('妈麻，\n花。','Standard Chinese (Beijing)')),'ma˥ ma˧˥，\nxua˥。');
+  assert.equal(copyOutput(convertText('[妈麻] /花/','Standard Chinese (Beijing)')),'[ma˥ ma˧˥] /xua˥/');
+  assert.equal(copyOutput(convertText('妈 麻','Standard Chinese (Beijing)')),'ma˥ ma˧˥');
+  assert.equal(copyOutput(convertText('IPA妈123花','Standard Chinese (Beijing)')),'IPA ma˥ 123 xua˥');
+  assert.equal(copyOutput(convertText('银行','Standard Chinese (Beijing)严',{'行_1':1})),'jin˧˥ xa̝ŋ˧˥');
+  assert.equal(copyOutput(convertText('花儿','UntPhesoca严',{},false,{'花_0':true})),'x̞ʷwɐɻ˕');
+  assert.equal(copyOutput(convertText('妈女略','汉语拼音')),'mā nǚ lüè');
 });
 
 test('M13 runtime sources have no CDN or external text-processing endpoint',()=>{

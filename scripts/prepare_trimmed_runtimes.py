@@ -67,7 +67,7 @@ def main():
         freeze(ROOT, original)
         shutil.copytree(ROOT / 'resources/m05', original / 'resources/m05')
         for source, target in (
-                ('phonetic_toolbox/core/acoustic/reaper.exe', 'resources/research/reaper.exe'),
+                ('resources/research/reaper.exe', 'resources/research/reaper.exe'),
                 ('tests/fixtures/m03/EGG-SYN-PCM16.npz', 'preview-fixtures/EGG-SYN-PCM16.npz')):
             dest = original / target
             dest.parent.mkdir(parents=True, exist_ok=True)

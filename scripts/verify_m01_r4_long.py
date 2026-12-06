@@ -28,7 +28,7 @@ def main():
             output.write(np.column_stack([egg,y]))
     config=AcousticConfigSnapshot(extended=AcousticExtended(audio_channel=1,egg=JointEggSettings(storage='cycles',derived=args.derived)))
     if not args.full:config.selection.keys=['pF0','rF0','Intensity']
-    request=dict(config=config.model_dump(),index=0,audio_sha256=digest(root/'input.wav'),reaper_binary=str(repo/'phonetic_toolbox/core/acoustic/reaper.exe'))
+    request=dict(config=config.model_dump(),index=0,audio_sha256=digest(root/'input.wav'),reaper_binary=str(repo/'resources/research/reaper.exe'))
     atomic(root/'request.json',request);start=time.monotonic()
     process=OwnedProcess(command('ptb_worker.acoustic_stream_child',str(root)),root,2_147_483_648)
     print(str(root),flush=True)

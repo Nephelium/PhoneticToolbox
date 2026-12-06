@@ -1,0 +1,71 @@
+{
+  "swift": {
+    "version": "0.3.0",
+    "file": "swift-f0-0.3.0.onnx",
+    "bytes": 135090,
+    "sha256": "6385e8c2ebc3872e82c9ff5946228de44cd3be77a750ea53698b7dbfe94b0a22"
+  },
+  "components": [
+    {
+      "id": "onnxruntime",
+      "version": "1.24.4",
+      "url": "https://www.phonetictoolbox.com/releases/components/onnxruntime-1.24.4-cp311-cp311-win_amd64.whl",
+      "file": "onnxruntime-1.24.4-cp311-cp311-win_amd64.whl",
+      "bytes": 12594863,
+      "sha256": "b43b63eb24a2bc8fc77a09be67587a570967a412cccb837b6245ccb546691153",
+      "origin_url": "https://files.pythonhosted.org/packages/dd/59/8febe015f391aa1757fa5ba82c759ea4b6c14ef970132efb5e316665ba61/onnxruntime-1.24.4-cp311-cp311-win_amd64.whl",
+      "runtime": "host-onnx"
+    },
+    {
+      "id": "dpdfnet",
+      "version": "dd6818d00f50c836fed43a6243ebe49116de5964",
+      "url": "https://www.phonetictoolbox.com/releases/components/dpdfnet2_48khz_hr.onnx",
+      "file": "dpdfnet2_48khz_hr.onnx",
+      "bytes": 10493337,
+      "sha256": "7f0575a5cec0ba4ffd8f8bd657e06d007e4ccdd955d76faab922b9d3291dc14b",
+      "origin_url": "https://huggingface.co/Ceva-IP/DPDFNet/resolve/dd6818d00f50c836fed43a6243ebe49116de5964/onnx/dpdfnet2_48khz_hr.onnx",
+      "runtime": "host-onnx"
+    },
+    {
+      "id": "spec2wav_parameters",
+      "version": "convnext-rgb-20261113-best3584",
+      "url": "https://www.phonetictoolbox.com/releases/components/parameters-convnext-rgb-20261113-best3584.npz",
+      "file": "parameters-convnext-rgb-20261113.npz",
+      "bytes": 16073898,
+      "sha256": "407c17ff1b970bf631e6869aa494dacc402988240fa588557facda424f488c38",
+      "runtime": "host-numpy"
+    },
+    {
+      "id": "spectrogram_cascade",
+      "version": "amplitude8000-nafnet1300-r1",
+      "file": "PhoneticToolbox-Spectrogram-Cascade-amplitude8000-nafnet1300-r1.zip",
+      "bytes": 22978100,
+      "sha256": "133897c0f73359944ccf159a622cc21c6c8a9ab2d45556614687a09a1c928a56",
+      "manifest_sha256": "fc462a58992523ae65ea675b90be45f371ac8e968a1f3b0d8cfff2c8f9381947",
+      "installed_bytes": 25001859,
+      "runtime": "shared-pytorch",
+      "published": true,
+      "url": "https://www.phonetictoolbox.com/releases/components/spectrogram-cascade/amplitude8000-nafnet1300-r1/PhoneticToolbox-Spectrogram-Cascade-amplitude8000-nafnet1300-r1.zip"
+    },
+    {
+      "id": "paper_locator",
+      "version": "reader-step5783",
+      "file": "paper-locator-reader-step5783.pt",
+      "bytes": 21860975,
+      "sha256": "5a77a793895aaaa035e524418e2c4d761259bf4b4b362913d11e354f131170d2",
+      "runtime": "shared-pytorch",
+      "published": true,
+      "url": "https://www.phonetictoolbox.com/releases/components/paper-locator/reader-step5783/paper-locator-reader-step5783.pt"
+    },
+    {
+      "id": "paper_locator_policy",
+      "version": "reader-step5783",
+      "file": "operating-point.json",
+      "bytes": 14584,
+      "sha256": "3259d755caba75e1eaa0004f09956b6e1b8cc168ec6ca8003175c91eb0c8c3e0",
+      "runtime": "shared-pytorch",
+      "published": true,
+      "url": "https://www.phonetictoolbox.com/releases/components/paper-locator/reader-step5783/operating-point.json"
+    }
+  ]
+}

@@ -159,7 +159,7 @@ class EpochTrackerPy:
             reF[i] = -tmp
         Fi = reF + 1j * imF
         x = np.fft.ifft(Fi).real
-        return (x[:n_input] / n_fft).astype(np.float32)
+        return x[:n_input].astype(np.float32)
 
     class _Lpc:
         @staticmethod
@@ -817,10 +817,6 @@ class EpochTrackerPy:
 
         # self.output is in reverse time order (latest first)
         # We iterate from limit (earliest) to 0 (latest)
-        prev_frame = -1
-        prev_f0 = 0.0
-        prev_corr = 0.0
-
         for i in range(limit, -1, -1):
             t = self.output[i]['resid_index'] / self.sample_rate
             frame = self._round_up(t / resample_interval)
@@ -833,28 +829,6 @@ class EpochTrackerPy:
 
             f0[frame] = self.output[i]['f0']
             corr[frame] = self.output[i]['nccf_value']
-
-            # Fill gaps logic:
-            # If we skipped frames between prev_frame and current frame, fill them.
-            # We assume continuous voicing if gap is small?
-            # REAPER usually fills unvoiced regions with 0.
-            # But if we have voiced segments separated by frames, we should check 'voiced' flag?
-            # self.output[i] has 'voiced' flag.
-
-            # Actually, REAPER resample usually just puts the nearest epoch's F0 into the frame?
-            # Or does it interpolate?
-            # The original C++ code (and this Python port) seems to try to fill.
-
-            if (prev_frame != -1) and (frame > prev_frame + 1):
-                # If both current and previous were voiced, maybe interpolate?
-                # For now, let's just leave zeros (unvoiced) in gaps,
-                # unless we want to hold the previous value.
-                # The original Python code had some logic for this.
-                pass
-
-            prev_frame = frame
-            prev_f0 = self.output[i]['f0']
-            prev_corr = self.output[i]['nccf_value']
 
         return f0, corr
 

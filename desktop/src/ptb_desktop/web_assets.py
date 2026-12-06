@@ -45,12 +45,16 @@ def geolinguistics_directory(dist,executable,*,frozen):
 
 def _read_asset(root,name):
     """Resolve, validate and read without touching a request or any Qt device."""
-    path=(root/name).resolve()
+    relative = Path(name)
+    path = (root / relative).resolve()
+    # The frozen catalog uses WebP while the compiled frontend keeps the original sheet URLs.
+    if relative.parent.as_posix() == 'app-icons/sheets' and relative.suffix == '.png' and not path.is_file():
+        path = (root / relative.with_suffix('.webp')).resolve()
     if not path.is_relative_to(root) or not path.is_file():raise ValueError()
     raw=path.read_bytes()
     if name in ('index.html','feedback-manager.html'):
         raw=raw.replace(b'<head>',b'<head><script src="qrc:///qtwebchannel/qwebchannel.js"></script>')
-    mime={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.svg':'image/svg+xml'}.get(path.suffix,mimetypes.guess_type(path.name)[0] or 'application/octet-stream')
+    mime={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp','.mp3':'audio/mpeg'}.get(path.suffix,mimetypes.guess_type(path.name)[0] or 'application/octet-stream')
     return mime.encode('ascii'),raw
 
 

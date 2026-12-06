@@ -76,7 +76,13 @@ def prepare(raw, config, input_name='egg.wav', *, reaper=None, recording=None):
         for name, values in [('egg_ORIG.wav',audio),('egg_IF.wav',filtered)]:
             stream = io.BytesIO(); wavfile.write(stream,int(fs),values.astype(np.float64)); blobs[name] = stream.getvalue()
     else:
-        populate(result,settings,reaper,praat=settings.mode == 'single' or settings.keep_praat_f0 or settings.glottal_movement)
+        populate(
+            result,
+            settings,
+            reaper,
+            praat=settings.mode == 'single' or settings.keep_praat_f0 or settings.glottal_movement,
+            egg_praat=(settings.mode == 'single' or settings.keep_gci_f0) and settings.egg_f0_method == 'praat/2',
+        )
         if settings.glottal_movement:
             result.glottal_movement_events = glottal_movement(result.audio_f0_times,result.audio_f0_values)
         if settings.mode == 'preview':
@@ -85,6 +91,10 @@ def prepare(raw, config, input_name='egg.wav', *, reaper=None, recording=None):
         else:
             from .egg_exports import csv_bytes, plot_bytes
             blobs['egg_DATA.csv'], masked = csv_bytes(result,numerical,settings,first_time,last_time)
+            if settings.keep_swift_f0:
+                import pandas as pd
+                blobs['egg_SWIFTF0.csv']=pd.DataFrame(dict(Time_s=result.swift_f0_times,
+                    F0_SwiftF0_Hz=result.swift_f0_values,confidence=result.swift_f0_confidence)).to_csv(index=False,na_rep='NaN').encode('utf8')
             if settings.mode == 'single' or settings.generate_images:
                 blobs.update(plot_bytes(result,numerical,settings,first,last,font_evidence))
     metadata = dict(schema_version='m03/1',method_version=result.method_version,export_policy=settings.export_policy,
@@ -106,6 +116,7 @@ def prepare(raw, config, input_name='egg.wav', *, reaper=None, recording=None):
             interactive_gci_f0_reference='viewport-event-grid',waveform_display='4096-bins-min-max',spectral_display='2048-columns-max-PSD',
             numerical_identity_to_whole_file=False)
     if settings.keep_reaper_f0 and settings.mode!='inverse':metadata['source_ids'].append('SRC-REAPER')
+    if settings.keep_swift_f0 and settings.mode!='inverse':metadata['source_ids'].append('SRC-SWIFTF0')
     if preview is not None:
         metadata.update(preview=preview,csv_grid=None,csv_mask=None)
     if inverse_view is not None: metadata['inverse_view']=inverse_view

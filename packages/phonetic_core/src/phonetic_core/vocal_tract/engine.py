@@ -10,15 +10,17 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 from collections import OrderedDict
+from functools import cached_property
 
 import numpy as np
 from scipy.signal import find_peaks
-from .source import validate_source
-from .perturbation import validate_perturbation
+from .source import validate_source, LEGACY_VOICED_VALUES
+from .perturbation import validate_perturbation, DEFAULT_PERTURBATION
 from .lips import validate_lip_shape, LIP_LIMITS
 from .shape import validate_tongue_shape, TONGUE_SHAPE_LIMITS
 from .native_resources import resolve_libraries
-from phonetic_core.vocal_tract.source_models import SOURCE_PRESETS, SOURCE_LIMITS
+from phonetic_core.vocal_tract.source_models import (
+    SOURCE_LIMITS, EDGE_LIMITS, DEFAULT_SHAPE, VALUE_MODES, LEGACY_MODES, speaker_glottal_shapes, source_preset)
 
 
 D=C.POINTER(C.c_double)
@@ -35,9 +37,12 @@ class Engine:
     def __init__(self,speaker='JD2',*,resource_dir):
         resource_dir=Path(resource_dir)
         self.resource_dir=resource_dir
-        if speaker not in ('JD2','M01','W02'): raise ValueError('Unknown speaker')
+        if speaker not in ('JD2','M01','W02','JD2-2D','W02-2D'): raise ValueError('Unknown speaker')
         self.speaker=speaker
-        self.speaker_path=resource_dir/f'{speaker}.speaker'
+        self.__dict__.pop('starter_poses', None)
+        self.__dict__.pop('w02_transfer', None)
+        anatomy_speaker = speaker.removesuffix('-2D')
+        self.speaker_path=resource_dir/f'{anatomy_speaker}.speaker'
         synthesis_path,analysis_path,geometry_path=resolve_libraries(resource_dir)
         if sys.platform=='darwin':
             from .native_pair import validate_pair
@@ -74,13 +79,24 @@ class Engine:
         self.legacy_maximum=self.maximum.copy()
         self.maximum[self.names.index('TTX')]=7.5
         self.maximum[self.names.index('TBX')]=6.5
-        anatomy=ET.parse(self.speaker_path).getroot().find('vocal_tract_model/anatomy')
-        self.default_f0=200. if speaker=='W02' else 120.
+        speaker_xml=ET.parse(self.speaker_path).getroot()
+        anatomy=speaker_xml.find('vocal_tract_model/anatomy')
+        self.default_f0=200. if anatomy_speaker=='W02' else 120.
         pharynx=anatomy.find('pharynx');body=anatomy.find('tongue/body')
         angle=np.deg2rad(float(pharynx.get('rotation_angle_deg')))
         self.posterior={'x':float(pharynx.get('fulcrum_x')),'y':float(pharynx.get('fulcrum_y')),
             'slope':float(np.cos(angle)/np.sin(angle)),'rx':float(body.get('radius_x')),'ry':float(body.get('radius_y'))}
         self.gnames,self.gmin,self.gmax,self.gneutral=self._info('Glottis',self.nglottis)
+        # Every speaker takes its source presets from the glottal shapes of
+        # its own speaker file. The driving pressure is the model's neutral.
+        self.glottal_shapes=speaker_glottal_shapes(self.speaker_path,self.gnames)
+        if DEFAULT_SHAPE not in self.glottal_shapes: raise RuntimeError('Speaker file has no modal glottal shape')
+        neutral_pressure_pa=float(self.gneutral[self.gnames.index('pressure')])/10
+        self.source_presets={name:source_preset(name,values,neutral_pressure_pa) for name,values in self.glottal_shapes.items()}
+        # Flutter (Klatt & Klatt 1990) defaults to the speaker's modal shape;
+        # a perturbation setting may replace it for the whole sequence.
+        self.default_flutter=float(self.glottal_shapes[DEFAULT_SHAPE]['flutter'])
+        self.flutter=self.default_flutter
         self.perturbation=None
         if hasattr(self.lib,'vtlSetSourcePerturbation'):
             self.lib.vtlSetSourcePerturbation.argtypes=[C.c_int,C.c_double,C.c_double,C.c_uint,C.c_int]
@@ -94,6 +110,24 @@ class Engine:
             self.analysis.vtlSetSourcePerturbation.argtypes=self.lib.vtlSetSourcePerturbation.argtypes
             self.analysis.vtlSetSourcePerturbation.restype=C.c_int
             check(self.analysis.vtlSetSourcePerturbation(1,0.,0.,1,1))
+        # Schoentgen jitter is off on every path, also before any setting.
+        self.configure_perturbation(None)
+        self._open_spatial_geometry(geometry_path)
+        self.presets={}
+        for name in ['a','i','u','e','o','E','y','2']:
+            try: self.presets[name]=self.preset(name).tolist()
+            except RuntimeError: pass
+        self.consonants={}
+        for symbol,name in [('l','tt-alveolar-lateral(a)'),('s','tt-alveolar-fricative(a)'),('n','tt-alveolar-closure(a)'),('t','tt-alveolar-closure(a)')]:
+            pose=self.preset(name)
+            if symbol=='l':pose[self.names.index('TS3')]=-.6
+            if symbol=='s':pose[self.names.index('TS3')]=.32
+            if symbol=='n':pose[self.names.index('VO')]=.5
+            self.consonants[symbol]={'params':pose.tolist(),'source':dict(self.source_presets[{'s':'voiceless-fricative','t':'voiceless-plosive'}.get(symbol,DEFAULT_SHAPE)]),
+                'native_shape':name,'label':f'/{symbol}/','adaptation':'M10 lateral geometry / TS3 fit' if symbol=='l' else 'M10 TS3 narrow-constriction start' if symbol=='s' else ''}
+            self.presets[symbol]=pose.tolist()
+
+    def _open_spatial_geometry(self, geometry_path):
         self.geom=C.CDLL(str(geometry_path))
         for name,args in {'p0_open':[C.c_char_p],'p0_update':[D,D],'p0_mesh':[C.c_int,D,I,I],'p0_sections':[D,D,D],'p0_profile':[C.c_int,D,D],'p1_contour':[C.c_int,D],'p1_nasal':[D,D,D]}.items():
             getattr(self.geom,name).argtypes=args; getattr(self.geom,name).restype=C.c_int
@@ -125,29 +159,17 @@ class Engine:
         for i in range(len(PARTS)):
             counts=np.zeros(4,dtype=np.int32); check(self.geom.p0_mesh(i,None,None,ip(counts)))
             self.meshmeta.append(counts)
-        self.presets={}
-        for name in ['a','i','u','e','o','E','y','2']:
-            try: self.presets[name]=self.preset(name).tolist()
-            except RuntimeError: pass
-        self.consonants={}
-        for symbol,name in [('l','tt-alveolar-lateral(a)'),('s','tt-alveolar-fricative(a)'),('n','tt-alveolar-closure(a)'),('t','tt-alveolar-closure(a)')]:
-            pose=self.preset(name)
-            if symbol=='l':pose[self.names.index('TS3')]=-.6
-            if symbol=='s':pose[self.names.index('TS3')]=.32
-            if symbol=='n':pose[self.names.index('VO')]=.5
-            self.consonants[symbol]={'params':pose.tolist(),'source':dict(SOURCE_PRESETS['voiceless' if symbol in ('s','t') else 'voiced']),
-                'native_shape':name,'label':f'/{symbol}/','adaptation':'M10 lateral geometry / TS3 fit' if symbol=='l' else 'M10 TS3 narrow-constriction start' if symbol=='s' else ''}
-            self.presets[symbol]=pose.tolist()
 
     def set_section_count(self,count):
         if type(count) is not int or count not in self.section_options:
             raise ValueError('声道采样截面数应为 '+ '、'.join(map(str,self.section_options)))
         with self.geometry_lock:
-            check(self.geom.p5_sections(count));self.section_count=count
+            if self.geom is not None:check(self.geom.p5_sections(count))
+            self.section_count=count
 
     def enable_web_sections(self):
         """Explicit web policy; desktop defaults and options stay unchanged."""
-        if not hasattr(self.geom,'p9_web_sections') or self.geom.p9_web_sections()!=1:
+        if self.geom is not None and (not hasattr(self.geom,'p9_web_sections') or self.geom.p9_web_sections()!=1):
             raise RuntimeError('网页版 33 截面原生组件尚未准备')
         self.section_options=[33,65]
         self.set_section_count(33)
@@ -155,7 +177,8 @@ class Engine:
     def set_manual_root(self,manual=False):
         if type(manual) is not bool:raise ValueError('Invalid tongue root mode')
         with self.geometry_lock:
-            check(self.geom.p3_manual_root(int(manual)));self.manual_root=manual
+            if self.geom is not None:check(self.geom.p3_manual_root(int(manual)))
+            self.manual_root=manual
 
     def _info(self,kind,n):
         names=C.create_string_buffer(128*n); arrays=[np.zeros(n) for _ in range(3)]
@@ -179,18 +202,25 @@ class Engine:
         return np.ascontiguousarray(p)
 
     def glottis(self,f0=125,pressure=8000,*,source=None):
-        settings=validate_source(source) if source is not None else None
-        if settings is not None:pressure=settings['pressure_pa']*10 # native dPa
-        if not np.isfinite([f0,pressure]).all() or not 60 <= f0 <= 350 or not 0 <= pressure <= 16000:
+        # Without an explicit source the speaker's modal shape applies and
+        # ``pressure`` drives it.
+        if source is None:settings=self.source_presets[DEFAULT_SHAPE]
+        else:
+            settings=validate_source(source,self.source_presets)
+            pressure=settings['pressure_pa']*10 # native dPa
+        if not np.isfinite([f0,pressure]).all() or not 60 <= f0 <= min(600,self.gmax[0]) or not 0 <= pressure <= 16000:
             raise ValueError('Invalid source parameters')
         g=self.gneutral.copy(); g[0]=f0; g[1]=pressure
-        g[self.gnames.index('flutter')]=0
-        if settings is not None:
-            for key in ['x_bottom','x_top']:g[self.gnames.index(key)]=settings['opening_mm']/10
-            g[self.gnames.index('chink_area')]=settings['posterior_gap_mm2']/100
-            g[self.gnames.index('rel_amp')]=settings['vibration']
-            # An F0 curve has no physical pitch meaning when vibration is off.
-            if settings['vibration']==0:g[0]=125.
+        g[self.gnames.index('flutter')]=self.flutter
+        g[self.gnames.index('x_bottom')]=settings['opening_mm']/10
+        g[self.gnames.index('x_top')]=settings.get('opening_top_mm',settings['opening_mm'])/10
+        g[self.gnames.index('chink_area')]=settings['posterior_gap_mm2']/100
+        g[self.gnames.index('rel_amp')]=settings['vibration']
+        for key,native in [('phase_lag_rad','lag'),('pulse_shape','pulse_shape')]:
+            if key in settings:g[self.gnames.index(native)]=settings[key]
+        # An F0 curve has no physical pitch meaning when vibration is off.
+        # The native model treats a negative relative amplitude as zero.
+        if settings['vibration']<=0:g[0]=125.
         return np.clip(g,self.gmin,self.gmax)
 
     def reset(self,p,g):
@@ -243,6 +273,22 @@ class Engine:
             limited=np.empty(self.ntract);check(self.geom.p2_update(dp(p),lip_width,dp(limited)))
             return self._current_tube()
 
+    def constriction_sections(self,frame,params):
+        """Native sagittal section centers, areas (cm²), and midline gaps (cm)."""
+        with self.geometry_lock:
+            self.prepare_tube(params,frame['lip_width'],frame.get('larynx_height',0.),
+                              frame.get('tongue_shape'),frame.get('lip_shape'))
+            center=np.empty((self.section_count,5));areas=np.empty(self.section_count);tube=np.empty(self.ntube)
+            if self.geom.p0_sections(dp(center),dp(areas),dp(tube))!=self.section_count:
+                raise RuntimeError('无法读取当前声道截面')
+            gaps=np.zeros(self.section_count);upper=np.empty(96);lower=np.empty(96)
+            for i in range(self.section_count):
+                if self.geom.p3_profile(i,dp(upper),dp(lower))!=len(upper):
+                    raise RuntimeError('无法读取当前声道截面轮廓')
+                valid=(np.abs(upper[47:49])<100)&(np.abs(lower[47:49])<100)
+                if np.any(valid):gaps[i]=np.maximum(0,upper[47:49][valid]-lower[47:49][valid]).mean()
+            return center,areas,gaps
+
     def _current_tube(self):
         lengths=np.empty(self.ntube);areas=np.empty(self.ntube);arts=np.empty(self.ntube,dtype=np.int32);extras=np.empty(3)
         check(self.geom.p2_tube(dp(lengths),dp(areas),ip(arts),dp(extras)))
@@ -259,9 +305,10 @@ class Engine:
         using fixed pressure and no perturbation. Actual pressure, closure,
         source amplitude and shimmer are never measured or normalized away.
         """
-        settings=validate_source(source)
-        if settings['vibration']==0 or abs(f0-self.default_f0)<1e-9:return 1.
+        settings=validate_source(source,self.source_presets)
+        if settings['vibration']<=0 or abs(f0-self.default_f0)<1e-9:return 1.
         g=self.glottis(f0,source={**settings,'pressure_pa':800.,'vibration':1.})
+        g[self.gnames.index('flutter')]=0. # unperturbed reference
         def level(frequency):
             g[0]=frequency
             key=(tuple(np.asarray(tube[k]).tobytes() for k in ('lengths','areas','articulators','extras')),g.tobytes())
@@ -277,28 +324,36 @@ class Engine:
             args=(dp(tube['lengths']),dp(tube['areas']),ip(tube['articulators']),*tube['extras'],dp(g))
             check(self.analysis.vtlSynthesisAddTube(0,dp(zero),*args))
             check(self.analysis.vtlSynthesisAddTube(n,dp(out),*args))
-            value=float(np.sqrt(np.mean(out[warm:]**2)))
-            if not np.isfinite(value):raise RuntimeError('Nonfinite pitch-level reference')
+            # A fixed, driven constriction can be unstable in the isolated
+            # calibration even while the moving speech gesture is finite.
+            # An unavailable reference supplies no evidence for changing gain.
+            measured=out[warm:]
+            with np.errstate(over='ignore',invalid='ignore'):
+                value=float(np.sqrt(np.mean(measured**2)))
             self.pitch_level_cache[key]=value
             if len(self.pitch_level_cache)>512:self.pitch_level_cache.popitem(last=False)
             return value
         with self.analysis_lock:
             reference=level(self.default_f0);target=level(float(f0))
-        return float(np.clip(reference/target,1/16,16.)) if min(reference,target)>1e-8 else 1.
+        if not np.isfinite(reference) or not np.isfinite(target) or min(reference,target)<=1e-8:
+            return 1.
+        return float(np.clip(reference/target,1/16,16.))
 
     def configure_perturbation(self,value=None,*,restart=False):
+        # ``jitter`` stays readable but the native Schoentgen strength is
+        # always 0. Flutter is written by ``glottis`` from this setting.
         value=validate_perturbation(value)
-        if not hasattr(self.lib,'vtlSetSourcePerturbation'):
-            if value is not None:raise ValueError('当前声源组件不支持自定义抖动，请使用支持新版声源的浏览器计算。')
-            return
+        settings=value or DEFAULT_PERTURBATION
         with self.lock:
-            if value is not None or self.perturbation is not None:
-                settings=value or {'jitter':10.,'shimmer':0.,'seed':1}
-                check(self.lib.vtlSetSourcePerturbation(int(value is not None),settings['jitter'],settings['shimmer'],settings['seed'],int(restart)))
+            if hasattr(self.lib,'vtlSetSourcePerturbation'):
+                check(self.lib.vtlSetSourcePerturbation(1,0.,settings['shimmer'],settings['seed'],int(restart)))
+            elif settings['shimmer']>0:
+                raise ValueError('当前声源组件不支持振幅抖动，请使用支持新版声源的浏览器计算。')
+            self.flutter=float(settings.get('flutter',self.default_flutter))
             self.perturbation=value
 
     def restart_perturbation(self):
-        if self.perturbation is not None:self.configure_perturbation(self.perturbation,restart=True)
+        self.configure_perturbation(self.perturbation,restart=True)
 
     def block_tube(self,tube,g,n=960):
         out=np.empty(max(1,n));check(self.lib.vtlSynthesisAddTube(n,dp(out),dp(tube['lengths']),dp(tube['areas']),ip(tube['articulators']),*tube['extras'],dp(g)))
@@ -326,6 +381,49 @@ class Engine:
             p[index]=max(0.,np.floor(low*100)/100)
         return p,{'requested_area':requested,'accepted_area':float(p[index]),'minimum_oral_area':threshold}
 
+    def _current_contours(self):
+        contours = {}
+        for i,name in enumerate(PARTS):
+            n = self.geom.p1_contour(i,None)
+            points = np.empty((n,2))
+            if self.geom.p1_contour(i,dp(points)) != n:
+                raise RuntimeError('VTL contour query failed')
+            contours[name] = points.round(5).tolist()
+        return contours
+
+    def _current_nasal(self):
+        lengths,areas,port = np.empty(19),np.empty(19),np.empty(2)
+        if self.geom.p1_nasal(dp(lengths),dp(areas),dp(port)) != 19:
+            raise RuntimeError('VTL nasal query failed')
+        return lengths,areas,port
+
+    def inversion_profile(self,params):
+        """Read the selected frame's native sagittal contours without allocating meshes or spectra."""
+        p = self.validated(params)
+        with self.geometry_lock:
+            check(self.geom.p8_tongue_shape(0.,0.))
+            check(self.geom.p10_lip_shape(0.,0.,0.,0.))
+            check(self.geom.p4_larynx(0.))
+            limited = np.empty(self.ntract)
+            check(self.geom.p2_update(dp(p),1.,dp(limited)))
+            return self._current_contours(),float(self._current_nasal()[2][1]),limited
+
+    def _transfer_peaks(self,mag):
+        freq=np.arange(4096)*self.sr/4096
+        db=20*np.log10(np.maximum(mag,1e-10))
+        peaks,_=find_peaks(db[:513],prominence=3,distance=8)
+        peaks=peaks[freq[peaks]>100][:4]
+        return freq,db,freq[peaks].round(1).tolist()
+
+    def reference_formants(self,params,width,larynx,shape,lip):
+        with self.geometry_lock:
+            self.prepare_tube(params,width,larynx,shape,lip)
+            mag=np.empty(4096);phase=np.empty(4096)
+            check(self.geom.p2_transfer(4096,dp(mag),dp(phase)))
+            _,_,resonances=self._transfer_peaks(mag)
+            _,_,port=self._current_nasal()
+            return resonances[:2] if len(resonances)>=2 else None,float(port[1])
+
     def snapshot(self,p,section=None,lip_width=1.,larynx_height=0.,tongue_shape=None,lip_shape=None):
         p=self.validated(p); section=int(np.clip(self.section_count//2 if section is None else section,0,self.section_count-1)); started=time.perf_counter()
         shape=validate_tongue_shape(tongue_shape);lip=validate_lip_shape(lip_shape)
@@ -339,17 +437,19 @@ class Engine:
             for i,(nv,nf,nr,np_) in enumerate(self.meshmeta):
                 v=np.empty((nv,3)); f=np.empty((nf,3),dtype=np.int32); c=np.zeros(4,dtype=np.int32)
                 check(self.geom.p0_mesh(i,dp(v),ip(f),ip(c)))
-                meshes.append({'name':PARTS[i],'vertices':v.round(5).ravel().tolist(),'triangles':f.ravel().tolist(),'ribs':int(nr),'points':int(np_)})
+                # The rigid-contact solver compares heights on projected triangles.
+                # Rounding x/z before that comparison changes barycentric weights
+                # on steep faces even when no native surface actually penetrates.
+                vertices=v if PARTS[i] in ('uvula','tongue') else v.round(5)
+                meshes.append({'name':PARTS[i],'vertices':vertices.ravel().tolist(),'triangles':f.ravel().tolist(),'ribs':int(nr),'points':int(np_)})
             center=np.empty((self.section_count,5)); areas=np.empty(self.section_count); tube=np.empty(self.ntube)
-            assert self.geom.p0_sections(dp(center),dp(areas),dp(tube)) == self.section_count
+            if self.geom.p0_sections(dp(center),dp(areas),dp(tube)) != self.section_count:
+                raise RuntimeError('VTL sections query failed')
             upper=np.empty(96); lower=np.empty(96)
-            assert self.geom.p3_profile(section,dp(upper),dp(lower)) == 96
-            contours={}
-            for i,name in enumerate(PARTS):
-                n=self.geom.p1_contour(i,None);points=np.empty((n,2));assert self.geom.p1_contour(i,dp(points))==n
-                contours[name]=points.round(5).tolist()
-            nasal_lengths=np.empty(19);nasal_areas=np.empty(19);nasal_port=np.empty(2)
-            assert self.geom.p1_nasal(dp(nasal_lengths),dp(nasal_areas),dp(nasal_port))==19
+            if self.geom.p3_profile(section,dp(upper),dp(lower)) != 96:
+                raise RuntimeError('VTL profile query failed')
+            contours = self._current_contours()
+            nasal_lengths,nasal_areas,nasal_port = self._current_nasal()
             airway_sections=[]
             for i in range(self.section_count):
                 up=np.empty(96);lo=np.empty(96);self.geom.p3_profile(i,dp(up),dp(lo))
@@ -365,10 +465,8 @@ class Engine:
             tongue_blade_rib=float(self.geom.p4_blade_rib())
             tongue_surface_rib=float(self.geom.p8_surface_rib())
             tongue_side_ribs=[float(self.geom.p6_side_rib(k)) for k in range(3)]
-        freq=np.arange(4096)*self.sr/4096; keep=(freq<=6000)
-        db=20*np.log10(np.maximum(mag,1e-10))
-        peaks,_=find_peaks(db[:513],prominence=3,distance=8)
-        peaks=peaks[freq[peaks]>100][:4]
+        freq,db,resonances=self._transfer_peaks(mag)
+        keep=freq<=6000
         valid=(np.abs(upper)<100)&(np.abs(lower)<100)&(upper>=lower)
         return {'params':p.tolist(),'section_count':self.section_count,'geometry_version':'m10/3','geometry_method':self.geometry_method,'tongue_floor_rib':self.geom.p6_floor_rib(),'tongue_side_ribs':tongue_side_ribs,'tongue_blade_rib':tongue_blade_rib,'tongue_surface_rib':tongue_surface_rib,'tongue_shape':shape,'lip_shape':lip,'uvula_contact_lift':uvula_contact_lift,'larynx_height':larynx_height,'manual_root':self.manual_root,'lip_width':float(lip_width),'limited':limited.tolist(),'meshes':meshes,'contours':contours,'airway_sections':airway_sections,
             'nasal':{'lengths':nasal_lengths.round(5).tolist(),'areas':nasal_areas.round(5).tolist(),'port_position':float(nasal_port[0]),'port_area':float(nasal_port[1])},
@@ -379,13 +477,51 @@ class Engine:
             'section':section,'upper':[float(v) if ok else None for v,ok in zip(upper,valid)],
             'lower':[float(v) if ok else None for v,ok in zip(lower,valid)],
             'frequency':freq[keep].tolist(),'transfer_db':db[keep].round(3).tolist(),
-            'resonances':freq[peaks].round(1).tolist(),'compute_ms':(time.perf_counter()-started)*1000}
+            'resonances':resonances,'compute_ms':(time.perf_counter()-started)*1000}
+
+    @cached_property
+    def w02_transfer(self):
+        from .preset_adaptation import W02Transfer
+        return W02Transfer(self)
+
+    @cached_property
+    def starter_poses(self):
+        if self.speaker not in ('JD2', 'JD2-2D', 'W02', 'W02-2D'):
+            return {}
+        from .jd2_starters import JD2_STARTERS
+        from .trills import TRILL_PLACES
+        from .vowel_defaults import vowel_defaults
+        def resolved(pose):
+            # A starter that only names a glottal shape takes that shape from
+            # the active speaker; authored numbers are kept as stored.
+            return {**pose,'source':validate_source(pose['source'],self.source_presets)} if 'source' in pose else pose
+        if self.speaker in ('W02','W02-2D'):
+            # Transfer offsets from the closest corresponding native articulation.
+            # W02 and JD2 each supply their own vowel and consonant landmarks.
+            transfer = self.w02_transfer
+            result = {}
+            for symbol, pose in JD2_STARTERS.items():
+                native = transfer.native(symbol)
+                adapted = self.presets.get(symbol, native)
+                if adapted is None:
+                    adapted = transfer.apply(pose['params'])
+                key = symbol if symbol in self.presets else '@w02:'+symbol
+                result[key] = {**resolved(pose), 'name':symbol, 'params':adapted,'f0':self.default_f0}
+            return vowel_defaults(self, result)
+        # Keep existing configuration IDs (notably s); new built-ins stay
+        # outside the ID space used by the UI for a user's saved poses.
+        result = {(symbol if symbol in self.presets else f'@jd2:{symbol}'):
+                {**resolved(pose), 'name': symbol, **({'trill': TRILL_PLACES[symbol]} if symbol in TRILL_PLACES else {})}
+                for symbol, pose in JD2_STARTERS.items()}
+        return vowel_defaults(self, result)
 
     def metadata(self):
-        return {'version':self.version,'geometry_version':'m10/3','geometry_method':self.geometry_method,'section_count':self.section_count,'section_options':self.section_options,'source_perturbation':hasattr(self.lib,'vtlSetSourcePerturbation'),'larynx_limits':[-1.,1.],'tongue_shape_limits':TONGUE_SHAPE_LIMITS,'lip_shape_limits':LIP_LIMITS,'posterior_limits':self.posterior,'speaker':self.speaker,'sample_rate':self.sr,'num_tube_sections':self.ntube,'source_presets':SOURCE_PRESETS,'source_limits':SOURCE_LIMITS,
+        return {'version':self.version,'geometry_version':'m10/3','geometry_method':self.geometry_method,'section_count':self.section_count,'section_options':self.section_options,'source_perturbation':hasattr(self.lib,'vtlSetSourcePerturbation'),'default_flutter':self.default_flutter,'larynx_limits':[-1.,1.],'tongue_shape_limits':TONGUE_SHAPE_LIMITS,'lip_shape_limits':LIP_LIMITS,'posterior_limits':self.posterior,'speaker':self.speaker,'sample_rate':self.sr,'num_tube_sections':self.ntube,'source_presets':self.source_presets,'default_source_mode':DEFAULT_SHAPE,'source_controls':list(SOURCE_LIMITS),'source_value_modes':list(VALUE_MODES),'legacy_source_modes':dict(LEGACY_MODES),'legacy_voiced_values':dict(LEGACY_VOICED_VALUES),'source_limits':{**SOURCE_LIMITS,**EDGE_LIMITS},
             'parameters':[{'name':n,'label':LABELS[n],'min':float(lo),'max':float(hi),'neutral':float(ne)} for n,lo,hi,ne in zip(self.names,self.minimum,self.maximum,self.neutral)],
-            'presets':self.presets,'consonants':self.consonants,'glottis_names':self.gnames,'glottis_neutral':self.gneutral.tolist(),
+            'presets':self.presets,'consonants':self.consonants,'starter_poses':self.starter_poses,
+            'glottis_names':self.gnames,'glottis_neutral':self.gneutral.tolist(),
             'speaker_sha256':hashlib.sha256(self.speaker_path.read_bytes()).hexdigest()}
 
     def close(self):
-        self.geom.p0_close(); check(self.lib.vtlClose()); check(self.analysis.vtlClose())
+        if self.geom is not None:self.geom.p0_close()
+        check(self.lib.vtlClose()); check(self.analysis.vtlClose())

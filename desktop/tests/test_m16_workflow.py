@@ -94,3 +94,28 @@ def test_atomic_json_permanent_permission_failure_preserves_old_result(tmp_path,
     monkeypatch.setattr(storage.time,'sleep',lambda _:None)
     with pytest.raises(PermissionError):storage.atomic_json(path,{'state':'complete'})
     assert storage.read_json(path)=={'state':'running'}
+
+
+def test_export_preserves_original_stem_without_index_or_random_id(tmp_path):
+    tasks=[dict(id='T001',filename_stem='C001_voiceless_aspirated_bilabial_plosive',enabled=True,skipped=False)]
+    raw=storage.save_pcm(tmp_path,'raw/0.f32',np.full((16,1),.1,np.float32))
+    edit=storage.save_pcm(tmp_path,'edit/0.f32',np.full((16,1),.2,np.float32))
+    take1=dict(id='f2a8de111111',started_at='2026-11-23T07:50:00Z',task_snapshot=tasks[0],config=dict(sample_rate=48000,channels=1,roles=['microphone']),versions=[dict(id='r1',kind='raw',spans=[raw])],head=0)
+    take2=dict(id='93b77d222222',started_at='2026-11-23T07:55:12Z',task_snapshot=tasks[0],config=dict(sample_rate=48000,channels=1,roles=['microphone']),versions=[dict(id='r2',kind='raw',spans=[raw]),dict(id='e2',kind='denoised',spans=[edit])],head=1)
+    project=dict(tasks=tasks,takes=[take1,take2],selected={'T001':'93b77d222222'})
+
+    selected_items=export_items(project,dict(mode='selected'))
+    assert len(selected_items)==1 and selected_items[0]['id']=='93b77d222222'
+    result=tmp_path/'selected.json'
+    export_audio(tmp_path,selected_items,tmp_path/'export','FLOAT',result,tmp_path/'cancel',include_index=False)
+    receipt=storage.read_json(result)
+    assert receipt['items'][0]['files'][0]['name']=='C001_voiceless_aspirated_bilabial_plosive.wav'
+
+    version_items=export_items(project,dict(mode='versions'))
+    result_v=tmp_path/'versions.json'
+    export_audio(tmp_path,version_items,tmp_path/'export_v','FLOAT',result_v,tmp_path/'cancel',include_index=False)
+    names=[entry['files'][0]['name'] for entry in storage.read_json(result_v)['items']]
+    assert all('f2a8de' not in n and '93b77d' not in n for n in names)
+    assert 'C001_voiceless_aspirated_bilabial_plosive_20261123-075000.wav' in names
+    assert 'C001_voiceless_aspirated_bilabial_plosive_20261123-075512_raw.wav' in names
+    assert 'C001_voiceless_aspirated_bilabial_plosive_20261123-075512_denoised.wav' in names

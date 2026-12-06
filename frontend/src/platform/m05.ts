@@ -72,6 +72,26 @@ export async function desktopM05(transport:Task,choose:()=>Promise<{id:string}|n
   },
   replay(result,start){return task({op:'m05_replay',job:result.id,start});},
   audioPreview(result){return task({op:'m05_audio_preview',job:result.id});},
+  async denoiseRecording(blob,method,strength=1){
+   const ext=blob.type.includes('mp4')?'.mp4':'.webm';
+   const session=await task({op:'m05_denoise_begin',size:blob.size,ext,method,strength});
+   let meta:{id:string;size:number;sha256:string;mime:string;inspection:Record<string,any>};
+   try{
+    for(let offset=0;offset<blob.size;offset+=262144){await task({op:'m05_save_block',id:session.id,offset,base64:encoded(await blob.slice(offset,offset+262144).arrayBuffer())});}
+    meta=await task({op:'m05_denoise_finish',id:session.id});
+   }catch(e){await task({op:'m05_save_abort',id:session.id}).catch(()=>{});throw e;}
+   try{
+    const parts:Uint8Array<ArrayBuffer>[]=[];
+    for(let offset=0;offset<meta.size;offset+=262144){
+     const size=Math.min(262144,meta.size-offset);
+     const chunk=await task<{base64:string}>({op:'m05_denoised_block',id:meta.id,offset,size});
+     parts.push(Uint8Array.from(atob(chunk.base64),c=>c.charCodeAt(0)));
+    }
+    const cleanBlob=new Blob(parts,{type:meta.mime});
+    if(await sha256(await cleanBlob.arrayBuffer())!==meta.sha256)throw uiError(uiMessage('platform.playback_video_verification_failed'));
+    return {blob:cleanBlob,inspection:meta.inspection};
+   }finally{await task({op:'m05_denoised_release',id:meta.id}).catch(()=>{});}
+  },
   async inspectRecording(blob){
    const session=await task({op:'m05_inspect_begin',size:blob.size});
    try{for(let offset=0;offset<blob.size;offset+=262144)await task({op:'m05_save_block',id:session.id,offset,base64:encoded(await blob.slice(offset,offset+262144).arrayBuffer())});return (await task({op:'m05_save_finish',id:session.id})).inspection;}

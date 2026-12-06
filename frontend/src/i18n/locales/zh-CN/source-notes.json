@@ -1,7 +1,11 @@
 {
+  "sources.metadata.REF-M10-YIN.reference_note": "录音基频估计参考 YIN 的累积均值归一化差分函数。",
+  "sources.metadata.REF-M10-FORNEY.reference_note": "动态规划路径搜索的方法背景。录音反演先累计频谱误差与构形转移代价，再回溯选取路径。",
+  "sources.metadata.REF-M10-XU-2021.reference_note": "研究对照。作者用模拟退火拟合英语元音，每个元音迭代 1,000 次。工作台采用候选构形匹配。",
+  "sources.metadata.REF-M10-TENSORTRACT3.reference_note": "研究对照。作者训练编码器从录音预测构音轨迹。所链接仓库提供演示网页和音频，当前工作台未调用该编码器。",
   "sources.metadata.WEBSITE-AOKI-SHORT-WINDOWS.reference_note": "用于短时窗的脉冲相位初始化。可在两种重建算法中选择开启、关闭或按窗长自动使用。",
   "sources.metadata.MODEL-M09-REPAIR80.reference_note": "本项目基于 NAFNet 方法训练的语谱图修复模型。修复 GL 波形提取的 80 带 Mel 谱，再交给 BigVGAN 合成。",
-  "sources.metadata.MODEL-M09-PARAMETERS.reference_note": "本项目训练。根据语谱图、时长及频率标定预测窗长和动态范围；内置 NumPy 推理，基础 GL 也可使用。",
+  "sources.metadata.MODEL-M09-PARAMETERS.reference_note": "本项目训练。首次预测下载 RGB 模型并校验，之后可离线使用；预测值和重建参数仍可手动修改。",
   "sources.metadata.REF-BIGVGAN.reference_note": "用于将 80 带 Mel 谱合成为波形。本模块采用 NVIDIA 发布的 BigVGAN base 22.05 kHz 预训练模型。",
   "sources.metadata.REF-NAFNET.reference_note": "80 带 Mel 谱修复采用 NAFNet 结构，并加入频率、覆盖范围及声学条件。本模块使用本项目训练的修复权重。",
   "sources.metadata.REF-FAST-GRIFFINLIM.reference_note": "用于动量加速 Griffin–Lim 的相位迭代。应用新任务采用0.99动量；官网同参数对照分别展示原始GL（0）、动量GL（0.99）以及同一动量GL接Mel修复与BigVGAN。",
@@ -69,5 +73,8 @@
   "sources.metadata.M19-NLSC.license": "政府资料开放授权条款第1版",
   "sources.metadata.M19-LANGUAGE-ATLAS.reference_note": "县级方言分区的图册依据，由中国社会科学院两研究所和香港城市大学语言资讯科学研究中心合作编制。模块使用井韶子据此整理、单独发表于 Zenodo 的县级数据。",
   "sources.metadata.M19-MCA.reference_note": "提供县级以上行政区划的名称、代码和上级关系，供地图区域对应核对。",
-  "sources.metadata.M19-DATAV.license": "DataV GeoAtlas学习交流用途告知"
+  "sources.metadata.M19-DATAV.license": "DataV GeoAtlas学习交流用途告知",
+  "sources.metadata.MODEL-PAPER-AMPLITUDE-8000.reference_note": "本项目训练的本机可选模型。权重与推理源码单独绑定，未随公开发行物分发。",
+  "sources.metadata.MODEL-PAPER-AOKI-MEL.reference_note": "本项目训练的本机可选模型。权重与推理源码单独绑定，未随公开发行物分发。",
+  "sources.metadata.VOXFIGURA-IPA-RECORDINGS.reference_note": "录音与估计参数的时间参照采用 VoxFigura 正式参考库和 TextGrid。"
 }

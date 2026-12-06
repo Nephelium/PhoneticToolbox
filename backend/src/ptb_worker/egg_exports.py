@@ -34,18 +34,29 @@ def cq_series(result, config, settings, start, end):
 def csv_bytes(result, config, settings, start, end):
     if settings.mode == 'batch':
         times, columns, mask = batch_columns(result, keep_praat=settings.keep_praat_f0,
-            keep_gci=settings.keep_gci_f0, keep_reaper=settings.keep_reaper_f0, silence_threshold=settings.silence_threshold)
+            keep_gci=settings.keep_gci_f0, keep_reaper=settings.keep_reaper_f0, keep_swift=settings.keep_swift_f0, egg_f0_method=settings.egg_f0_method, silence_threshold=settings.silence_threshold)
         frame = pd.DataFrame({'Time (s)': times, **columns})
         return frame.to_csv(index=False, na_rep='NaN', float_format='%.6f').encode(), int(mask.sum())
     times, cq, sq = cq_series(result, config, settings, start, end)
     take = (times >= start) & (times < end)
     frame = pd.DataFrame({'CQ': cq[take], 'SQ': sq[take]}, index=times[take])
-    for keep, key, t, v in [(settings.keep_praat_f0, 'F0_Praat (Hz)', result.audio_f0_times, result.audio_f0_values),
-                           (settings.keep_gci_f0, 'F0_GCI (Hz)', result.gci_f0_times, result.gci_f0_values)]:
+    egg_praat = settings.egg_f0_method == 'praat/2'
+    egg_t = getattr(result, 'egg_praat_f0_times', None) if egg_praat else result.gci_f0_times
+    egg_v = getattr(result, 'egg_praat_f0_values', None) if egg_praat else result.gci_f0_values
+    for keep, key, t, v in [
+        (settings.keep_praat_f0, 'F0_Praat (Hz)', result.audio_f0_times, result.audio_f0_values),
+        (settings.keep_gci_f0, 'F0_EGG_Praat (Hz)' if egg_praat else 'F0_GCI (Hz)', egg_t, egg_v),
+    ]:
         if keep or settings.mode == 'single':
-            t = np.asarray(t if t is not None else []); v = np.asarray(v if v is not None else [])
+            t = np.asarray(t if t is not None else [])
+            v = np.asarray(v if v is not None else [])
             take = (t >= start) & (t < end)
             frame = frame.join(pd.DataFrame({key: v[take]}, index=t[take]), how='outer')
+    if settings.keep_swift_f0:
+        t = np.asarray(result.swift_f0_times if result.swift_f0_times is not None else [])
+        v = np.asarray(result.swift_f0_values if result.swift_f0_values is not None else [])
+        take = (t >= start) & (t < end)
+        frame = frame.join(pd.DataFrame({'F0_SwiftF0 (Hz)': v[take]}, index=t[take]), how='outer')
     if settings.glottal_movement:
         events = [(t, v) for t, v in result.glottal_movement_events if start <= t < end]
         frame = frame.join(pd.DataFrame({'Glottal_Movement': [v for _,v in events]}, index=[t for t,_ in events]), how='outer')
@@ -120,9 +131,20 @@ def plot_bytes(result, config, settings, first, last, font_evidence=None):
                             cmap='gray_r',vmin=config.spec_vmin,vmax=config.spec_vmax)
         fig.colorbar(image,ax=axis,label='Magnitude (dB)')
         visible_f0=[]
+        egg_t = (
+            getattr(result, 'egg_praat_f0_times', None)
+            if settings.egg_f0_method == 'praat/2'
+            else result.gci_f0_times
+        )
+        egg_v = (
+            getattr(result, 'egg_praat_f0_values', None)
+            if settings.egg_f0_method == 'praat/2'
+            else result.gci_f0_values
+        )
         for keep,t,v,color in [(settings.keep_praat_f0,result.audio_f0_times,result.audio_f0_values,'black'),
-                               (settings.keep_gci_f0,result.gci_f0_times,result.gci_f0_values,'red'),
-                               (settings.keep_reaper_f0,result.reaper_f0_times,result.reaper_f0_values,'#007a70')]:
+                               (settings.keep_gci_f0,egg_t,egg_v,'red'),
+                               (settings.keep_reaper_f0,result.reaper_f0_times,result.reaper_f0_values,'#007a70'),
+                               (settings.keep_swift_f0,result.swift_f0_times,result.swift_f0_values,'#d98200')]:
             if keep and t is not None:
                 take = (t >= start) & (t < end) & np.isfinite(v) & (v>0)
                 visible_f0.extend(v[take]);right.plot(t[take],v[take],color=color,marker='.',markersize=2,linestyle='None')

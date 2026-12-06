@@ -1,6 +1,5 @@
 """Explicit cache cleanup, retaining settings, project stores and recordings."""
 import json
-from pathlib import Path
 from .platform_paths import user_data_root, windows_workbench_storage
 from .startup_cache import plain, remove_owned, atomic_json
 

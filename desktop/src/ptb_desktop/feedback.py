@@ -1,5 +1,4 @@
 """Native feedback networking and OS-protected credentials."""
-import base64
 import ctypes
 from ctypes import wintypes
 import json
@@ -9,7 +8,6 @@ import re
 import secrets
 import sys
 import threading
-import time
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler

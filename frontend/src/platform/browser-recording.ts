@@ -104,10 +104,17 @@ export function browserRecordingPort(research:ResearchContext):RecordingPort {
  async function request(body:Record<string,unknown>):Promise<unknown>{
   if(disposed)throw uiError(uiMessage('platform.the_recording_page_is_closed_91'));const op=body.op;
   if(op==='capabilities'){await manager.load();return {available:true,devices:await devices(),device_error:'',project:clone(project),local_only:false};}
+  if(op==='free_session'){await manager.load();return clone(project);}
   if(op==='devices')return devices();
   if(op==='open'){if(importFiles){await manager.import(importFiles);importFiles=undefined;}return clone(project);}
   if(op==='backup'){await manager.backup();return {};}
-  if(op==='tasks'){project.tasks=clone(body.tasks as Task[]);project.revision++;await manager.save();return clone(project);}
+  if(op==='tasks'){
+   const update={tasks:clone(body.tasks as Task[]),revision:project.revision+1,
+    task_lists:Array.isArray(body.task_lists)?clone(body.task_lists):project.task_lists,
+    active_task_list:typeof body.active_task_list==='string'?body.active_task_list:project.active_task_list};
+   await manager.save(update);
+   return clone(project);
+  }
   if(op==='start'||op==='probe_start'){if(body.task_id&&!project.tasks.some(t=>t.id===body.task_id))throw uiError(uiMessage('platform.the_selected_recording_task_does_not_exist_select_another'));await start(body);return {config:clone(config)};}
   if(op==='stop')return stop();
   if(op==='save'){await upload();return clone(project);}

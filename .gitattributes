@@ -17,5 +17,7 @@ phonetic_toolbox/gui/resources/perception_experiment/*.html linguist-detectable=
 /frontend/public/vocal-tract/v3.css text eol=lf
 /frontend/public/vocal-tract/video.js text eol=lf
 /frontend/public/vocal-tract/fonts.js text eol=lf
+/frontend/public/vocal-tract/assets/cmudict.dict -text
+/frontend/public/licenses/CMUdict-LICENSE.txt -text
 /resources/vocal_tract/bundle-manifest.json text eol=lf
 /backend/src/ptb_worker/assets/Doulos-OFL.txt text eol=lf

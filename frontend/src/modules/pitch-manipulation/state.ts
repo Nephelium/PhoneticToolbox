@@ -3,7 +3,7 @@ import {localized} from '../module-localization.ts';
 import {tr,messageText} from '../../i18n/index.ts';
 import type {Config,Mode,Point} from './port.ts';
 export const modes:{value:Mode;label:string}[]=localized(()=>([{value:'full',label:tr("modules.pitch-manipulation.all_combinations")},{value:'order',label:tr("modules.pitch-manipulation.ascending")},{value:'reverse',label:tr("modules.pitch-manipulation.descending")},{value:'constant',label:tr("modules.pitch-manipulation.constant")}]));
-export const defaults=():Config=>({action:'synthesize',start:0,end:null,speed:1,pitch_ratio:1,pitch_hz:0,modified_f0:null,points:[],offset:false});
+export const defaults=():Config=>({f0_method:'praat',action:'synthesize',start:0,end:null,speed:1,pitch_ratio:1,pitch_hz:0,modified_f0:null,points:[],offset:false});
 export type PitchMode='ratio'|'hz';
 export interface VariantInput {speed:string;pitch_ratio:string;pitch_hz:string}
 export function variantValues(text:string,label:string,positive=false){

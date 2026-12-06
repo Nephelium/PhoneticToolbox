@@ -1,6 +1,6 @@
 # M01-B source_ids: SRC-VOICESAUCE, SRC-OPENSAUCE; migration evidence: docs/modules/evidence/M01-core-migration.json
 import numpy as np
-from typing import Dict, Optional, Tuple, List
+from typing import Dict, Optional, Tuple
 from .common import segment_for_frame
 
 def parabolic_interpolation(y: np.ndarray, x: np.ndarray, i: int) -> Tuple[float, float]:
@@ -24,7 +24,7 @@ def parabolic_interpolation(y: np.ndarray, x: np.ndarray, i: int) -> Tuple[float
 
     # Peak offset calculation (based on quadratic fit)
     denom = 2 * (alpha - 2 * beta + gamma)
-    if denom == 0:
+    if denom >= 0 or beta < alpha or beta < gamma:
         return beta, x[i]
 
     p = (alpha - gamma) / denom
@@ -51,7 +51,8 @@ def compute_spectral_features_batch(
     N_periods: int,
     voiced_mask: Optional[np.ndarray] = None,
     fft_pad_factor: int = 4, # Legacy param, ignored if target_resolution is set
-    target_resolution: float = 0.5 # Default resolution for optimal speed/accuracy balance
+    target_resolution: float = 0.5,
+    *, missing_zero_windows: bool = False,
 ) -> Dict[str, np.ndarray]:
     """
     Batch compute spectral features: H1, H2, H4, A1, A2, A3, H2K, H5K.
@@ -78,6 +79,7 @@ def compute_spectral_features_batch(
 
     # Preserve the inherited rectangular window and N-period segment contract.
 
+    grid_size = 0
     for k in range(nframes):
         if voiced_mask is not None and k < len(voiced_mask) and not voiced_mask[k]:
             continue
@@ -89,7 +91,8 @@ def compute_spectral_features_batch(
         # 1. Extract Segment
         seg = segment_for_frame(y, fs, frameshift_ms, k, N_periods, f0c)
         n_samples = seg.size
-        if n_samples == 0:
+        # M01 measurements omit digital zero; M06 retains its versioned extraction policy.
+        if not n_samples or (missing_zero_windows and not np.any(seg)):
             continue
 
         # Apply window (optional but recommended for FFT)
@@ -121,7 +124,9 @@ def compute_spectral_features_batch(
         fft_spec = np.fft.rfft(seg_windowed, n=n_fft)
         mag_spec = np.abs(fft_spec)
         mag_db = 20 * np.log10(mag_spec + 1e-12)
-        freqs = np.fft.rfftfreq(n_fft, d=1/fs)
+        if grid_size != n_fft:
+            freqs = np.fft.rfftfreq(n_fft, d=1/fs)
+            grid_size = n_fft
 
         # Bin width
         df = fs / n_fft

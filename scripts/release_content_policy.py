@@ -55,6 +55,8 @@ def assert_dependency_policy(files):
 
 def exclusion(relative):
     path = PurePosixPath(str(relative).replace('\\', '/'))
+    if path.as_posix() == 'packages/phonetic_core/src/phonetic_core/spec2wav/data/parameters-convnext-rgb-20261113.npz':
+        return 'pinned-rgb-parameters-downloaded-on-first-prediction'
     if path.parts[:2] == ('output', 'paper-reading') or 'paper-reading-content' in path.parts:
         return 'M18 papers are delivered separately by the content server'
     if path.parts[:2] == ('docs', 'manual'):

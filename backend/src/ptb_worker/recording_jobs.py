@@ -3,23 +3,28 @@ import json
 import hashlib
 import struct
 import threading
-from pathlib import Path
 import sys
 from ptb_api.recording_models import RecordingRequest
-from ptb_api.quota import StorageError,CHUNK_BYTES
+from ptb_api.quota import StorageError, CHUNK_BYTES
 from .store import JobError
 from .managed_scratch import ManagedScratch
 from .io.limits import Limits, Cancelled
 
 
-def submit(store,owner,body,*,retry_of=None):
-    body=RecordingRequest.model_validate(body)
-    if not store.postgres or not store.files or store.files.storage.workspaces is None or sys.platform!='linux':raise JobError('recording_server_unavailable',503)
+def submit(store, owner, body, *, retry_of=None):
+    body = RecordingRequest.model_validate(body)
+    if not store.postgres or not store.files or store.files.storage.workspaces is None or sys.platform != 'linux':
+        raise JobError('recording_server_unavailable', 503)
     from .native.linux_runtime import load_profile
     load_profile()
     from .native.capabilities import linux_capabilities
-    if 'recording_audio' not in linux_capabilities(store)[0]:raise JobError('recording_server_unavailable',503)
-    return store.files.submit(owner,body,retry_of=retry_of)
+    if 'recording_audio' not in linux_capabilities(store)[0]:
+        raise JobError('recording_server_unavailable', 503)
+    if body.config.action == 'denoise' and body.config.method == 'dpdfnet':
+        from .neural_runtime import has_local_component
+        if not has_local_component('dpdfnet'):
+            raise JobError('recording_dpdfnet_unavailable', 503)
+    return store.files.submit(owner, body, retry_of=retry_of)
 
 
 def execute(store,claim,worker,stop):

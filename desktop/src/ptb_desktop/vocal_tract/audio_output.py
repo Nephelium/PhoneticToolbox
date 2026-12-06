@@ -7,6 +7,7 @@ import sounddevice as sd
 from pathlib import Path
 from phonetic_core.vocal_tract.monitor import OutputHistory
 from phonetic_core.vocal_tract.envelope import attack_envelope, audition_samples
+from phonetic_core.vocal_tract.trills import live_tube_block
 from phonetic_core.playback_gain import peak_gain,sample_peak
 
 
@@ -18,6 +19,7 @@ def output_devices():
 
 class LiveAudio:
     def __init__(self,engine,*,playback_allowed=False,config_path=None):
+        self.trill_cycle=None
         # Tests can explicitly prohibit all physical-device access.
         self.playback_allowed=playback_allowed
         self.engine=engine;self.params=engine.params.copy();self.f0=engine.default_f0;self.volume=.8;self.lip_width=1.;self.larynx_height=0.;self.tongue_shape=[0.]*4;self.lip_shape=[0.]*4;self.tube=None
@@ -32,6 +34,9 @@ class LiveAudio:
             saved=json.loads(self.config.read_text(encoding='utf-8'))
             self.device_key=saved.get('device',self.device_key);self.volume=float(np.clip(saved.get('volume',.8),0,1))
             self.gain_db=float(np.clip(saved.get('gain_db',0),0,24))
+        self.device_fallback=False
+        if playback_allowed and devices and self.device_key not in [d['id'] for d in devices]:
+            self._resolve_device(devices)
         self.active=False;self.thread=None;self.error=None;self.heartbeat=time.monotonic();self.mode='idle';self.buffer=None;self.envelope=None
         self.stats={};self.guard=threading.Lock();self.clock_start=None;self.completed=False;self.last_position=0.;self._reset_stats()
 
@@ -45,6 +50,15 @@ class LiveAudio:
     def _reset_stats(self):
         self.stats={'blocks':0,'underflows':0,'generated_samples':0,'compute_ms':0.,'device_latency_ms':None,'rms':0.,'peak':0.,'device':self.device_key.split('|')[-1]}
 
+    def _resolve_device(self,devices):
+        if self.device_key in [d['id'] for d in devices]:return
+        if not devices:
+            self.error='没有可用的音频输出设备，请连接设备后重试'
+            raise ValueError(self.error)
+        default_index=sd.default.device[1]
+        selected=next((d for d in devices if d['index']==default_index),devices[0])
+        self.device_key=selected['id'];self.device_fallback=True
+
     def configure(self,device=None,volume=None,gain_db=None):
         if not self.playback_allowed:raise PermissionError('静音建模已锁定，禁止音频输出')
         # Validate the entire request before changing or stopping playback.
@@ -52,7 +66,7 @@ class LiveAudio:
         if gain_db is not None and (not np.isfinite(gain_db) or not 0<=gain_db<=24):raise ValueError('Invalid audition gain')
         if device is not None:
             if device not in [d['id'] for d in output_devices()]:raise ValueError('所选输出设备不可用，请重新选择')
-            self.stop();self.device_key=device
+            self.stop();self.device_key=device;self.device_fallback=False
         if volume is not None:
             self.volume=float(volume)
         if gain_db is not None:self.gain_db=float(gain_db)
@@ -64,7 +78,7 @@ class LiveAudio:
         if not self.playback_allowed:raise PermissionError('静音建模已锁定，禁止音频输出')
         self.stop()
         with self.guard:
-            if self.device_key not in [d['id'] for d in output_devices()]:raise ValueError('输出设备已断开，请选择其他设备')
+            self._resolve_device(output_devices())
             self.buffer=buffer;self.envelope=envelope;self.mode=mode;self.active=True;self.error=None;self.heartbeat=time.monotonic();self._reset_stats();self.clock_start=None;self.completed=False;self.last_position=0.
             self.output_history.reset()
             if buffer is None:
@@ -82,7 +96,8 @@ class LiveAudio:
         ended=False
         try:
             if not self.playback_allowed:raise PermissionError('Audio output is locked')
-            device=next(d for d in output_devices() if d['id']==self.device_key)
+            device=next((d for d in output_devices() if d['id']==self.device_key),None)
+            if device is None:raise ValueError('输出设备已断开，请选择其他设备')
             glottis=lambda:self.engine.glottis(self.f0,source=self.source) if self.source is not None else self.engine.glottis(self.f0)
             n=960;offset=0;g=glottis();tube=self.tube;pitch_gain=self.pitch_gain
             # Estimate before the volume slider and envelope so both stay effective.
@@ -100,8 +115,8 @@ class LiveAudio:
                     envelope=None
                     if self.buffer is None:
                         target=self.tube;g=glottis()
-                        tube={k:(target[k] if k=='articulators' else v+.4*(target[k]-v)) for k,v in tube.items()}
-                        with self.engine.lock:block=self.engine.block_tube(tube,g,n)
+                        with self.engine.lock:
+                            tube,block=live_tube_block(self.engine,tube,target,g,n,self.stats['generated_samples'],self.trill_cycle)
                         target_gain=self.pitch_gain
                         block=block*np.linspace(pitch_gain,target_gain,n)*10**((self.source or {}).get('audition_gain_db',0)/20)
                         pitch_gain=target_gain

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {AnnouncementService,announcementsUrl,parseAnnouncements,announcementActionUrl,announcementPlatform} from '../src/platform/announcements.ts';
+import {AnnouncementService,announcementsUrl,parseAnnouncements,announcementActionUrl,announcementImageUrl,announcementPlatform} from '../src/platform/announcements.ts';
 const builtinAnnouncement={id:'ipa-ime-0-1-1-launched',title:'国际音标输入法上线啦',body:'现在可以在官网下载国际音标输入法，支持 Windows、macOS、iOS 和 Android。\n打开下载页查看各平台的安装方式与测试版说明。',publishedAt:'2026-10-24T00:00:00Z',action:{label:'去官网下载',url:'https://www.phonetictoolbox.com/#ipa-ime-download'}};
 const now=()=>Date.parse('2026-10-24T15:00:00Z');
 const item=(patch:Record<string,unknown>={})=>({...builtinAnnouncement,...patch});
@@ -23,6 +23,19 @@ test('actions accept HTTPS official informational links and reject credentials, 
  for(const url of ['http://www.phonetictoolbox.com/','https://www.phonetictoolbox.com.evil.test/','https://phonetictoolbox.com/','https://user:pass@www.phonetictoolbox.com/','https://www.phonetictoolbox.com:444/','https://www.phonetictoolbox.com:443/','https://www.phonetictoolbox.com/?redirect=evil','javascript:alert(1)','file:///private','data:text/html,evil','https://www.phonetictoolbox.com/a.exe','https://www.phonetictoolbox.com/a.%7Aip','https://www.phonetictoolbox.com/a.apk','https://www.phonetictoolbox.com/a\\b'])assert.equal(announcementActionUrl(url),undefined,url);
  assert.equal(announcementPlatform(false,'Windows'),'web');assert.equal(announcementPlatform(true,'Macintosh'),'macos');assert.equal(announcementPlatform(true,'Windows'),'windows');
 });
+test('optional announcement images accept official HTTPS webp/png/jpg and reject unsafe or oversized entries',()=>{
+ const okImg={src:'https://www.phonetictoolbox.com/site-releases/r123/assets/voxfigura-synthesis-thumb.webp',alt:'Preview'};
+ const parsed=parseAnnouncements(manifest([item({images:[okImg]})]));
+ assert.deepEqual(parsed.items[0]?.images,[okImg]);
+ assert.equal(announcementImageUrl(okImg.src),okImg.src);
+ for(const badUrl of ['http://www.phonetictoolbox.com/a.webp','https://evil.test/a.webp','https://www.phonetictoolbox.com/a.webp?v=1','https://www.phonetictoolbox.com/a.webp#top','https://www.phonetictoolbox.com/a.svg','https://www.phonetictoolbox.com/a.exe']){
+  assert.equal(announcementImageUrl(badUrl),undefined,badUrl);
+  assert.throws(()=>parseAnnouncements(manifest([item({images:[{src:badUrl,alt:'Bad'}]})])));
+ }
+ assert.throws(()=>parseAnnouncements(manifest([item({images:[]})])));
+ assert.throws(()=>parseAnnouncements(manifest([item({images:[okImg,okImg,okImg,okImg,okImg]})])));
+ assert.throws(()=>parseAnnouncements(manifest([item({images:[{src:okImg.src,alt:' '}]})])));
+});
 test('one request across repeated load/claims omits identity, cookies and referrer; same ID updates do not re-prompt',async()=>{
  const storage=new MemoryStorage();let calls=0;
  const s=service({storage,fetch:async(url:string,init:RequestInit)=>{calls++;assert.equal(url,announcementsUrl);assert.equal(init.method,'GET');assert.equal(init.credentials,'omit');assert.equal(init.redirect,'error');assert.equal(init.referrerPolicy,'no-referrer');assert.equal(init.cache,'no-store');assert.equal(init.body,undefined);return response(manifest());}});
@@ -35,6 +48,18 @@ test('successful remote manifest is authoritative, including withdrawal; first o
  const offline=service({storage,fetch:async()=>{throw Error('offline');}});try{await offline.load();assert.deepEqual(offline.items,[]);}finally{offline.dispose();}
  const first=service({fetch:async()=>{throw Error('first startup offline');}});try{await first.load();assert.deepEqual(first.items,[]);}finally{first.dispose();}
  const override=service({fetch:async()=>response(manifest([item({title:'Remote title'})]))});try{await override.load();assert.equal(override.items.length,1);assert.equal(override.items[0]?.title,'Remote title');}finally{override.dispose();}
+});
+test('first displayed ID persists without dismissal on web and desktop, including a later app version',async()=>{
+ for(const platform of ['web','windows','macos','linux'] as const){
+  const storage=new MemoryStorage(),s=service({storage,platform});
+  try{const claimed=await s.claimNext();assert(claimed);assert.equal(s.acknowledge([claimed.id]),true);}finally{s.dispose();}
+  const reopened=service({storage,platform,version:'3.1.1'});
+  try{await reopened.load();assert.equal(reopened.items.length,1);assert.equal(await reopened.claimNext(),undefined);}finally{reopened.dispose();}
+ }
+});
+test('failed first-display persistence is reported and disables automatic prompting',async()=>{
+ const storage=new MemoryStorage(),s=service({storage});
+ try{const claimed=await s.claimNext();assert(claimed);storage.setItem=()=>{throw Error('full');};assert.equal(s.acknowledge([claimed.id]),false);assert.equal(s.automaticAvailable,false);assert.equal(await s.claimNext(),undefined);}finally{s.dispose();}
 });
 test('new ID, publication, expiration, version and platform filtering are independent of project',async()=>{
  const s=service({fetch:async()=>response(manifest([item({id:'new-id'}),item({id:'future',publishedAt:'2027-01-01T00:00:00Z'}),item({id:'expired',expiresAt:'2026-10-24T10:00:00Z'}),item({id:'old-version',maxVersion:'3.0.9'}),item({id:'later-version',minVersion:'3.2.0'}),item({id:'only-mac',platforms:['macos']}),item({id:'inclusive',minVersion:'3.1.0',maxVersion:'3.1.0',platforms:['windows']})]))});

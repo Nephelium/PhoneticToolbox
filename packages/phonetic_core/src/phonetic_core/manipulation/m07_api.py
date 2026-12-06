@@ -10,7 +10,7 @@ from .m07_models import *
 from .m07_legacy import (trim_edge_silence, voiced_bounds, build_lpc_residual,
     fill_unvoiced_inside, detect_pulses, make_residual_continuum, synthesize_from_residual,
     build_f0_control_axis, sample_f0_on_axis, interpolate_f0_control_points)
-from .m07_grid import resample_audio, track_to_millisecond_grid
+from .m07_grid import resample_audio, track_to_millisecond_grid as track_to_millisecond_grid
 
 ALGORITHM_VERSION = 'm07-v2-lpc-residual/1'
 MAX_SAMPLES = 110250
@@ -25,7 +25,7 @@ def validate_config(config):
     if not (20<=config.min_f0_hz<=500 and 50<=config.max_f0_hz<=1000 and .5<=config.f0_frame_interval_ms<=20):raise ValueError('m07_f0_range')
     if not (-.2<=config.negative_peak_threshold<=0 and .1<=config.pulse_inner_periods<=1.2 and .6<=config.pulse_outer_periods<=3):raise ValueError('m07_pulse_range')
     if not (-80<=config.silence_threshold_db<=-10 and 0<=config.silence_padding_ms<=80 and 0<=config.voiced_margin_ms<=120):raise ValueError('m07_silence_range')
-    if config.f0_backend not in (F0Backend.PARSELMOUTH,F0Backend.REAPER):raise ValueError('m07_backend_unavailable')
+    if config.f0_backend not in (F0Backend.PARSELMOUTH,F0Backend.REAPER,F0Backend.SWIFT):raise ValueError('m07_backend_unavailable')
 
 def analyze(audio, source_rate, config, estimator, stop=lambda:False):
     validate_config(config)

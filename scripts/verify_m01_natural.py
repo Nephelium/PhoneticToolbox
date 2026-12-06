@@ -51,7 +51,7 @@ def main():
         config=AcousticConfig(**{k:v for k,v in expected['config'].items() if k!='reaper_bin_path'})
         target=out/case;target.mkdir()
         with Scratch(target,16_000_000) as scratch:
-            native=Reaper(ROOT/'phonetic_toolbox/core/acoustic/reaper.exe',scratch)
+            native=Reaper(ROOT/'resources/research/reaper.exe',scratch)
             result=analyze_audio(audio,config,associations,AcousticBackends(reaper=native))
             assert scratch.used==0
         # M01-D01 intentionally corrects only sampling-rate metadata.

@@ -54,7 +54,7 @@ def test_download_failure_is_bounded_public_code(monkeypatch):
 
 
 def test_ready_component_download_reuses_existing_installation(monkeypatch):
-    monkeypatch.setattr(component,'status',lambda:dict(ready=True,pipeline_ready=True))
+    monkeypatch.setattr(component,'status',lambda:dict(ready=True,pipeline_ready=True,runtime_ready=True))
     def unexpected(*args,**kwargs):raise AssertionError('Must reuse current component')
     monkeypatch.setattr(component,'ComponentManager',unexpected)
     assert component.install()['ready'] is True

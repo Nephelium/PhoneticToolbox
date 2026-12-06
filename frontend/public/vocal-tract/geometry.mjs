@@ -26,30 +26,39 @@ export function oralSectionBoundary(state){
     ...c.lower_lip.slice(0,5).toReversed(),...c.lower_cover.toReversed()];
 }
 
+const cutCorners=points=>{const out=[points[0]];for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];out.push(a.map((v,k)=>.75*v+.25*b[k]),a.map((v,k)=>.25*v+.75*b[k]));}out.push(points.at(-1));return out;};
+const transpose=grid=>grid[0].map((_,j)=>grid.map(row=>row[j]));
 // Local display relief at the vermilion/teeth join. Acoustic surfaces are intact.
 // Both scene views and lip handles consume the same adjusted vertices.
 export function displayLips(state,{surface=true}={}){
   const oralBoundary=oralSectionBoundary(state);
-  const contours={...state.contours},lipHandles={},lipEdges={};
+  const contours={...state.contours},lipHandles={},lipEdges={},lipProfiles={},lipRims={};let lipApertureColumn=0;
   const nativeUpper=state.meshes.find(m=>m.name==='upper_lip'),nativeLower=state.meshes.find(m=>m.name==='lower_lip');
   const meshes=state.meshes.map(mesh=>{
     if(!mesh.name.endsWith('_lip'))return mesh;
-    // The native strips include long gum attachment rays. Closing/smoothing
-    // those rays as a lip volume made crossing fins at the mouth corners.
-    // Loft only the vermilion envelope, anchored to each native aperture edge.
-    // Shared transverse stations and separated half-spaces prevent interpenetration.
+    // Display the native lip itself: VTL already moves these ribs for
+    // protrusion, spreading and jaw opening. Only the gum attachment ray
+    // (point 0) is left out, the two lips are kept in separate half-spaces at
+    // their shared seam, and the sparse grid is rounded by corner cutting,
+    // which stays inside the native control polygon.
     const midline=Math.floor(mesh.ribs/2),upper=mesh.name==='upper_lip',edges=[];
-    const profiles=Array.from({length:mesh.ribs},(_,r)=>{
+    let grid=Array.from({length:mesh.ribs},(_,r)=>{
       const a=point(nativeUpper,r*nativeUpper.points+4),b=point(nativeLower,r*nativeLower.points+4),seam=(a[1]+b[1])/2;
       const edge=[...(upper?a:b)];edge[1]=upper?Math.max(a[1],seam):Math.min(b[1],seam);edge[2]=(a[2]+b[2])/2;edges.push(edge);
-      const taper=Math.cos(Math.abs(r-midline)/midline*Math.PI/2),direction=upper?1:-1;
-      return Array.from({length:40},(_,j)=>{const angle=j/40*2*Math.PI-Math.PI/2,co=Math.cos(angle);return [edge[0]+co*(co>=0?.72:.40)*taper,edge[1]+direction*.75*taper*(1+Math.sin(angle))/2,edge[2]];});
+      return Array.from({length:mesh.points-1},(_,j)=>{const p=point(mesh,r*mesh.points+j+1);p[1]=upper?Math.max(p[1],seam):Math.min(p[1],seam);return p;});
     });
     lipHandles[mesh.name]=edges[midline].slice(0,2);lipEdges[mesh.name]=edges;
-    const N=profiles[0].length,triangles=[];
-    for(let r=1;r<profiles.length;r++)for(let j=0;j<N;j++){const a=(r-1)*N+j,b=(r-1)*N+(j+1)%N,c=r*N+j,d=r*N+(j+1)%N;triangles.push(a,b,c,b,d,c);}
-    contours[mesh.name]=profiles[midline].map(p=>p.slice(0,2));
-    return {...mesh,vertices:profiles.flat(2),triangles,points:N};
+    for(let n=0;n<2;n++){grid=grid.map(cutCorners);grid=transpose(transpose(grid).map(cutCorners));}
+    const R=grid.length,N=grid[0].length,triangles=[];
+    for(let r=1;r<R;r++)for(let j=1;j<N;j++){const a=(r-1)*N+j-1,b=a+1,c=r*N+j-1,d=c+1;triangles.push(a,b,c,b,d,c);}
+    // The refined grid has no rib on the midline; average its two central ribs.
+    const profile=grid[R/2-1].map((p,j)=>[(p[0]+grid[R/2][j][0])/2,(p[1]+grid[R/2][j][1])/2]);
+    contours[mesh.name]=profile;lipProfiles[mesh.name]=profile;
+    // Native point 4 is the aperture edge; this is its column in the refined grid.
+    lipApertureColumn=Math.round(3/(mesh.points-2)*(N-1));
+    // Outer skin margin and the direction in which the lip surface leaves it.
+    lipRims[mesh.name]=grid.map(row=>({p:row[N-1],from:row[N-3]}));
+    return {...mesh,vertices:grid.flat(2),triangles,ribs:R,points:N};
   });
   const tongue=tongueEnvelope(state,{surface}),solids=dentalSolids(state.meshes);
   // Native dorsal faces can also enter a tooth during extreme tip extension.
@@ -62,7 +71,8 @@ export function displayLips(state,{surface=true}={}){
   const contactFaces=[];
   if(!surface)for(let i=0;i<native.triangles.length;i+=3){const f=native.triangles.slice(i,i+3);if(f.every(j=>j<34*native.points))contactFaces.push(...f);}
   meshes[meshes.findIndex(m=>m.name==='tongue')]=subtractTeeth(surface?tongue.mesh:{...native,triangles:contactFaces},solids);
-  return {...state,meshes,contours,lipHandles,lipEdges,dentalSolids:solids,tongueOutline:tongue.outline,tongueBelly:tongue.belly,oralBoundary};
+  return {...state,meshes,contours,lipHandles,lipEdges,lipProfiles,lipRims,lipApertureColumn,dentalSolids:solids,tongueOutline:tongue.outline,
+    tongueSurface:tongue.dorsal,tongueFreeContour:tongue.contour,tongueBelly:tongue.belly,oralBoundary};
 }
 const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
 const mean=points=>points[0].map((_,k)=>points.reduce((s,p)=>s+p[k],0)/points.length);

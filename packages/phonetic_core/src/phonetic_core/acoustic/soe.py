@@ -1,7 +1,7 @@
 # M01-B source_ids: REF-SOE, SRC-VOICESAUCE; migration evidence: docs/modules/evidence/M01-core-migration.json
 import numpy as np
 from scipy.signal import lfilter, resample_poly
-from typing import Tuple, Optional
+from typing import Tuple
 
 def compute_soe(
     y: np.ndarray,
@@ -16,6 +16,9 @@ def compute_soe(
     """
 
     # 1. Resample to 10kHz
+    y = np.asarray(y, dtype=float)
+    if y.size == 0:
+        return np.full(target_len, np.nan), np.array([])
     target_fs = 10000
     if fs != target_fs:
         # Use resample_poly for efficiency and stability
@@ -27,16 +30,18 @@ def compute_soe(
 
         try:
             snd = resample_poly(y, up, down)
-        except Exception as e:
-            print(f"Resample failed: {e}")
+        except Exception:
             return np.full(target_len, np.nan), np.array([])
     else:
         snd = y.copy()
 
+    if snd.size == 0:
+        return np.full(target_len, np.nan), np.array([])
+
     # 2. ZFF parameters
     # METHOD 'whole' (from MATLAB script)
     # Calculate average pitch period in samples (at 10kHz)
-    f0_clean = f0[~np.isnan(f0)]
+    f0_clean = f0[np.isfinite(f0) & (f0 > 0)]
     if len(f0_clean) == 0:
         return np.full(target_len, np.nan), np.array([])
 
@@ -115,52 +120,16 @@ def zff(x: np.ndarray, n0: float) -> np.ndarray:
 
 def remove_trend(x: np.ndarray, N: int) -> np.ndarray:
     """Subtract smoothed curve (moving average)."""
-    if N <= 0:
+    x = np.asarray(x, dtype=float)
+    if N <= 0 or x.size == 0:
         return x
 
-    width = 2 * N + 1
-    # Moving average filter
-    # c = filter(ones(width,1)/width, 1, x)
-    b = np.ones(width) / width
-    c = lfilter(b, [1], x)
+    eff_n = min(int(N), (len(x) - 1) // 2)
+    if eff_n <= 0:
+        return x - np.mean(x)
 
-    # MATLAB's filter introduces delay of (width-1)/2 ?
-    # Wait, MATLAB filter(b, a, x) is causal.
-    # The script does:
-    # cbegin = cumsum(x(1:width-2)); ... complex boundary handling
-    # The MATLAB script calculates 'c' using causal filter, then fixes boundaries?
-    # Actually, lfilter is causal. The moving average should be centered.
-    # But the MATLAB script uses causal filter 'filter' then constructs 'c' by stitching?
-    # Let's look closely at MATLAB code:
-    # c = filter(..., x); -> Causal moving average. value at i is mean of i-width+1 .. i
-    # Then it constructs c using cbegin, c(width:end), cend.
-    # c(width:end) corresponds to x(width:end) processed.
-    # Essentially it shifts the result to compensate for delay.
-    # delay of causal average of width W is (W-1)/2.
-    # So we should shift 'c' back by N samples (since width=2N+1).
-
-    # Let's replicate the shift behavior.
-    # x: [0, 1, 2, ...]
-    # width = 3 (N=1). b = [1/3, 1/3, 1/3].
-    # y[0] = x[0]/3
-    # y[1] = (x[0]+x[1])/3
-    # y[2] = (x[0]+x[1]+x[2])/3  <- This is average centered at 1 (if we consider lag)
-
-    # MATLAB code:
-    # c = [cbegin; c(width:end); cend]
-    # c(width) is the first "full" average.
-    # It replaces the first 'width-1' samples with 'cbegin' and last with 'cend'.
-    # But wait, c(width:end) takes the valid part of the filtered output.
-    # It effectively shifts left by 'width-1'? No.
-    # Let's use scipy.ndimage.uniform_filter1d or similar for zero-phase,
-    # but the script seems to want to replicate a specific boundary behavior.
-    # I will just use a centered moving average for simplicity and robustness.
-    # The "trend" is the low frequency component.
-
-    # Implementation using convolution with 'valid' mode + boundary padding
-    w = np.ones(width) / width
-    # We want y[i] = mean(x[i-N : i+N+1])
-    # correlate or convolve.
+    width = 2 * eff_n + 1
+    w = np.ones(width, dtype=float) / width
     c = np.convolve(x, w, mode='same')
 
     return x - c

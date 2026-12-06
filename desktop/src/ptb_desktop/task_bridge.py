@@ -8,6 +8,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from uuid import UUID,uuid4
 from .file_provider import checked_path,FileAccessError,identity,open_locked
+from .media_bridge import MediaBridge
 from .directory_io import pin_directory
 from .native_i18n import native_error
 
@@ -45,6 +46,8 @@ def parameter_export_paths(files,root,output,sha):
 class TaskBridge:
     def __init__(self,provider,service,*,cache_context=None,manual_pack_root=None):
         self.provider,self.service=provider,service
+        from .neural_bridge import NeuralBridge
+        self.neural=NeuralBridge(provider)
         self.cache_context=cache_context
         self.manual_pack_root=manual_pack_root
         self.batch_sources={}
@@ -66,18 +69,26 @@ class TaskBridge:
         self.m06=M06Bridge(self)
         from .m09_bridge import M09Bridge
         self.m09=M09Bridge()
+        self.media=MediaBridge(provider)
         self._manual_packs=None
         self._manual_packs_lock=threading.Lock()
         self._closing=False
 
     def close(self):
+        for attr in ('neural', 'media', 'm05'):
+            member = getattr(self, attr, None)
+            if member is not None and hasattr(member, 'close'):
+                member.close()
         with self._manual_packs_lock:
-            self._closing=True
-            if self._manual_packs is not None:self._manual_packs.close()
+            self._closing = True
+            if self._manual_packs is not None:
+                self._manual_packs.close()
 
     def invoke(self,body):
         op=body.get('op')
-        if op=='file_list':return self.provider.list(body.get('id'))
+        if op=='neural_denoise':return self.neural.denoise(body)
+        if isinstance(op,str) and op.startswith('media_'):return self.media.invoke(body)
+        if op=='file_list':return self.provider.list_with_imported(body.get('id'))
         if op in ('file_read','file_textgrid'):
             payload,sha=self.provider.read(body.get('id'))
             if op=='file_read':
@@ -105,10 +116,16 @@ class TaskBridge:
         if op=='m09_check_python':return self.m09.check(body.get('grant'))
         if op=='m09_vocoder_status':return self.service.get('/api/v1/jobs/spec2wav/vocoder')
         if op=='m09_vocoder_download':
-            try:return self.service.request('/api/v1/jobs/spec2wav/vocoder/download','POST')
+            kind=body.get('kind','vocoder')
+            if kind not in ('vocoder','amplitude_pipeline'):raise FileAccessError('m09_vocoder_download_failed')
+            try:return self.service.request('/api/v1/jobs/spec2wav/vocoder/download','POST',{'kind':kind})
             except Exception as exc:
                 from urllib.error import HTTPError
-                if isinstance(exc,HTTPError):raise FileAccessError('声码器下载或校验未完成，请重试。') from None
+                if isinstance(exc,HTTPError):
+                    try:code=json.loads(exc.read(4096)).get('detail','')
+                    except (ValueError,OSError):code=''
+                    if not isinstance(code,str) or not code.startswith(('m09_','m11_')) or len(code)>80:code='m09_vocoder_download_failed'
+                    raise FileAccessError(code) from None
                 raise
         if op=='local_storage_status':return self.service.get('/api/v1/jobs/local-storage')
         if op=='local_storage_policy':
@@ -148,8 +165,8 @@ class TaskBridge:
         if isinstance(op,str) and op.startswith('annotation_'):return self.annotation.invoke(body)
         if op=='lpc_fonts':return self.service.request('/api/v1/jobs/lpc/fonts','POST',body['font'])
         if op=='lpc':
-            raw,_=self.provider.read(body['id']);entry=self.provider.entries[body['id']]
-            ref=self.service.import_input(raw,entry.name,'audio');grid=None
+            raw,_=self.provider.read(body['id'])
+            ref=self.service.import_input(raw,self.provider.audio_filename(body['id']),'audio');grid=None
             if body.get('textgrid'):
                 data,_=self.provider.read(body['textgrid']);grid_entry=self.provider.entries[body['textgrid']]
                 grid=self.service.import_input(data,grid_entry.name,'textgrid')
@@ -164,15 +181,15 @@ class TaskBridge:
         if op=='egg_jobs':return [j for j in self.service.get('/api/v1/jobs?project_id='+PROJECT)['jobs'] if j['operation']=='egg_analysis']
         if op in ('reconstruct','reconstruction_preview'):
             raw,_=self.provider.read(body['id']);entry=self.provider.entries[body['id']]
-            ref=self.service.import_input(raw,entry.name,'audio' if body['config'].get('mode')=='audio_draw' else 'image')
+            is_audio=body['config'].get('mode')=='audio_draw'
+            source_name=self.provider.audio_filename(body['id']) if is_audio else entry.name
+            ref=self.service.import_input(raw,source_name,'audio' if is_audio else 'image')
             endpoint='preview' if op=='reconstruction_preview' else 'create'
             from urllib.error import HTTPError
             try:return self.service.request('/api/v1/jobs/spec2wav/'+endpoint,'POST',dict(project_id=PROJECT,idempotency_key=body.get('key') or uuid4().hex,image=ref,config=body['config']))
             except HTTPError as exc:
-                code=json.load(exc).get('detail')
-                message={'invalid_spectrogram_audio':'音频需为 30 秒内、8000–96000 Hz 的单声道或双声道文件。','invalid_image_corners':'四点须按左上、右上、右下、左下围成有效区域。','spectrogram_budget':'输入或笔迹超过预算，请缩小图片、缩短音频或减少笔迹。','preview_busy':'另一个预览正在处理，请稍后重试。','preview_timeout':'频谱预览超时，请缩小输入后重试。','input_unavailable':'源文件已失效，请重新选择。'}.get(code if isinstance(code,str) else '', '频谱参数或输入无效，请检查范围后重试。')
-                key={'invalid_spectrogram_audio':'invalidAudio','invalid_image_corners':'invalidCorners','spectrogram_budget':'inputBudget','preview_busy':'previewBusy','preview_timeout':'previewTimeout','input_unavailable':'inputUnavailable'}.get(code if isinstance(code,str) else '', 'invalidInput')
-                raise native_error(FileAccessError(message),'errors.reconstruction.'+key) from None
+                from .m09_bridge import reconstruction_http_error
+                raise reconstruction_http_error(exc) from None
         if op=='reconstructions':return [j for j in self.service.get('/api/v1/jobs?project_id='+PROJECT)['jobs'] if j['operation']=='spectrogram_to_audio']
         if op=='cancel_job':return self.service.request('/api/v1/jobs/'+str(UUID(body['id']))+'/cancel','POST')
         if op=='save_job':return self.save(str(UUID(body['id'])),body['directory'],single=True)
@@ -230,6 +247,7 @@ class TaskBridge:
                 mapped={}
                 for role,key in item.items():
                     if key is None:continue
+                    if role=='audio' and key in self.neural.sources:self.provider.validate(self.neural.sources[key])
                     if role=='parent_result':
                         if set(key)!={'asset_id','sha256'}:raise FileAccessError('参数来源不正确。')
                         mapped[role]=key;continue
@@ -238,10 +256,14 @@ class TaskBridge:
                     elif role=='audio' and ((body.get('config') or {}).get('extended') or item.get('parent_result')):
                         mapped[role]=self.stream_input(key,'audio');continue
                     else:
-                        raw,_=self.provider.read(key);name=self.provider.entries[key].name
+                        raw,_=self.provider.read(key)
+                        name=self.provider.audio_filename(key) if role=='audio' else self.provider.entries[key].name
                     mapped[role]=self.service.import_input(raw,name,role)
                 inputs.append(mapped)
-                sources.append(self.provider.entries[item['audio']].directory)
+                sources.append(self.neural.origins.get(item['audio'],self.provider.entries[item['audio']].directory))
+            if (body.get('config') or {}).get('extended'):
+                body['config']['extended']['preprocessing']={str(i):self.neural.receipts[item['audio']]
+                    for i,item in enumerate(body['inputs']) if item['audio'] in self.neural.receipts}
             batch=self.service.request('/api/v1/jobs/batches/create','POST',dict(project_id=PROJECT,operation=body['operation'],inputs=inputs,
                 config=body.get('config'),layer=body.get('layer'),idempotency_key=body['idempotency_key']))
             self.batch_sources[batch['id']]=sources
@@ -253,9 +275,8 @@ class TaskBridge:
         self.provider.validate(key);entry=self.provider.entries[key]
         cached=self.stream_sources.get((key,role))
         if cached:return cached
-        directory=self.provider.directory(entry.directory)
-        with open_locked(directory.path/entry.name,directory.path,entry.fingerprint) as stream:
-            if role=='audio':
+        if role=='audio':
+            with self.provider.audio_stream(key) as stream:
                 import soundfile as sf
                 from phonetic_core.models.audio_bounds import validate_source
                 with sf.SoundFile(stream,closefd=False) as source:
@@ -265,6 +286,12 @@ class TaskBridge:
                         message=entry.name+'：'+('最长支持 30 分钟，请先切分音频。' if duration else '音频采样率或声道格式不受支持。')
                         raise native_error(FileAccessError(message),'errors.audio.'+('durationLimit' if duration else 'invalidFormat'),name=entry.name) from None
                 stream.seek(0)
+                size=os.fstat(stream.fileno()).st_size
+                result=self.service.import_stream(stream,self.provider.audio_filename(key),role,size)
+            self.stream_sources[(key,role)]=result
+            return result
+        directory=self.provider.directory(entry.directory)
+        with open_locked(directory.path/entry.name,directory.path,entry.fingerprint) as stream:
             result=self.service.import_stream(stream,entry.name,role,entry.fingerprint[2])
         self.stream_sources[(key,role)]=result
         return result

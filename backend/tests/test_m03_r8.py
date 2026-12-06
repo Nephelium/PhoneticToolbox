@@ -39,7 +39,7 @@ def raw():
 @pytest.fixture
 def native(tmp_path):
     with Scratch(tmp_path, NATIVE_BYTES) as scratch:
-        yield Reaper(ROOT / 'phonetic_toolbox/core/acoustic/reaper.exe', scratch,
+        yield Reaper(ROOT / 'resources/research/reaper.exe', scratch,
                      Limits(input_bytes=NATIVE_BYTES, samples=5_760_000, output_bytes=2_000_000))
 
 

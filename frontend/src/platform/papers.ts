@@ -43,7 +43,7 @@ function invoke<T>(operation:string,args:Record<string,unknown>={},signal?:Abort
   return new Promise((resolve,reject)=>{
     const stop=(message:import('../i18n/index.ts').MessageDescriptor)=>{if(!pending.delete(id))return;cleanup();current.cancel(id);reject(uiError(message));};
     const abort=()=>stop(uiMessage('platform.operation_cancelled_completed_downloads_are_retained'));
-    const timer=setTimeout(()=>stop(uiMessage('platform.the_paper_operation_timed_out_try_again')),['download','downloadSelected','export','importLocal','chooseLibrary'].includes(operation)?30*60*1000:60000);
+    const timer=setTimeout(()=>stop(uiMessage('platform.the_paper_operation_timed_out_try_again')),['assistant','download','downloadSelected','export','importLocal','chooseLibrary'].includes(operation)?30*60*1000:60000);
     const cleanup=()=>{clearTimeout(timer);signal?.removeEventListener('abort',abort);};
     pending.set(id,{resolve,reject,progress:onProgress,cleanup});signal?.addEventListener('abort',abort,{once:true});
     try{current.request(id,JSON.stringify({operation,args}));}catch{stop(uiMessage('platform.the_paper_request_could_not_be_submitted'));}
@@ -77,3 +77,5 @@ export const papers=createPapers(invoke);
 export function eligible(papers:Paper[],since:string,today:string){return papers.filter(p=>p.publishedAt<=today&&(!p.updatedAt||p.updatedAt<=today)&&(p.publishedAt>=since||(p.updatedAt??'')>=since||p.acquired));}
 export function missing(papers:Paper[],since:string,today:string){return eligible(papers,since,today).filter(p=>!p.downloaded&&!p.dismissed);}
 export function bytesLabel(n:number){return n<1_000_000?`${(n/1000).toFixed(0)} KB`:`${(n/1_000_000).toFixed(1)} MB`;}
+
+export function assistantRequest<T>(action:string,input:Record<string,unknown>={}){return invoke<T>('assistant',{action,input});}

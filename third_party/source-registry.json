@@ -2,8 +2,397 @@
   "schema_version": 1,
   "audit_status": "initial-audit-with-open-items",
   "checked_on": "2026-10-30",
-  "total_records": 463,
+  "total_records": 487,
   "sources": [
+    {
+      "id": "PTB-M10-RECORDING-INVERSION",
+      "title": "PhoneticToolbox M10 recording inversion",
+      "authors": "韶子",
+      "year": 2026,
+      "citation": "PhoneticToolbox M10 recording inversion[CP]. PhoneticToolbox v3, 2026.",
+      "urls": {
+        "repository": "https://github.com/Nephelium/PhoneticToolbox",
+        "voxfigura": "https://www.phonetictoolbox.com/voxfigura/"
+      },
+      "reference_note": "候选库、逐帧匹配与重合成由本项目实现。",
+      "kind": "project-software",
+      "show_in_acknowledgements": false,
+      "modules": [
+        "M10"
+      ],
+      "acknowledgement_group": "software",
+      "actual_included_version": "M10 / R21",
+      "used_at": [
+        "scripts/build_m10_inversion_banks.py",
+        "frontend/src/modules/vocal-tract/inversion.ts",
+        "packages/phonetic_core/src/phonetic_core/vocal_tract/inversion_audio.py"
+      ],
+      "relationship": "候选库、逐帧匹配与重合成由本项目实现。",
+      "modifications": "Project implementation.",
+      "license": "See project repository.",
+      "show_license_in_acknowledgements": false,
+      "show_in_license_notice": false,
+      "verification_date": "2026-11-12",
+      "evidence": "scripts/build_m10_inversion_banks.py, frontend/src/modules/vocal-tract/inversion.ts, packages/phonetic_core/src/phonetic_core/vocal_tract/inversion_audio.py"
+    },
+    {
+      "id": "REF-M10-YIN",
+      "title": "YIN, a fundamental frequency estimator for speech and music",
+      "authors": "Alain de Cheveigné；Hideki Kawahara",
+      "year": 2002,
+      "citation": "DE CHEVEIGNÉ A, KAWAHARA H. YIN, a fundamental frequency estimator for speech and music[J]. Journal of the Acoustical Society of America, 2002, 111(4): 1917–1930. DOI: 10.1121/1.1458024.",
+      "urls": {
+        "doi": "https://doi.org/10.1121/1.1458024"
+      },
+      "doi": "10.1121/1.1458024",
+      "reference_note": "录音基频估计参考 YIN 的累积均值归一化差分函数。",
+      "kind": "paper",
+      "modules": [
+        "M10"
+      ],
+      "acknowledgement_group": "academic",
+      "actual_included_version": null,
+      "used_at": [
+        "frontend/src/modules/vocal-tract/inversion.ts",
+        "frontend/public/vocal-tract/index.html"
+      ],
+      "relationship": "录音基频估计参考 YIN 的累积均值归一化差分函数。",
+      "modifications": "Bibliographic reference only.",
+      "license": "Article copyright remains with the rights holders.",
+      "show_license_in_acknowledgements": false,
+      "show_in_license_notice": false,
+      "verification_date": "2026-11-12",
+      "evidence": "https://doi.org/10.1121/1.1458024",
+      "citation_format": "GB/T 7714-2015"
+    },
+    {
+      "id": "REF-M10-FORNEY",
+      "title": "The Viterbi algorithm",
+      "authors": "G. David Forney Jr.",
+      "year": 1973,
+      "citation": "FORNEY G D Jr. The Viterbi algorithm[J]. Proceedings of the IEEE, 1973, 61(3): 268–278. DOI: 10.1109/PROC.1973.9030.",
+      "urls": {
+        "doi": "https://doi.org/10.1109/PROC.1973.9030"
+      },
+      "doi": "10.1109/PROC.1973.9030",
+      "reference_note": "动态规划路径搜索的方法背景。录音反演先累计频谱误差与构形转移代价，再回溯选取路径。",
+      "kind": "paper",
+      "modules": [
+        "M10"
+      ],
+      "acknowledgement_group": "academic",
+      "actual_included_version": null,
+      "used_at": [
+        "frontend/src/modules/vocal-tract/inversion.ts",
+        "frontend/public/vocal-tract/index.html"
+      ],
+      "relationship": "动态规划路径搜索的方法背景。录音反演先累计频谱误差与构形转移代价，再回溯选取路径。",
+      "modifications": "Bibliographic reference only.",
+      "license": "Article copyright remains with the rights holders.",
+      "show_license_in_acknowledgements": false,
+      "show_in_license_notice": false,
+      "verification_date": "2026-11-12",
+      "evidence": "https://doi.org/10.1109/PROC.1973.9030",
+      "citation_format": "GB/T 7714-2015"
+    },
+    {
+      "id": "REF-M10-XU-2021",
+      "title": "Model-Based Exploration of Linking Between Vowel Articulatory Space and Acoustic Space",
+      "authors": "Anqi Xu；Daniel van Niekerk；Branislav Gerazov；Paul Konstantin Krug；Santitham Prom-on；Peter Birkholz；Yi Xu",
+      "year": 2021,
+      "citation": "XU A, VAN NIEKERK D, GERAZOV B, et al. Model-Based Exploration of Linking Between Vowel Articulatory Space and Acoustic Space[C]//Interspeech 2021. 2021: 3191–3195. DOI: 10.21437/Interspeech.2021-1422.",
+      "urls": {
+        "doi": "https://doi.org/10.21437/Interspeech.2021-1422",
+        "paper": "https://www.isca-archive.org/interspeech_2021/xu21j_interspeech.html"
+      },
+      "doi": "10.21437/Interspeech.2021-1422",
+      "reference_note": "研究对照。作者用模拟退火拟合英语元音，每个元音迭代 1,000 次。工作台采用候选构形匹配。",
+      "kind": "paper",
+      "modules": [
+        "M10"
+      ],
+      "acknowledgement_group": "academic",
+      "actual_included_version": null,
+      "used_at": [
+        "frontend/public/vocal-tract/index.html"
+      ],
+      "relationship": "研究对照。作者用模拟退火拟合英语元音，每个元音迭代 1,000 次。工作台采用候选构形匹配。",
+      "modifications": "Bibliographic reference only.",
+      "license": "Article copyright remains with the rights holders.",
+      "show_license_in_acknowledgements": false,
+      "show_in_license_notice": false,
+      "verification_date": "2026-11-12",
+      "evidence": "https://doi.org/10.21437/Interspeech.2021-1422",
+      "citation_format": "GB/T 7714-2015"
+    },
+    {
+      "id": "REF-M10-TENSORTRACT3",
+      "title": "TensorTract3: Pushing the Limits of Articulatory Speech Synthesis",
+      "authors": "Paul Konstantin Krug；Christoph Wagner；Peter Birkholz；Timo Stich",
+      "year": 2026,
+      "citation": "KRUG P K, WAGNER C, BIRKHOLZ P, et al. TensorTract3: Pushing the Limits of Articulatory Speech Synthesis[C]//ESSV 2026. 2026: 112–119.",
+      "urls": {
+        "paper": "https://www.essv.de/pdf/2026_112_119.pdf",
+        "demo": "https://tensortract3.github.io/",
+        "demo_repository": "https://github.com/TensorTract3/TensorTract3.github.io"
+      },
+      "reference_note": "研究对照。作者训练编码器从录音预测构音轨迹。所链接仓库提供演示网页和音频，当前工作台未调用该编码器。",
+      "kind": "paper",
+      "modules": [
+        "M10"
+      ],
+      "acknowledgement_group": "academic",
+      "actual_included_version": null,
+      "used_at": [
+        "frontend/public/vocal-tract/index.html"
+      ],
+      "relationship": "研究对照。作者训练编码器从录音预测构音轨迹。所链接仓库提供演示网页和音频，当前工作台未调用该编码器。",
+      "modifications": "Bibliographic reference only.",
+      "license": "Article copyright remains with the rights holders.",
+      "show_license_in_acknowledgements": false,
+      "show_in_license_notice": false,
+      "verification_date": "2026-11-12",
+      "evidence": "https://www.essv.de/pdf/2026_112_119.pdf",
+      "citation_format": "GB/T 7714-2015"
+    },
+    {
+      "id": "DATA-M10-VOA-MARS-EN",
+      "title": "Now that China Has Landed on Mars, What Is Next for the Mission?",
+      "kind": "experiment-audio",
+      "modules": [
+        "M10"
+      ],
+      "authors": "Bryan Lynn (writer), VOA Learning English",
+      "urls": {
+        "report": "https://learningenglish.voanews.com/a/now-that-china-has-landed-on-mars-what-is-next-for-the-mission-/5898307.html",
+        "audio": "https://voa-audio.voanews.eu/vle/2021/05/20/4ecfab2b-297f-4115-a39d-a64d296fe310_hq.mp3?download=1",
+        "terms": "https://learningenglish.voanews.com/p/5374.html"
+      },
+      "actual_included_version": "2021-05-23 English audio, MP3 SHA-256 ac5a169ada410909929f2c64aa36bf0f898d9609aa82453b741a7147cf046f97.",
+      "used_at": [
+        "scripts/m10_performance_films.py"
+      ],
+      "relationship": "One sentence of the Learning English narrator in a local M10 resynthesis comparison.",
+      "license": "VOA identifies its exclusively produced audio as public domain and requests credit. Third-party material has separate terms.",
+      "verification_date": "2026-11-11",
+      "modifications": "9.24–21.96 s, mono, resampling, DC removal, level and edge adjustment, M10 resynthesis and synchronized visualization.",
+      "evidence": "The VOA story provides writer credit, narration and text. The clip is from the slower-paced English edition on the same mission as the Chinese news excerpt.",
+      "acknowledgement_group": "academic",
+      "show_in_acknowledgements": false,
+      "show_in_license_notice": false
+    },
+    {
+      "id": "DATA-M10-VOA-TIANWEN-NEWS",
+      "title": "天问一号成功登陆火星 美中进入新一轮太空竞赛",
+      "kind": "experiment-audio",
+      "modules": [
+        "M10"
+      ],
+      "authors": "黄丽玲 (credited reporter), 美国之音中文网 (VOA Mandarin)",
+      "urls": {
+        "report": "https://www.voachinese.com/a/China-begins-its-Mars-probe-entering-a-new-space-race-with-US-20210524/5901980.html",
+        "audio": "https://voa-audio.voanews.eu/vch/2021/05/24/36ec3437-ce68-4769-af01-19dd6a5ee96e.mp3?download=1",
+        "terms": "https://learningenglish.voanews.com/p/5374.html"
+      },
+      "actual_included_version": "2021-05-24 Mandarin radio report, original MP3 SHA-256 26c40e9a4d700ea85240fba7fa72efa92da06729b0e7914f20107dfe3d129bb3.",
+      "used_at": [
+        "scripts/m10_performance_films.py"
+      ],
+      "relationship": "Excerpt from the report's opening narration for a local human/M10 comparison.",
+      "license": "VOA identifies its exclusively produced audio as public domain and requests credit. Third-party material has separate terms.",
+      "verification_date": "2026-11-11",
+      "modifications": "0.00–17.68 s of narration, 16 kHz resampling, DC removal, level and edge adjustment, independent M10 resynthesis and synchronized visualization.",
+      "evidence": "The bylined article embeds the MP3 and the corresponding text. The opening is a single narrator reading the report.",
+      "acknowledgement_group": "academic",
+      "show_in_acknowledgements": false,
+      "show_in_license_notice": false
+    },
+    {
+      "id": "DATA-M10-MIR1K-MANDARIN-COVERS",
+      "title": "MIR-1K Mandarin karaoke performances of 安静 and 朋友",
+      "kind": "experiment-audio",
+      "modules": [
+        "M10"
+      ],
+      "authors": "Chao-Ling Hsu and Jyh-Shing Roger Jang (corpus); Kenshin and davidson (performances)",
+      "urls": {
+        "dataset_description": "https://zenodo.org/records/3532216",
+        "mirror": "https://huggingface.co/datasets/AnhP/Mir-1k-use-DJCM-training/tree/d6b7565ab4d85c0fa752eeb3ac63618c94620edd/MIR-1K/UndividedWavfile"
+      },
+      "actual_included_version": "Kenshin_5.wav SHA-256 4aac52115df9c7bb85b76f46327aef286eeedf451c90151e770409a46022fccc; davidson_4.wav SHA-256 06b0ac6470814dbe99b7c314d229efa0a307a3c723c00e6fa9858b5f8d22b9d1.",
+      "used_at": [
+        "scripts/m10_performance_films.py"
+      ],
+      "relationship": "Short excerpts in private local research comparisons. Input files and films are outside the distributed application.",
+      "license": "Public redistribution rights for the underlying compositions and recordings unverified.",
+      "verification_date": "2026-11-11",
+      "modifications": "Selected the isolated vocal channel (right) of each continuous recording, trimmed Kenshin_5 to 0.64–12.92 s and davidson_4 to 1.52–15.76 s, adjusted gain and clip edges, resynthesized with M10 and rendered synchronized comparison films.",
+      "evidence": "MIR-1K documents separate vocal and accompaniment channels. Corpus lyric labels and cross-correlation with the first two divided clips established the selected passages.",
+      "acknowledgement_group": "academic",
+      "show_in_acknowledgements": false,
+      "show_in_license_notice": false
+    },
+    {
+      "id": "DATA-M10-PEPOUNI-BEATBOX",
+      "title": "Beatboxset1 pepouni",
+      "kind": "experiment-audio",
+      "modules": [
+        "M10"
+      ],
+      "authors": "Pepouni",
+      "urls": {
+        "recording": "https://commons.wikimedia.org/wiki/File:Beatboxset1_pepouni.ogg",
+        "original_collection": "https://archive.org/details/beatboxset1",
+        "license": "https://creativecommons.org/licenses/by-sa/3.0/"
+      },
+      "actual_included_version": "Ogg SHA-256 8187e91cd85492ac9db64da891c4f5d7eb6c353880681e6b600ed25b9e43b743.",
+      "used_at": [
+        "scripts/m10_performance_films.py"
+      ],
+      "relationship": "Excerpt and attributed ShareAlike adaptation in a local research film outside the application.",
+      "license": "CC BY-SA 3.0",
+      "verification_date": "2026-11-11",
+      "modifications": "28.00–35.20 s excerpt, mono, resampling, level/edge adjustment, independent M10 resynthesis and synchronized visualization.",
+      "evidence": "Commons credits Pepouni and documents republication under CC BY-SA 3.0 with permission.",
+      "acknowledgement_group": "academic",
+      "show_in_acknowledgements": false,
+      "show_in_license_notice": false
+    },
+    {
+      "id": "DATA-M10-LA-TABACCHERA-MIA",
+      "title": "La Tabacchera Mia (My Snuffbox)",
+      "kind": "experiment-audio",
+      "modules": [
+        "M10"
+      ],
+      "authors": "Giuseppe Russo (unaccompanied vocals); Sidney Robertson Cowell (field recording)",
+      "urls": {
+        "recording": "https://commons.wikimedia.org/wiki/File:LaTabaccheraMia.ogg"
+      },
+      "actual_included_version": "1939-03-11 performance in Pittsburg, California. Ogg SHA-256 73a3d67f8f30b71853e90625686d487698db5728796b95ad29a29d7fadca83f6.",
+      "used_at": [
+        "scripts/m10_performance_films.py"
+      ],
+      "relationship": "Excerpt in a local research comparison outside the application.",
+      "license": "Public domain as described on the recording page (United States).",
+      "verification_date": "2026-11-11",
+      "modifications": "7.00–15.40 s excerpt, level/edge adjustment, independent M10 resynthesis and synchronized visualization.",
+      "evidence": "Commons identifies the singer, recordist, unaccompanied performance and Library of Congress California Gold collection.",
+      "acknowledgement_group": "academic",
+      "show_in_acknowledgements": false,
+      "show_in_license_notice": false
+    },
+    {
+      "id": "DATA-M10-TATOEBA-SENTENCE-419685",
+      "title": "你们是几位？ · Tatoeba Mandarin audio 988882",
+      "kind": "experiment-audio",
+      "modules": [
+        "M10"
+      ],
+      "authors": "GlossaMatik (audio)",
+      "urls": {
+        "sentence": "https://tatoeba.org/en/sentences/show/419685",
+        "audio": "https://audio.tatoeba.org/sentences/cmn/419685.mp3",
+        "audio_licences": "https://downloads.tatoeba.org/exports/sentences_with_audio.tar.bz2",
+        "license": "https://creativecommons.org/licenses/by-nc/4.0/"
+      },
+      "actual_included_version": "Recording 988882, SHA-256 1d43ca566c09f518a8be04cf6af6f39cfb06273c1994843d73a91a955c9f0032.",
+      "used_at": [
+        "scripts/m10_sentence_inversion.py",
+        "scripts/m10_sentence_listening.py"
+      ],
+      "relationship": "Local noncommercial research listening example, outside application and release assets.",
+      "license": "CC BY-NC 4.0 (audio)",
+      "verification_date": "2026-11-10",
+      "modifications": "Downmixed and gain-adjusted recording, two independent M10 resyntheses, an audiovisual comparison.",
+      "evidence": "Tatoeba sentence/audio export maps 419685 / 988882 to GlossaMatik and CC BY-NC 4.0.",
+      "acknowledgement_group": "academic",
+      "show_in_acknowledgements": false,
+      "show_in_license_notice": false
+    },
+    {
+      "id": "DATA-M10-SHTOOKA-VOWEL-PILOT",
+      "title": "Shtooka Project · Beijing Mandarin recordings of 一、鱼、五、爱",
+      "kind": "experiment-audio",
+      "modules": [
+        "M10"
+      ],
+      "authors": "Wei Gao, Vion Nicolas · The Shtooka Project",
+      "urls": {
+        "yi": "https://commons.wikimedia.org/wiki/File:Zh-y%C4%AB.ogg",
+        "yu": "https://commons.wikimedia.org/wiki/File:Zh-y%C3%BA.ogg",
+        "wu": "https://commons.wikimedia.org/wiki/File:Zh-w%C7%94.ogg",
+        "ai": "https://commons.wikimedia.org/wiki/File:Zh-%C3%A0i.ogg",
+        "license": "https://creativecommons.org/licenses/by/2.0/fr/"
+      },
+      "actual_included_version": "Four 2006-10-29 recordings. Original Ogg hashes pinned by the offline experiment builder.",
+      "used_at": [
+        "scripts/m10_vowel_inversion.py",
+        "scripts/m10_vowel_listening.html"
+      ],
+      "relationship": "Listening experiment only. The application does not ship these recordings.",
+      "license": "CC BY 2.0 France",
+      "verification_date": "2026-11-10",
+      "modifications": "Reference clips cropped, gain adjusted and decoded to PCM. Independent model audio follows acoustic observations.",
+      "evidence": "Each Commons page names the authors and licence. Original Vorbis title and copyright fields and four SHA-256 hashes checked.",
+      "acknowledgement_group": "academic",
+      "show_in_acknowledgements": false,
+      "show_in_license_notice": false
+    },
+    {
+      "id": "DATA-CMUDICT",
+      "title": "The Carnegie Mellon University Pronouncing Dictionary (CMUdict)",
+      "kind": "pronunciation-dictionary",
+      "modules": [
+        "M10"
+      ],
+      "authors": "Carnegie Mellon University Speech Group; CMUdict contributors",
+      "urls": {
+        "repository": "https://github.com/cmusphinx/cmudict",
+        "license": "https://github.com/cmusphinx/cmudict/blob/74790861f652b15e4ac49015a90074ad62a27690/LICENSE"
+      },
+      "actual_included_version": "74790861f652b15e4ac49015a90074ad62a27690",
+      "used_at": [
+        "frontend/public/vocal-tract/assets/cmudict.dict",
+        "frontend/src/modules/vocal-tract/text-readings.ts"
+      ],
+      "relationship": "Bundled English pronunciation data for optional local lookup",
+      "license": "BSD-2-Clause (Carnegie Mellon University)",
+      "verification_date": "2026-11-10",
+      "modifications": "Original dictionary bytes retained. The workbench maps ARPAbet to editable IPA and stress at lookup.",
+      "evidence": "Dictionary SHA256 81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22; upstream notice in frontend/public/licenses/CMUdict-LICENSE.txt.",
+      "acknowledgement_group": "software",
+      "show_in_acknowledgements": true,
+      "show_in_license_notice": true
+    },
+    {
+      "id": "MODEL-M18-NSPP",
+      "title": "Neural Speech Phase Prediction based on Parallel Estimation Architecture and Anti-Wrapping Losses",
+      "kind": "research-model",
+      "modules": [
+        "M18"
+      ],
+      "authors": "Yang Ai; Zhen-Hua Ling",
+      "urls": {
+        "repository": "https://github.com/YangAi520/NSPP",
+        "paper": "https://arxiv.org/abs/2211.15974",
+        "checkpoint": "https://drive.google.com/drive/folders/1w8CkvQrYlJt7Am3P_-jDvNaScDEE6gm5"
+      },
+      "actual_included_version": "NSPP_02100000 VCTK · local optional component",
+      "used_at": [
+        "backend/src/ptb_worker/paper_nspp_child.py",
+        "backend/src/ptb_worker/paper_reconstruction.py"
+      ],
+      "relationship": "Local experimental inference with the official pretrained weights and architecture",
+      "license": "Upstream publishes source and weights; separate permission for redistribution not established.",
+      "verification_date": "2026-11-08",
+      "distribution_status": "local-only research; excluded from Git and release bundles",
+      "modifications": "Upstream files unmodified. Adapter uses PyTorch complex iSTFT, inference_mode and weights_only loading. Rendered magnitudes projected to the fixed VCTK grid.",
+      "evidence": "NSPP_02100000 SHA256 ebe1b7dcea7747555ade5f6a0577b34927a216e95debd0dd62358e848d480871; source hashes pinned in paper_nspp_child.py",
+      "acknowledgement_group": "software",
+      "show_in_acknowledgements": true,
+      "show_in_license_notice": false
+    },
     {
       "id": "PTB-BROWSER-SCIENCE-RUNTIME",
       "title": "Browser scientific runtime: Pyodide, original Praat and pinned scientific dependencies",
@@ -47,7 +436,8 @@
       "title": "Technique of improving speech restoration from spectrograms of short windows for the Griffin–Lim algorithm",
       "kind": "paper",
       "modules": [
-        "M09"
+        "M09",
+        "M18"
       ],
       "authors": "Naofumi Aoki",
       "year": 2023,
@@ -64,7 +454,8 @@
         "packages/phonetic_core/src/phonetic_core/spec2wav/adaptive.py",
         "scripts/build_website_expansion.py",
         "temporary-site/index.html",
-        "temporary-site/assets/spectrogram-examples/comparison.json"
+        "temporary-site/assets/spectrogram-examples/comparison.json",
+        "backend/src/ptb_worker/paper_cascade_child.py"
       ],
       "relationship": "method-reference-for-short-window-phase-initialization",
       "evidence": "Official J-STAGE article and three-page PDF verified 2026-10-15, section 3: vertical amplitude projection and peak pulses initialize Griffin–Lim phase. Website explicitly presents NAFNet/BigVGAN as the author's subsequent training route.",
@@ -112,27 +503,30 @@
       "title": "窗长与动态范围预测模型",
       "kind": "project-trained-model",
       "modules": [
-        "M09"
+        "M09",
+        "M18"
       ],
       "authors": "PhoneticToolbox",
-      "actual_included_version": "v5 · 应用内置",
-      "acknowledgement_version": "v5 · 应用内置",
-      "urls": {},
+      "actual_included_version": "RGB ConvNeXt V2 Atto · best3584 · on-demand component",
+      "acknowledgement_version": "RGB ConvNeXt V2 Atto · best3584",
+      "urls": {
+        "code": "https://github.com/facebookresearch/ConvNeXt-V2"
+      },
       "used_at": [
         "packages/phonetic_core/src/phonetic_core/spec2wav/parameters.py",
         "backend/src/ptb_worker/m09_parameters.py"
       ],
-      "reference_note": "本项目训练。根据语谱图、时长及频率标定预测窗长和动态范围；内置 NumPy 推理，基础 GL 也可使用。",
+      "reference_note": "本项目训练。首次预测下载 RGB 模型并校验，之后可离线使用；预测值和重建参数仍可手动修改。",
       "relationship": "project-trained weights; method attribution separately registered",
-      "evidence": "docs/testing/m09-neural-pipeline.md; checkpoint or exported resource SHA256 e6edbf5c450fc08f4ff4c39d2828a15e24c4dd7286c619308c671ed4df7dffdc",
-      "license": "Project owner explicitly authorized public redistribution of these trained parameter weights with PhoneticToolbox on 2026-10-17; no separate open-source weight license assigned.",
+      "evidence": "docs/testing/m09-rgb-parameters.md; best3584 checkpoint SHA256 9f13760570902951a733419324cf7b890d0aef7dc6c1a89084083885d91c7d8d; inference NPZ SHA256 407c17ff1b970bf631e6869aa494dacc402988240fa588557facda424f488c38",
+      "license": "Project-trained weights; application component distribution authorized by the author on 2026-11-16. ConvNeXt V2 source attribution is recorded separately.",
       "show_license_in_acknowledgements": false,
-      "distribution_status": "public-app-distribution-authorized",
-      "verification_date": "2026-10-17",
+      "distribution_status": "application-component-download-authorized-2026-11-16",
+      "verification_date": "2026-11-14",
       "acknowledgement_group": "software",
       "show_in_acknowledgements": true,
       "show_in_license_notice": false,
-      "notes": "User confirmed permission after a specific question about trained-weight public distribution. Applies to parameters-v5.npz SHA256 e6edbf5c450fc08f4ff4c39d2828a15e24c4dd7286c619308c671ed4df7dffdc (303856 bytes), including the frozen 3.0.3 EXE SHA256 3a4158ff9f2126d1287b5b6eeeac689614c0d28da9a13d9c223869a3673ae0cf. Permission was granted after freezing; original training data and the separate repair/vocoder component are outside this permission record. Weight files remain outside the public source repository."
+      "notes": "Current RGB snapshot is 4319306 FP32 parameters, 16073898 compressed bytes, input 384x256 RGB. Local replacement covers M09 and M18; public redistribution of these new weights has not been authorized. Architecture code notice: third_party/licenses/ConvNeXt-V2-LICENSE.txt. Historical public permission applies solely to parameters-v5.npz SHA256 e6edbf5c450fc08f4ff4c39d2828a15e24c4dd7286c619308c671ed4df7dffdc (303856 bytes), including frozen 3.0.3 EXE SHA256 3a4158ff9f2126d1287b5b6eeeac689614c0d28da9a13d9c223869a3673ae0cf. Training data and separate repair/vocoder weights are excluded. Weight files remain outside the public source repository."
     },
     {
       "id": "REF-BIGVGAN",
@@ -172,7 +566,8 @@
       "title": "Simple Baselines for Image Restoration",
       "kind": "paper",
       "modules": [
-        "M09"
+        "M09",
+        "M18"
       ],
       "authors": "Liangyu Chen; Xiaojie Chu; Xiangyu Zhang; Jian Sun",
       "year": 2022,
@@ -187,7 +582,8 @@
       "acknowledgement_version": "",
       "observed_upstream_commit": null,
       "used_at": [
-        "backend/src/ptb_worker/m09_neural_models.py"
+        "backend/src/ptb_worker/m09_neural_models.py",
+        "backend/src/ptb_worker/paper_cascade_child.py"
       ],
       "relationship": "method-reference",
       "reference_note": "80 带 Mel 谱修复采用 NAFNet 结构，并加入频率、覆盖范围及声学条件。本模块使用本项目训练的修复权重。",
@@ -290,7 +686,8 @@
       "acknowledgement_version": "预训练模型 · 22.05 kHz · 80 带",
       "kind": "optional-vocoder-component",
       "modules": [
-        "M09"
+        "M09",
+        "M18"
       ],
       "authors": "Sang-gil Lee; Wei Ping; Boris Ginsburg; Bryan Catanzaro; Sungroh Yoon; NVIDIA Corporation",
       "actual_included_version": "Optional CPU component r1; nvidia/bigvgan_base_22khz_80band source/config/weights revision 760f0c694aba68b8c200dd52ffd3b4ecafa7028c; main EXE excludes model and runtime",
@@ -307,7 +704,8 @@
       "used_at": [
         "backend/src/ptb_worker/vocoder_child.py",
         "backend/src/ptb_worker/m09_pipeline_child.py",
-        "docs/testing/m09-neural-pipeline.md"
+        "docs/testing/m09-neural-pipeline.md",
+        "backend/src/ptb_worker/paper_cascade_child.py"
       ],
       "relationship": "Pinned upstream generator and official weights; torch inference on CPU or user-selected checked CUDA environment, without compiling custom CUDA kernels.",
       "evidence": "docs/testing/m09-neural-vocoder-evaluation.md; official revision/tree and LFS identity recorded in local model download-manifest.json; full execution and dependency inventory in results.json/dependencies.json",
@@ -1759,6 +2157,7 @@
       "urls": {
         "homepage": "https://www.vocaltractlab.de/",
         "download": "https://www.vocaltractlab.de/download-vocaltractlab/VTL2.4.zip",
+        "backend_source": "https://github.com/TUD-STKS/VocalTractLabBackend-dev",
         "documentation": "https://www.vocaltractlab.de/index.php?page=vocaltractlab-download"
       },
       "evidence": "resources/vocal_tract/ 源码 ZIP、GPL 文本、sources.lock.json、native DLL 和 bridge 源码；已核验官方 2.4 下载页面。",
@@ -2164,11 +2563,12 @@
       "verification_status": "local-provenance-verified; live-dataset-metadata-pending",
       "acknowledgement_group": "academic",
       "used_at": [
-        "frontend/public/vocal-tract/assets/nasal.json"
+        "frontend/public/vocal-tract/assets/nasal.json",
+        "frontend/public/vocal-tract/assets/nasal-section.mjs"
       ],
       "m10_migration_evidence": "docs/modules/evidence/M10-migration.json",
       "m10_verification_date": "2026-09-11",
-      "m10_modifications": "nasal/3 display registration: y += 1.14 - 0.28*x cm, for all vertices and landmarks. Original triangles retained. Both +/-5 mm slice contours checked within head; true outlet closures replace spurious SVG chords. No change to acoustic nasal tube.",
+      "m10_modifications": "nasal/3 display registration: y += 1.14 - 0.28*x cm, for all vertices and landmarks. Original triangles retained. Both +/-5 mm slice contours checked within head; true outlet closures replace spurious SVG chords. Planar mode uses a frozen +5 mm section, simplified to 0.1 mm tolerance and rigidly aligned to the JD2 posterior pharyngeal wall for display. No change to acoustic nasal tube.",
       "license_review_2026_10_05": {
         "metadata": "https://api.figshare.com/v2/articles/9585410/versions/4",
         "file_id": 21567462,
@@ -9768,6 +10168,20 @@
     },
     {
       "id": "PROJECT-M10",
+      "jd2_ipa_20261201": {
+        "source": "VoxFigura contributors, public/vocal-tract/factory/JD2/ipa.json. GPL-3.0-or-later (VoxFigura LICENSE and DISCLOSURE.md, entries 4 and 12).",
+        "source_sha256": "49bb4a814d866df74fbcde2d8719e8e387b729ac6955292b2f8ae299df4cbb01",
+        "used_at": "frontend/public/vocal-tract/default-presets.json, male_ipa",
+        "adaptation": "JD2 starting postures for 28 vowels and five lateral approximants, adapted and checked with the PhoneticToolbox R21 model. No recordings included.",
+        "evidence": "docs/testing/m10-vowel-calibration.md"
+      },
+      "m10_planar1": {
+        "date": "2026-11-10",
+        "anatomy": "JD2 from VTL 2.4; midsagittal reference profiles generated offline by PhoneticToolbox R21.",
+        "adaptations": "Project-authored male IPA starting poses, editable midsagittal geometry, calibrated central and lateral area estimates, shared VTL time-domain synthesis.",
+        "source": "scripts/build_m10_starters.py; scripts/build_m10_planar_reference.py; packages/phonetic_core/src/phonetic_core/vocal_tract/planar.py",
+        "evidence": "docs/decisions/ADR-M10-planar.md; docs/testing/m10-jd2-planar.md"
+      },
       "title": "PhoneticToolbox 声道界面与平台适配",
       "kind": "project-integration",
       "modules": [
@@ -14548,6 +14962,7 @@
     {
       "kind": "academic-reference",
       "modules": [
+        "M10",
         "M13"
       ],
       "acknowledgement_group": "academic",
@@ -14612,6 +15027,7 @@
     {
       "kind": "academic-reference",
       "modules": [
+        "M10",
         "M13"
       ],
       "acknowledgement_group": "academic",
@@ -14671,6 +15087,7 @@
     {
       "kind": "academic-reference",
       "modules": [
+        "M10",
         "M13"
       ],
       "acknowledgement_group": "academic",
@@ -14729,6 +15146,7 @@
     {
       "kind": "academic-reference",
       "modules": [
+        "M10",
         "M13"
       ],
       "acknowledgement_group": "academic",
@@ -14790,6 +15208,7 @@
     {
       "kind": "academic-reference",
       "modules": [
+        "M10",
         "M13"
       ],
       "acknowledgement_group": "academic",
@@ -14848,6 +15267,7 @@
     {
       "kind": "academic-reference",
       "modules": [
+        "M10",
         "M13"
       ],
       "acknowledgement_group": "academic",
@@ -14916,6 +15336,7 @@
     {
       "kind": "academic-reference",
       "modules": [
+        "M10",
         "M13"
       ],
       "acknowledgement_group": "academic",
@@ -14980,6 +15401,7 @@
     {
       "kind": "academic-reference",
       "modules": [
+        "M10",
         "M13"
       ],
       "acknowledgement_group": "academic",
@@ -15232,6 +15654,7 @@
       "authors": "教育部",
       "kind": "academic-reference",
       "modules": [
+        "M10",
         "M13"
       ],
       "acknowledgement_group": "academic",
@@ -16271,6 +16694,275 @@
       ],
       "show_in_acknowledgements": false,
       "show_in_license_notice": false
+    },
+    {
+      "id": "SRC-SWIFTF0",
+      "title": "SwiftF0",
+      "authors": "Lars Nieradzik",
+      "actual_included_version": "0.3.0",
+      "license": "MIT",
+      "urls": {
+        "code": "https://github.com/lars76/swift-f0"
+      },
+      "kind": "software-model",
+      "modules": [
+        "M01",
+        "M03",
+        "M06",
+        "M07",
+        "M08"
+      ],
+      "used_at": [
+        "packages/phonetic_core/src/phonetic_core/acoustic/neural.py",
+        "resources/neural/swift-f0-0.3.0.onnx"
+      ],
+      "relationship": "pretrained inference; explicit NumPy/SciPy array adaptation",
+      "modifications": "SwiftF0 framing/gating retained; DPDFNet librosa FFT replaced with NumPy and resampling with scipy.resample_poly. Runtime installation is external, hash pinned.",
+      "checked_on": "2026-11-08",
+      "acknowledgement_group": "software",
+      "license_file": "resources/neural/SwiftF0-MIT.txt",
+      "open_items": []
+    },
+    {
+      "id": "SRC-DPDFNET",
+      "title": "DPDFNet",
+      "authors": "Daniel Rika; Nino Sapir; Ido Gus; Ceva Inc.",
+      "actual_included_version": "dpdfnet Python 0.6.0; model dd6818d00f50c836fed43a6243ebe49116de5964",
+      "license": "Apache-2.0",
+      "urls": {
+        "code": "https://github.com/ceva-ip/DPDFNet"
+      },
+      "kind": "software-model",
+      "modules": [
+        "M01",
+        "M16"
+      ],
+      "used_at": [
+        "packages/phonetic_core/src/phonetic_core/acoustic/neural.py",
+        "backend/src/ptb_worker/neural_runtime.py"
+      ],
+      "relationship": "pretrained inference; explicit NumPy/SciPy array adaptation",
+      "modifications": "SwiftF0 framing/gating retained; DPDFNet librosa FFT replaced with NumPy and resampling with scipy.resample_poly. Runtime installation is external, hash pinned.",
+      "checked_on": "2026-11-08",
+      "acknowledgement_group": "software",
+      "license_file": "resources/neural/DPDFNet-Apache-2.0.txt",
+      "open_items": []
+    },
+    {
+      "id": "SRC-ONNXRUNTIME",
+      "title": "ONNX Runtime",
+      "authors": "Microsoft contributors",
+      "actual_included_version": "1.24.4 CPU Windows x64 CPython 3.11",
+      "license": "MIT; bundled third-party notices",
+      "urls": {
+        "code": "https://github.com/microsoft/onnxruntime"
+      },
+      "kind": "software-runtime",
+      "modules": [
+        "M01",
+        "M03",
+        "M06",
+        "M07",
+        "M08",
+        "M16"
+      ],
+      "used_at": [
+        "backend/src/ptb_worker/neural_runtime.py"
+      ],
+      "relationship": "pretrained inference; explicit NumPy/SciPy array adaptation",
+      "modifications": "SwiftF0 framing/gating retained; DPDFNet librosa FFT replaced with NumPy and resampling with scipy.resample_poly. Runtime installation is external, hash pinned.",
+      "checked_on": "2026-11-08",
+      "acknowledgement_group": "software",
+      "license_file": "resources/neural/ONNXRuntime-MIT.txt",
+      "open_items": []
+    },
+    {
+      "id": "MODEL-PAPER-AMPLITUDE-8000",
+      "title": "论文语谱图幅度谱修复模型",
+      "kind": "project-trained-model",
+      "modules": [
+        "M09",
+        "M18"
+      ],
+      "authors": "PhoneticToolbox / SpectrogramReconstruction",
+      "actual_included_version": "8000-step best; 16 kHz, 1024 FFT, 20 ms periodic Hann, 5 ms hop",
+      "acknowledgement_version": "",
+      "urls": {},
+      "used_at": [
+        "backend/src/ptb_worker/paper_cascade.py",
+        "backend/src/ptb_worker/paper_cascade_child.py",
+        "scripts/bind_paper_cascade.py",
+        "backend/src/ptb_worker/spec2wav_child.py",
+        "backend/src/ptb_worker/cascade_components.py"
+      ],
+      "reference_note": "本项目训练的本机可选模型。权重与推理源码单独绑定，未随公开发行物分发。",
+      "relationship": "project-trained local inference weights; NAFNet and Aoki method references registered separately",
+      "evidence": "docs/testing/m18-local-locator.md; frozen inference SHA256 5c33b97638ea7bd66e6055471cad34a23568e2e1f55abaf8db83520c09ec6eaa",
+      "license": "Public weight redistribution conditions remain under review",
+      "distribution_status": "local-integration; public distribution not enabled",
+      "verification_date": "2026-11-13",
+      "acknowledgement_group": "software",
+      "show_in_acknowledgements": true,
+      "show_in_license_notice": false,
+      "show_license_in_acknowledgements": false
+    },
+    {
+      "id": "MODEL-PAPER-AOKI-MEL",
+      "title": "幅度修复与青木 GL 后的条件化 NAFNet Mel 修复模型",
+      "kind": "project-trained-model",
+      "modules": [
+        "M09",
+        "M18"
+      ],
+      "authors": "PhoneticToolbox / SpectrogramReconstruction",
+      "actual_included_version": "1300-step best; BASE80 native Mel after amplitude repair and 64-iteration Aoki GL",
+      "acknowledgement_version": "",
+      "urls": {},
+      "used_at": [
+        "backend/src/ptb_worker/paper_cascade.py",
+        "backend/src/ptb_worker/paper_cascade_child.py",
+        "scripts/bind_paper_cascade.py",
+        "backend/src/ptb_worker/spec2wav_child.py",
+        "backend/src/ptb_worker/cascade_components.py"
+      ],
+      "reference_note": "本项目训练的本机可选模型。权重与推理源码单独绑定，未随公开发行物分发。",
+      "relationship": "project-trained local inference weights; NAFNet and Aoki method references registered separately",
+      "evidence": "docs/testing/m18-local-locator.md; frozen inference SHA256 7eb02d2376eb50d3031f38d8b6726dbde638bda934c26769321069b9badf29d2",
+      "license": "Public weight redistribution conditions remain under review",
+      "distribution_status": "local-integration; public distribution not enabled",
+      "verification_date": "2026-11-13",
+      "acknowledgement_group": "software",
+      "show_in_acknowledgements": true,
+      "show_in_license_notice": false,
+      "show_license_in_acknowledgements": false
+    },
+    {
+      "id": "M10-MEDIABUNNY",
+      "title": "mediabunny",
+      "authors": "Vanilagy",
+      "kind": "runtime-dependency",
+      "modules": [
+        "M10"
+      ],
+      "actual_included_version": "1.66.0",
+      "urls": {
+        "registry": "https://www.npmjs.com/package/mediabunny/v/1.66.0",
+        "repository": "https://github.com/Vanilagy/mediabunny"
+      },
+      "relationship": "Unmodified npm dependency for local timeline video encoding and muxing.",
+      "modifications": "None.",
+      "license": "MPL-2.0",
+      "license_file": "third_party/licenses/M10-MEDIABUNNY.txt",
+      "verification_date": "2026-11-17",
+      "evidence": "frontend/package-lock.json and installed package LICENSE",
+      "acknowledgement_group": "software",
+      "used_at": [
+        "frontend/src/modules/vocal-tract/DuetStage.vue"
+      ]
+    },
+    {
+      "id": "M10-TYPES-DOM-WEBCODECS",
+      "title": "@types/dom-webcodecs",
+      "authors": "Ben Wagner",
+      "kind": "build-dependency",
+      "modules": [
+        "M10"
+      ],
+      "actual_included_version": "0.1.13",
+      "urls": {
+        "registry": "https://www.npmjs.com/package/@types/dom-webcodecs/v/0.1.13",
+        "repository": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/dom-webcodecs"
+      },
+      "relationship": "Transitive TypeScript declarations for Mediabunny.",
+      "modifications": "None.",
+      "license": "MIT",
+      "license_file": "third_party/licenses/M10-TYPES-DOM-WEBCODECS.txt",
+      "verification_date": "2026-11-17",
+      "evidence": "frontend/package-lock.json and installed package LICENSE",
+      "acknowledgement_group": "software",
+      "used_at": [
+        "frontend/src/modules/vocal-tract/DuetStage.vue"
+      ]
+    },
+    {
+      "id": "M10-TYPES-DOM-MEDIACAPTURE-TRANSFORM",
+      "title": "@types/dom-mediacapture-transform",
+      "authors": "Ben Wagner",
+      "kind": "build-dependency",
+      "modules": [
+        "M10"
+      ],
+      "actual_included_version": "0.1.12",
+      "urls": {
+        "registry": "https://www.npmjs.com/package/@types/dom-mediacapture-transform/v/0.1.12",
+        "repository": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/dom-mediacapture-transform"
+      },
+      "relationship": "Transitive TypeScript declarations for Mediabunny.",
+      "modifications": "None.",
+      "license": "MIT",
+      "license_file": "third_party/licenses/M10-TYPES-DOM-MEDIACAPTURE-TRANSFORM.txt",
+      "verification_date": "2026-11-17",
+      "evidence": "frontend/package-lock.json and installed package LICENSE",
+      "acknowledgement_group": "software",
+      "used_at": [
+        "frontend/src/modules/vocal-tract/DuetStage.vue"
+      ]
+    },
+    {
+      "id": "DATA-M10-JAPANESE-MFA",
+      "title": "Japanese MFA dictionary v3.0.0",
+      "authors": "Michael McAuliffe and Morgan Sonderegger; Montreal Forced Aligner",
+      "kind": "pronunciation-dictionary",
+      "modules": [
+        "M10"
+      ],
+      "actual_included_version": "v3.0.0 (2024-02), local mora-aligned kana-only adaptation",
+      "urls": {
+        "model_card": "https://mfa-models.readthedocs.io/en/latest/dictionary/Japanese/Japanese%20MFA%20dictionary%20v3_0_0.html",
+        "release": "https://github.com/MontrealCorpusTools/mfa-models/releases/tag/dictionary-japanese_mfa-v3.0.0",
+        "license": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "relationship": "Optional offline lookup of Japanese kana words with dictionary IPA variants for text synthesis and mora-level numbered scores.",
+      "modifications": "Pure-kana spellings only. Width and kana script normalised for lookup, duplicate transcriptions combined, whole-word variants retained only when they can be aligned to every written mora. Long segments split across timed moras for editable singing. The original IPA is available beside the alignment. No acoustic or G2P model is included.",
+      "license": "CC BY 4.0",
+      "license_file": "frontend/public/licenses/Japanese-MFA-dictionary-CC-BY-4.0.txt",
+      "verification_date": "2026-11-17",
+      "evidence": "SHA-256 4a0c66760576e4b7f3748f3169e7d5217c0135f857f0b5d34637c93a85fd1c91. See the bundled manifest for derived hashes and counts.",
+      "acknowledgement_group": "software",
+      "show_in_acknowledgements": true,
+      "show_in_license_notice": true,
+      "used_at": [
+        "frontend/public/vocal-tract/assets/ja-mfa-v3",
+        "frontend/src/modules/vocal-tract/japanese-dictionary.ts",
+        "scripts/import_m10_japanese_dictionary.mjs"
+      ]
+    },
+    {
+      "id": "VOXFIGURA-IPA-RECORDINGS",
+      "title": "VoxFigura IPA and VoQS reference recordings",
+      "authors": "VoxFigura",
+      "year": 2026,
+      "citation": "VoxFigura. IPA/VoQS reference recordings, estimated sagittal vocal tract contours and M27 tract renderer. Local reference library, 2026.",
+      "urls": {},
+      "reference_note": "录音与估计参数的时间参照采用 VoxFigura 正式参考库和 TextGrid。",
+      "kind": "research-data",
+      "show_in_acknowledgements": true,
+      "modules": [
+        "M17"
+      ],
+      "acknowledgement_group": "software",
+      "actual_included_version": "VoxFigura reference_library / local snapshot (see index.revision)",
+      "used_at": [
+        "frontend/scripts/sync_ipa_references.py",
+        "frontend/src/modules/ipa-plus/ReferenceFigures.vue"
+      ],
+      "relationship": "原始录音、模型估计轨迹与标注。构建时读取上游素材接口。",
+      "modifications": "原音按正式标注区间裁切并生成波形与语谱图。随录音同步反演轮廓，使用 VoxFigura 正中矢状面绘图器及其头型配准数据。",
+      "license": "Local reuse authorized by the project owner. Public redistribution of recordings and model outputs unverified.",
+      "show_license_in_acknowledgements": false,
+      "show_in_license_notice": false,
+      "verification_date": "2026-11-30",
+      "evidence": "VoxFigura engine/ipa_materials.py, engine/ipa_reference_library.py, engine/reference_library/index.json, src/vendor/m27-tract-studio/tract-renderer.js, src/vendor/m27-tract-studio/registered-head.json, packages/vocal-tract-view"
     }
   ]
 }

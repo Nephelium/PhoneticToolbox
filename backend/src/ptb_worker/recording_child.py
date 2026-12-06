@@ -6,7 +6,7 @@ import struct
 import sys
 import numpy as np
 import soundfile as sf
-from phonetic_core.recording import noise_profile, denoise, gain_audio, meter
+from phonetic_core.recording import auto_noise_profile, noise_profile, denoise, gain_audio, meter
 from phonetic_core.recording.edits import select, remove, insert
 
 MAX_AUDIO=100_000_000
@@ -21,35 +21,81 @@ def load(payload):
     return x,rate
 
 
-def compute(payloads,config):
-    x,rate=load(payloads[0]);action=config['action'];roles=config['roles']
-    if len(roles)!=x.shape[1]:raise ValueError('通道角色与录音不一致')
-    start=config.get('start',0);end=config.get('end');end=len(x) if end is None else end
-    spans=[{'source':0,'start':0,'end':len(x)}]
-    part=select(spans,start,end)
-    meta={'schema_version':'ptb-recording-processing/1','action':action,'sample_rate':rate,'roles':roles,'source_ids':['METHOD-M16-SPECTRAL-SUBTRACTION','SRC-PRAAT']}
-    y=x
-    if action in ('noise','denoise'):
-        source,noise_rate=(load(payloads[-1]) if action=='denoise' else (x,rate))
-        a=config.get('reference_start',0) if action=='denoise' else start
-        b=config.get('reference_end') if action=='denoise' else end
-        b=len(source) if b is None else b
-        channel=config['channel'];reference_roles=config.get('reference_roles') or roles
-        if noise_rate!=rate or not 0<=channel<source.shape[1] or len(reference_roles)!=source.shape[1] or reference_roles[channel]!='microphone':raise ValueError('噪声样本必须是同采样率的麦克风通道')
-        if not 0<=a<b<=len(source) or not 3072<=b-a<=rate*60:raise ValueError('噪声样本需至少3072帧、最多60秒')
-        profile,details=noise_profile(source[a:b,channel]);meta.update(details)
-        if action=='noise':return None,meta
-    if action in ('gain','denoise'):
-        channels=config['channels']
-        if not channels or any(roles[c]!='microphone' for c in channels):raise ValueError('请选择麦克风通道；EGG和其他通道保持不变')
-        y=np.empty_like(x);block_frames=131072;halo=1024
-        for a in range(0,len(x),block_frames):
-            b=min(len(x),a+block_frames);left=max(0,a-halo);right=min(len(x),b+halo)
-            result=denoise(x[left:right],profile,channels,config['strength']) if action=='denoise' else gain_audio(x[left:right],config['gain_db'],channels)
-            y[a:b]=result[a-left:b-left]
-        untouched=[c for c in range(x.shape[1]) if c not in channels]
-        if untouched and not np.array_equal(x[:,untouched],y[:,untouched]):raise ValueError('未处理通道发生变化')
-        meta.update(processed_channels=channels,algorithm='ptb-spectral-subtraction/1' if action=='denoise' else 'linear-gain/1',strength=config['strength'],gain_db=config['gain_db'],boundary='1024-frame halo; 131072-frame core blocks; zero pad at outer endpoints')
+def compute(payloads, config, *, check=lambda: None, progress=lambda value: None):
+    x, rate = load(payloads[0])
+    action = config['action']
+    roles = config['roles']
+    if len(roles) != x.shape[1]:
+        raise ValueError('通道角色与录音不一致')
+    start = config.get('start', 0)
+    end = config.get('end')
+    end = len(x) if end is None else end
+    spans = [{'source': 0, 'start': 0, 'end': len(x)}]
+    part = select(spans, start, end)
+    neural = action == 'denoise' and config.get('method') == 'dpdfnet'
+    source_ids = ['SRC-DPDFNET', 'SRC-PRAAT'] if neural else ['METHOD-M16-SPECTRAL-SUBTRACTION', 'SRC-PRAAT']
+    meta = {
+        'schema_version': 'ptb-recording-processing/1',
+        'action': action,
+        'sample_rate': rate,
+        'roles': roles,
+        'source_ids': source_ids,
+    }
+    y = x
+    if action == 'noise' or action == 'denoise' and not neural:
+        if action == 'denoise' and config.get('auto_noise'):
+            channels = config['channels']
+            if not channels or any(roles[c] != 'microphone' for c in channels):
+                raise ValueError('请选择麦克风通道；EGG和其他通道保持不变')
+            profile, details = auto_noise_profile(x[:, channels[0]])
+            meta.update(details)
+        else:
+            source, noise_rate = (load(payloads[-1]) if action == 'denoise' else (x, rate))
+            a = config.get('reference_start', 0) if action == 'denoise' else start
+            b = config.get('reference_end') if action == 'denoise' else end
+            b = len(source) if b is None else b
+            channel = config['channel']
+            reference_roles = config.get('reference_roles') or roles
+            if noise_rate != rate or not 0 <= channel < source.shape[1] or len(reference_roles) != source.shape[1] or reference_roles[channel] != 'microphone':
+                raise ValueError('噪声样本必须是同采样率的麦克风通道')
+            if not 0 <= a < b <= len(source) or not 3072 <= b - a <= rate * 60:
+                raise ValueError('噪声样本需至少3072帧、最多60秒')
+            profile, details = noise_profile(source[a:b, channel])
+            meta.update(details)
+            if action == 'noise':
+                return None, meta
+    if action in ('gain', 'denoise'):
+        channels = config['channels']
+        if not channels or any(roles[c] != 'microphone' for c in channels):
+            raise ValueError('请选择麦克风通道；EGG和其他通道保持不变')
+        if neural:
+            from .neural_runtime import component_entry, enhance
+            allow_download = sys.platform != 'linux'
+            y = enhance(x, rate, channels, check=check, progress=progress, allow_download=allow_download)
+            meta.update(algorithm='DPDFNet2-48k-HR', model=component_entry('dpdfnet'), processed_channels=channels)
+        else:
+            y = np.empty_like(x)
+            block_frames = 131072
+            halo = 1024
+            for a in range(0, len(x), block_frames):
+                check()
+                b = min(len(x), a + block_frames)
+                left = max(0, a - halo)
+                right = min(len(x), b + halo)
+                result = denoise(x[left:right], profile, channels, config['strength']) if action == 'denoise' else gain_audio(x[left:right], config['gain_db'], channels)
+                y[a:b] = result[a - left:b - left]
+                progress(b / len(x))
+        untouched = [c for c in range(x.shape[1]) if c not in channels]
+        if untouched and not np.array_equal(x[:, untouched], y[:, untouched]):
+            raise ValueError('未处理通道发生变化')
+        if not neural:
+            meta.update(
+                processed_channels=channels,
+                algorithm='ptb-spectral-subtraction/1' if action == 'denoise' else 'linear-gain/1',
+                strength=config['strength'],
+                gain_db=config['gain_db'],
+                boundary='1024-frame halo; 131072-frame core blocks; zero pad at outer endpoints',
+            )
     elif action in ('keep','delete','cut','paste'):
         sources=[x]
         if action=='paste':

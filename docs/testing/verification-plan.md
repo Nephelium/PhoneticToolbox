@@ -18,10 +18,12 @@ Python 命令使用该模块已验证的解释器和测试配置，环境见[源
 
 | 影响范围 | 定向入口 |
 | --- | --- |
+| 统一质量门禁（改后必跑） | `scripts/run_quality_gate.py --scope app\|website\|all`（按[工程红线规范](../development/ENGINEERING_CONSTITUTION.md)执行） |
 | 科学算法/模型 | packages/phonetic_core/tests、tests/parity |
 | 接口/任务/配额/文件 | backend/tests、tests/contracts、tests/security |
 | 桌面桥/设备/生命周期 | desktop/tests 及相关实际 Qt 脚本 |
-| 前端 | frontend 的 typecheck、相关 test、ui-data:check、contracts:check、build |
+| 前端 | frontend 的 typecheck、相关 test、ui-data:check、contracts:check、i18n:check、build |
+| 官网与发布管线 | `scripts/check_website_architecture.py`、`tests/test_website_*.py`、独立 Chrome 官网验证 |
 | 实际交互 | tests/e2e 与 scripts 下对应 launcher；不假设存在 test:e2e 命令 |
 | 架构 | scripts/check_architecture.py、tests/architecture |
 | 文档与来源 | scripts/validate_docs.py、frontend 的 ui-data:check |

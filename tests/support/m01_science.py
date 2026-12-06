@@ -20,7 +20,7 @@ def native_probe(folder, fault=False):
     calls = []
     def run(audio, frame_interval_sec, min_f0, max_f0, *, hilbert, no_highpass):
         assert len(audio.samples) <= 64000, 'test probe accepts small synthetic signals only'
-        binary = ROOT/'phonetic_toolbox/core/acoustic/reaper.exe'
+        binary = ROOT/'resources/research/reaper.exe'
         assert hashlib.sha256(binary.read_bytes()).hexdigest() == '279fecc82ed0a49b0277b114270771d7670299068e849058b392672825981824'
         source, destination = folder/'input_16k.wav', folder/'out.f0'
         wavfile.write(source, 16000, reaper_pcm16(audio))

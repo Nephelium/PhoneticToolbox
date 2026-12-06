@@ -111,7 +111,9 @@ def main():
         click('#presetCancel')
         report['checks'].append('save/load use all 14 M17 columns, 13 rows, 186 exact consonant entries; 28 vowels and 20 extras retained; old [pʰ] resolves in table and custom ã/free name remain below')
         expected={}
-        for mode,symbol,pitch,width in [('voiceless','pʰ',220,118),('voiced','m̥',205,104),('whisper','t͡s',180,112),('voiceless','pʼ',201,107),('voiced','ɓ',185,115),('whisper','ʘ',175,120)]:
+        # Glottal shapes of JD2.speaker and the relative amplitude each one stores.
+        vibration={'voiceless-fricative':0,'modal':1,'h':.002}
+        for mode,symbol,pitch,width in [('voiceless-fricative','pʰ',220,118),('modal','m̥',205,104),('h','t͡s',180,112),('voiceless-fricative','pʼ',201,107),('modal','ɓ',185,115),('h','ʘ',175,120)]:
             click('#tab-sound');input_value('#sourceMode',mode,'change');input_value('#pressureRange',930)
             input_value('#openingRange',.77);input_value('#chinkRange',2.2);input_value('#f0Range',pitch)
             click('#tab-organs');input_value('#lipWidthRange',width)
@@ -119,7 +121,7 @@ def main():
             until('!d.querySelector("#presetDialog").open')
             stored=next(p for p in presets() if p['name']==symbol)
             assert stored['source']['mode']==mode and stored['source']['pressure_pa']==930 and stored['source']['opening_mm']==.77 and stored['source']['posterior_gap_mm2']==2.2 and stored['f0']==pitch
-            assert stored['source']['vibration']==(1 if mode=='voiced' else 0)
+            assert stored['source']['vibration']==vibration[mode]
         assert next(p['id'] for p in presets() if p['name']=='pʰ')=='legacy-aspirate'
         for symbol in expected:
             click('#customPreset');complete();pointer_click(selector(symbol));settled();assert controls()==expected[symbol],(symbol,controls(),expected[symbol])

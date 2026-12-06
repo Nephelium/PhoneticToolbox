@@ -3,11 +3,16 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {ref,computed} from 'vue';
-import {emptyProject,validateProject,defaultSettings,isLegacyWorldView,classValues,classFilterMatches,unclassifiedClassFilter,inRegion,diversity,observation,isObservationEdited,volumeNames} from '../src/modules/geolinguistics/model.ts';
+import {emptyProject,validateProject,defaultSettings,isLegacyWorldView,classValues,classFilterMatches,unclassifiedClassFilter,inRegion,adminNodeInRegion,diversity,observation,isObservationEdited,volumeNames} from '../src/modules/geolinguistics/model.ts';
 import {displayCounts,displayText,displayColor,broadPendingCount,isBroadCategory} from '../src/modules/geolinguistics/groups.ts';
 import {wrapMapText,composeMapSvgs} from '../src/modules/geolinguistics/export.ts';
 import {mapPaint,mapPaintPriority,contextBoundaryVisible,contextGeometryVisible} from '../src/modules/geolinguistics/map-paint.ts';
 import * as mapOptions from '../src/modules/geolinguistics/map-options.ts';
+import Feature from 'ol/Feature.js';
+import Point from 'ol/geom/Point.js';
+import Polygon from 'ol/geom/Polygon.js';
+import MultiPolygon from 'ol/geom/MultiPolygon.js';
+import {getCenter} from 'ol/extent.js';
 import * as moduleLocalization from '../src/modules/module-localization.ts';
 import {tr,messageRef} from '../src/i18n/index.ts';
 import {displayValue} from '../src/modules/geolinguistics/groups.ts';
@@ -17,7 +22,7 @@ import {displayValue} from '../src/modules/geolinguistics/groups.ts';
 const source=(name:string)=>readFileSync(new URL(`../src/modules/geolinguistics/${name}.vue`,import.meta.url),'utf8');
 function component(name:string,names:string[],env:Record<string,any>,state:string[]=[],expose:string[]=[]){
  env={...moduleLocalization,tr,messageRef,displayValue,...env};
- env={mapPaint,mapPaintPriority,contextBoundaryVisible,contextGeometryVisible,...mapOptions,boundaryFeatures:new Map(),boundaryData:new Map(),boundaries:{clear(){},addFeatures(){}},boundaryLayer:{setVisible(){}},adminLayer:{changed(){}},adminStyles:new Map(),requestedBoundaries:'',exportBusy:ref(false),exportOptions:ref(mapOptions.defaultMapExportOptions([])),modal:ref(''),projectedBaseFeatures:(value:any)=>Array.isArray(value)?value:[value],projectedContextFeatures:(value:any)=>Array.isArray(value)?value:[value],...env};
+ env={mapPaint,mapPaintPriority,contextBoundaryVisible,contextGeometryVisible,adminNodeInRegion,Feature,Point,Polygon,MultiPolygon,getCenter,...mapOptions,boundaryFeatures:new Map(),boundaryData:new Map(),boundaries:{clear(){},addFeatures(){}},boundaryLayer:{setVisible(){}},adminLayer:{changed(){}},adminStyles:new Map(),adminLabels:{clear(){},addFeatures(){}},adminLabelLayer:{setVisible(){}},adminLabelStyles:new Map(),adminAnchors:new WeakMap(),pointStyles:new WeakMap(),pointLayer:{changed(){}},labelWidths:new Map(),maxLabelWidth:0,labelMeasure:undefined,requestedBoundaries:'',exportBusy:ref(false),exportOptions:ref(mapOptions.defaultMapExportOptions([])),modal:ref(''),projectedBaseFeatures:(value:any)=>Array.isArray(value)?value:[value],projectedContextFeatures:(value:any)=>Array.isArray(value)?value:[value],...env};
  const script=source(name).match(/<script setup lang="ts">([\s\S]*?)<\/script>/)![1];
  const file=ts.createSourceFile(name+'.ts',script,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);
  const functions=new Map<string,string>(),variables=new Map<string,string>();
@@ -28,7 +33,9 @@ function component(name:string,names:string[],env:Record<string,any>,state:strin
   }
  }
  const required=(items:Map<string,string>,key:string)=>{assert(items.has(key),`Missing ${name}.${key}`);return items.get(key)!;};
- if(name==='GeoMap'&&names.includes('syncLevel')&&!names.includes('readBoundary'))names=[...names,'readBoundary'];
+ if(name==='GeoMap'&&names.some(value=>value==='syncLevel'||value==='exportSvg')){
+  names=[...new Set([...names,'readBoundary','effectiveLevel','pointLabelsVisible','adminLabelsVisible','pointInSelectedRegion','geometryAnchor','adminAnchor','adminPriority','labelWidth','syncHoverLabels','syncAdminLabels','syncLabelLayers'])];
+ }
  if(name==='GeolinguisticsPage'&&names.some(value=>value==='exportComparison'||value==='exportTable')){
   names=[...new Set([...names,'sourceValueLabel'])];state=[...new Set([...state,'sourceVolumeNames','sourceComparisonNames'])];
  }
@@ -160,9 +167,67 @@ test('boundary requests deduplicate the active target and ignore stale errors wh
 
 test('actual SVG export keeps research sketch dashes, pending-site styling and escaped labels',()=>{
  const empty={getFeatures:()=>[]},geometry={type:'LineString',coordinates:[[1,2],[3,4]]},polygon={type:'Polygon',coordinates:[[[1,2],[3,2],[3,4],[1,2]]]};
- const env={map:{getView:()=>({getZoom:()=>4}),getSize:()=>[600,300],getPixelFromCoordinate:(p:number[])=>p},props:{level:'province',points:[{id:'1',name:'甲<&',lon:2,lat:3,color:'#123456',incomplete:true,selected:false}],labels:true},disposed:false,baseReady:true,loading:ref(false),lastLevel:'province',requestedLevel:'province',document:{createElement:()=>({getContext:()=>({font:'',measureText:(s:string)=>({width:s.length*10})})})},wrapMapText,background:empty,territory:empty,admin:empty,sketch:{getFeatures:()=>[geometry,polygon].map(g=>({getGeometry:()=>g,getId:()=>'',get:()=>undefined}))},format:{writeGeometryObject:(g:any)=>g},fromLonLat:(p:number[])=>p,target:ref(undefined)};
+ const env={map:{getView:()=>({getZoom:()=>9}),getSize:()=>[600,300],getPixelFromCoordinate:(p:number[])=>p},props:{level:'district',points:[{id:'1',name:'甲<&',lon:2,lat:3,color:'#123456',incomplete:true,selected:false}],labels:true},disposed:false,baseReady:true,loading:ref(false),lastLevel:'district',requestedLevel:'district',document:{createElement:()=>({getContext:()=>({font:'',measureText:(s:string)=>({width:s.length*10})})})},wrapMapText,background:empty,territory:empty,admin:empty,sketch:{getFeatures:()=>[geometry,polygon].map(g=>({getGeometry:()=>g,getId:()=>'',get:()=>undefined}))},format:{writeGeometryObject:(g:any)=>g},fromLonLat:(p:number[])=>p,target:ref(undefined)};
  const api=component('GeoMap',['currentLevel','exportSvg'],env,['escape']);const svg=api.exportSvg('调查图',[{label:'[ã] <甲>',color:'#123456'}],'来源 & 记录');
  assert.match(svg,/stroke-dasharray="6 4"/);assert.match(svg,/d="M2\.00,4\.00L6\.00,8\.00" fill="none"/);assert.match(svg,/fill="#397da525"/);assert.match(svg,/stroke-dasharray="2 2"/);assert.match(svg,/甲&lt;&amp;/);assert.match(svg,/来源 &amp; 记录/);assert.match(svg,/width="1200"/);
+});
+
+test('actual SVG export matches boundary granularity and filters place names to the selected region',async()=>{
+ const poly=(x:number,y:number)=>new Polygon([[[x,y],[x+20,y],[x+20,y+20],[x,y+20],[x,y]]]);
+ const adminFeature=(id:string,name:string,x:number,y:number,parent:string,province:string)=>{
+  const f=new Feature({geometry:poly(x,y),name,parent,province,center:[x+10,y+10]});
+  f.setId(id);return f;
+ };
+ const datasets:Record<string,Feature<Polygon>[]>={
+  province:[adminFeature('province:1','省<&一',10,10,'100000','province:1'),adminFeature('province:2','邻省二',120,10,'100000','province:2')],
+  city:[adminFeature('city:1','市甲',10,10,'province:1','province:1'),adminFeature('city:2','邻市乙',120,10,'province:2','province:2')],
+  district:[adminFeature('district:1','县甲',10,10,'city:1','province:1'),adminFeature('district:2','邻县乙',120,10,'city:2','province:2')]
+ };
+ const index=new Map([
+  ['province:1',{id:'province:1',name:'省<&一',level:'province',parent:'100000',province:'province:1',code:'1',center:[20,20],extent:[10,10,30,30],source:'test'}],
+  ['province:2',{id:'province:2',name:'邻省二',level:'province',parent:'100000',province:'province:2',code:'2',center:[130,20],extent:[120,10,140,30],source:'test'}],
+  ['city:1',{id:'city:1',name:'市甲',level:'city',parent:'province:1',province:'province:1',code:'11',center:[20,20],extent:[10,10,30,30],source:'test'}],
+  ['city:2',{id:'city:2',name:'邻市乙',level:'city',parent:'province:2',province:'province:2',code:'21',center:[130,20],extent:[120,10,140,30],source:'test'}],
+  ['district:1',{id:'district:1',name:'县甲',level:'district',parent:'city:1',province:'province:1',code:'111',center:[20,20],extent:[10,10,30,30],source:'test'}],
+  ['district:2',{id:'district:2',name:'邻县乙',level:'district',parent:'city:2',province:'province:2',code:'211',center:[130,20],extent:[120,10,140,30],source:'test'}]
+ ] as any);
+ let currentAdmin:Feature<Polygon>[]=[],zoom=4;
+ const adminMock={
+  clear:()=>{currentAdmin=[];},
+  addFeatures:(items:Feature<Polygon>[])=>{currentAdmin.push(...items);},
+  getFeatures:()=>currentAdmin,
+  getFeaturesAtCoordinate:(c:number[])=>currentAdmin.filter(f=>f.getGeometry()!.intersectsCoordinate(c))
+ };
+ const points=[
+  {id:'S1',name:'调查点一',lon:20,lat:20,color:'#123456',label:'A',admin:null,selected:false},
+  {id:'S2',name:'调查点二',lon:130,lat:20,color:'#654321',label:'B',admin:null,selected:true}
+ ];
+ const env:any={
+  map:{getView:()=>({getZoom:()=>zoom}),getSize:()=>[600,300],getPixelFromCoordinate:(p:number[])=>p},
+  props:{level:'auto',points,labels:true,region:'',adminIndex:index,port:{map:async(name:string)=>datasets[name]}},
+  baseReady:true,loading:ref(false),
+  document:{createElement:()=>({getContext:()=>({font:'',measureText:(s:string)=>({width:s.length*10})})})},
+  wrapMapText,territory:{getFeatures:()=>[]},admin:adminMock,sketch:{getFeatures:()=>[]},
+  format:{writeGeometryObject:(g:any)=>({type:g.getType(),coordinates:g.getCoordinates()})},
+  fromLonLat:(p:number[])=>p,target:ref(undefined),emit:()=>{}
+ };
+ const api=component('GeoMap',['currentLevel','syncLevel','exportSvg'],env,['disposed','levelEpoch','lastMapError','lastLevel','requestedLevel','escape']);
+ await api.syncLevel();
+ const provAll=api.exportSvg('省',[],'来源',{legend:false,scale:false,names:'all',boundaries:['province']});
+ assert(provAll.includes('省&lt;&amp;一'));assert(provAll.includes('邻省二'));
+ assert(!provAll.includes('调查点一'));assert(!provAll.includes('调查点二'));
+ env.props.region='province:1';
+ const provFiltered=api.exportSvg('省筛',[],'来源',{legend:false,scale:false,names:'all',boundaries:['province']});
+ assert(provFiltered.includes('省&lt;&amp;一'));assert(!provFiltered.includes('邻省二'));
+ zoom=7;await api.syncLevel();
+ const cityFiltered=api.exportSvg('市筛',[],'来源',{legend:false,scale:false,names:'all',boundaries:['city']});
+ assert(cityFiltered.includes('市甲'));assert(!cityFiltered.includes('邻市乙'));assert(!cityFiltered.includes('调查点一'));
+ zoom=9;await api.syncLevel();
+ const distFiltered=api.exportSvg('县筛',[],'来源',{legend:false,scale:false,names:'all',boundaries:['district']});
+ assert(distFiltered.includes('data-place-name="S1"'));assert(distFiltered.includes('调查点一'));
+ assert(!distFiltered.includes('data-place-name="S2"'));assert(!distFiltered.includes('调查点二'));
+ const selectedOnly=api.exportSvg('仅选',[],'来源',{legend:false,scale:false,names:'selected',boundaries:['district']});
+ assert(!selectedOnly.includes('data-place-name="S1"'));assert(selectedOnly.includes('data-place-name="S2"'));
 });
 
 

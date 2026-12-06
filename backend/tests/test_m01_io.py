@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 
 ROOT=Path(__file__).resolve().parents[2]
-BINARY=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe'
+BINARY=ROOT/'resources/research/reaper.exe'
 BASE=sys._base_executable
 
 

@@ -3,11 +3,9 @@
 Only this external process imports MFA. Source: SRC-MFA; aligner arguments match
 the V2 pipeline. Paths/config belong to the host-created attempt, never web argv.
 """
-import hashlib
 import json
 import os
 from pathlib import Path
-import shutil
 import sys
 import time
 
@@ -84,7 +82,8 @@ def main():
             config.GLOBAL_CONFIG.current_profile.use_mp = False
             config.GLOBAL_CONFIG.current_profile.num_jobs = 1
             config.GLOBAL_CONFIG.current_profile.blas_num_threads = 1
-        import _kalpy
+        import importlib
+        importlib.import_module('_kalpy')
         import soundfile
         from montreal_forced_aligner.alignment import PretrainedAligner
         write_json(root / 'status.json', dict(stage='runtime_checked', versions=versions))

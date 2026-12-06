@@ -20,9 +20,10 @@
 ## 开发与验证
 
 - 业务源码只维护工程中的一份，开发入口统一为 `scripts/Start-Research-Workbench.ps1`。解释器、独立科学环境及源码绑定见[入口说明](docs/development/source-entry.md)，禁止回退到旧安装副本或动态导入相邻 v2。
-- 遵循[组件边界](ARCHITECTURE.md)、[界面规范](docs/design/UI_SPEC.md)及当地规则。全部模块接统一宿主、注册表和生命周期；不另建页面服务器、复制算法或手改生成文件。
+- 遵循[组件边界](ARCHITECTURE.md)、[最高级别工程红线规范](docs/development/ENGINEERING_CONSTITUTION.md)、[界面规范](docs/design/UI_SPEC.md)及当地规则。全部模块接统一宿主、注册表和生命周期；不另建页面服务器、复制算法、硬编码模块/版本名单或手改生成文件。
+- 改界面先定位一个正在使用的同类控件和它的样式来源，主页、工具栏、嵌入页的入口见[界面规范](docs/design/UI_SPEC.md#主页与控件复用)。改科研结果先追到计算、标时和导出位置，按[科学核心架构](packages/phonetic_core/ARCHITECTURE.md#从研究结果追到实现)核对。
 - 科研默认值、单位、时间网格、缺失值、算法后端和输出语义不得借重构静默改变。迁移先核对 v2 说明书与源码，原样迁移和行为修正分开，功能不能遗漏。
-- 根据实际风险运行[定向验证](docs/testing/verification-plan.md)，文档微调不启动全套构建。失败查根因，不删断言、扩大容差或添加跳过标记制造通过。
+- 结束任何代码、配置或官网改动前，必须运行统一门禁 `.\.venv\m14\Scripts\python.exe -B -X utf8 scripts/run_quality_gate.py --scope <app|website|all>` 并按实际风险追加[定向验证](docs/testing/verification-plan.md)，文档微调不启动全套构建。失败查根因，不删断言、扩大容差、抬高棘轮基线或添加跳过标记制造通过。
 - UI 验证使用项目独立浏览器进程与用户配置目录。暂不调用 Codex 内置浏览器关闭/清理接口，亦不重复触发以求复现，见[风险记录](docs/testing/p06-recovery-and-codex-exit.md)。
 - 交付说明修改原因、实际命令与结果、平台/环境、来源变化及未验项。`planned` / `in_progress` / `verified` / `blocked` 与验证范围一起记录；源码、浏览器、Qt、最终 EXE、设备及跨平台证据分开。
 
@@ -39,6 +40,7 @@
 - 说明书默认只保留当前正式工程和最后一份自动恢复稿。新恢复稿原子写入成功后清旧稿，正常保存完成后清理保存前历史与已提交事务；未完成事务或清理失败保留明确回执。正文和正式素材不因未引用而自动删除。
 - 测试生成或复制的 WAV 随用随删，尤其可重建的长音频。读取、比较和记录完成且任务退出后立即清理，下次生成；保留脚本、参数、适用随机种子、输入摘要和结论，不长期保存音频基线副本。
 - 作者工具独立测试工程和验收目录默认临时使用。任务结束后清理可重建输入、缓存、已停止的隔离测试库与运行副本，保留必要报告、日志、最终截图及独有结果；失败先记录诊断和复现条件。新增/维护测试按[产物生命周期](docs/development/artifact-lifecycle.md)使用 scratch 与清理回执。
+- `scripts/` 根目录受 `contracts/scripts-root-allowlist.json` 冻结，严禁落盘一次性验证、抓图或临时排查脚本；`docs/project-status.md` 仅保持当前状态与后续任务快照（≤25 KB），历史变更统一记录在 `CHANGELOG.md`。
 - `output/validation/` 按用途清理，禁止凭名称整删。保留活动任务、当前构建输入与独有结果，开发任务库、配置所指缓存和 `m03-runtime` 运行时暂存均有实际用途，具体位置见[架构数据表](ARCHITECTURE.md)，清理前核对入口及[构建引用](release/prepare_runtimes.py)。
 - 新版 EXE 成功后，由 [cleanup_old_builds.ps1](release/cleanup_old_builds.ps1)清理已识别的旧 `dist` 成品、`output/build-*` 和 `output/release-staging`。先生成再清理，失败或占用时保留，结果写 `cleanup-report.json`。
 - 免安装版在 `dist`、安装版在 `output/release-staging`，各留最新一版及必要构建缓存。仅打免安装版不重复复制，也不删最新安装版；独立运行时/模型、源码和必要验证记录保留。

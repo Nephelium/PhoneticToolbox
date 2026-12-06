@@ -6,20 +6,6 @@ from torch import nn
 
 from torch.nn import functional as F
 
-class ParameterRegressor(nn.Module):
-    def __init__(self):
-        super().__init__();layers=[];inc=1
-        for width in [16,24,32,48]:
-            layers.extend([nn.Conv2d(inc,width,3,2,1),nn.GroupNorm(4,width),nn.SiLU()]);inc=width
-        self.encoder=nn.Sequential(*layers,nn.AdaptiveAvgPool2d((3,4)))
-        self.head=nn.Sequential(nn.Linear(580,96),nn.SiLU(),nn.Dropout(.1),nn.Linear(96,2))
-
-    def forward(self,x,m):
-        return self.head(torch.cat([self.encoder(x).flatten(1),m],1))
-
-def physical(z):
-    return torch.pow(2.,z)*z.new_tensor([10.,60.])
-
 class ChannelNorm(nn.Module):
     def __init__(self, channels):
         super().__init__()

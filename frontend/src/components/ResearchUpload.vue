@@ -4,6 +4,7 @@ import {uiMessage,uiError,uiErrorMessage,localized} from '../modules/module-loca
 import {tr} from '../i18n/index.ts';
 import {ref,onUnmounted} from 'vue';
 import type {ResearchFiles} from '../platform/research.ts';
+import {importResearchFiles} from '../platform/media-import.ts';
 import AppIcon from './AppIcon.vue';
 const props=defineProps<{files:ResearchFiles;accept:string;folders?:boolean}>();
 const emit=defineEmits<{uploaded:[]}>();
@@ -11,8 +12,8 @@ const picker=ref<HTMLInputElement>(),folder=ref<HTMLInputElement>(),busy=ref(fal
 let pending:File[]=[],disposed=false;
 async function choose(event:Event){const input=event.target as HTMLInputElement;pending=Array.from(input.files??[]);input.value='';if(pending.length)await upload();}
 async function upload(){
- if(busy.value||!props.files.upload)return;busy.value=true;error.value='';notice.value='';progress.value=0;
- try{await props.files.upload(pending,value=>{if(!disposed)progress.value=value;});if(!disposed){notice.value=uiMessage('components.imported_value_files',{v0:(pending.length)});pending=[];}}
+ if(busy.value||(!props.files.upload&&!props.files.addImported))return;busy.value=true;error.value='';notice.value='';progress.value=0;
+ try{await importResearchFiles(props.files,pending,value=>{if(!disposed)progress.value=value;});if(!disposed){notice.value=uiMessage('components.imported_value_files',{v0:(pending.length)});pending=[];}}
  catch(e){if(!disposed)error.value=e instanceof Error?uiErrorMessage(e):uiMessage('components.import_did_not_finish_try_again');}
  finally{if(!disposed){busy.value=false;emit('uploaded');}}
 }

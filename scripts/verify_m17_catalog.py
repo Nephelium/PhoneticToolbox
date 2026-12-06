@@ -86,21 +86,36 @@ for ri, row in enumerate(matrix):
             voiced = len(raw.split())==1 and ch not in ('ʔ',) or vi==1
             voice='浊' if voiced else '清'
             pzh,pen,organ=places[ci]; mzh,men,action=manners[ri]
-            if ch=='ʔ': voice=''
+            if ci==5 and ri in (0,1,3,7):
+                organ='舌尖上卷与硬腭前部/龈后区域'
+            if ch=='ʔ':
+                ids.append(add('ipa',ipa,ch,pzh+mzh,pen+' '+men,
+                    '喉塞音以声门为主要构音部位，声门完全阻塞后解除阻塞；阻塞期间声带不振动，生理上既非清音亦非浊音。表中的位置给出宽式分类，具体实现与时长需按材料补充。',
+                    examples=[ch],locator=f'Consonants (pulmonic) / {men} / {pen}'))
+                continue
+            contact_verb='接触或接近' if (ci==5 and ri in (0,1,7)) else '为主要构音部位'
+            organ_clause=f'以{organ}{contact_verb}' if contact_verb=='为主要构音部位' else f'以{organ}接触或接近'
             ids.append(add('ipa',ipa,ch,voice+pzh+mzh,('voiced ' if voiced else 'voiceless ')+pen+' '+men,
-                f'{voice}{pzh}{mzh}以{organ}为主要构音部位，{action}。'+('典型实现伴随声带振动。' if voiced else '典型实现不伴随声带周期振动。')+'表中的位置给出宽式分类，具体舌形、时长及协同发音需按材料补充。',
+                f'{voice}{pzh}{mzh}{organ_clause}，{action}。'+('典型实现伴随声带振动。' if voiced else '典型实现不伴随声带周期振动。')+'表中的位置给出宽式分类，具体舌形、时长及协同发音需按材料补充。',
                 examples=[ch],locator=f'Consonants (pulmonic) / {men} / {pen}'))
         cells.append(dict(ids=ids,span=span,shaded=ci in shaded.get(ri,set()),rightHalfShaded=ri==0 and ci in (9,10)))
     ipa['rows'].append(dict(label=manners[ri][0],cells=cells))
 
 np=section('ipa','nonpulmonic','非肺部气流辅音','吸气音、浊内爆音、挤喉音分列；气流机制与清浊属性分别说明。','matrix',['吸气音 Clicks','浊内爆音 Implosives','挤喉音 Ejectives'])
-clicks=[('ʘ','双唇'),('ǀ','齿'),('ǃ','龈后'),('ǂ','腭龈'),('ǁ','齿龈边')]
-impl=[('ɓ','双唇'),('ɗ','齿／齿龈'),('ʄ','硬腭'),('ɠ','软腭'),('ʛ','小舌')]
+clicks=[('ʘ','双唇','bilabial'),('ǀ','齿','dental'),('ǃ','龈(后)','postalveolar'),('ǂ','腭龈','palato-alveolar'),('ǁ','齿龈边','alveolar lateral')]
+impl=[('ɓ','双唇','bilabial'),('ɗ','齿／齿龈','dental / alveolar'),('ʄ','硬腭','palatal'),('ɠ','软腭','velar'),('ʛ','小舌','uvular')]
+eject_specs=[
+ ('ʼ','挤喉记号','ejective','喉部闭合并上升，压缩口腔内气体，形成外向喉气流。记号置于对应辅音之后。',False),
+ ('pʼ','双唇挤喉塞音','bilabial ejective plosive','双唇闭塞后伴喉部上升压缩口腔气体并释放，形成双唇挤喉塞音。挤喉号置于基底字母之后。',True),
+ ('tʼ','齿／齿龈挤喉塞音','dental / alveolar ejective plosive','舌尖或舌叶与齿／齿龈闭塞并伴喉部上升释放，形成齿／齿龈挤喉塞音。挤喉号置于基底字母之后。',True),
+ ('kʼ','软腭挤喉塞音','velar ejective plosive','舌后部与软腭闭塞并伴喉部上升释放，形成软腭挤喉塞音。挤喉号置于基底字母之后。',True),
+ ('sʼ','齿龈挤喉擦音','alveolar ejective fricative','舌尖或舌叶接近齿龈形成狭窄通道，由喉部上升压缩口腔气体产生摩擦，形成齿龈挤喉擦音。挤喉号置于基底字母之后。',True),
+]
 for idx in range(5):
-    c,p=clicks[idx]; a=add('ipa',np,c,p+'吸气音',p+' click',f'用舌前后（双唇音包括唇部）两处闭塞形成腔体，扩大腔体后释放前部闭塞，形成{p}吸气音。这里的符号标前部释放类型；需要时另记后部闭塞和发声类型。',contrast='吸气音的舌气流机制不同于全段肺部吸气；ǃ 是吸气音字母，不能用感叹号 ! 静默替换。')
-    c,p=impl[idx]; b=add('ipa',np,c,p+'浊内爆音','voiced '+p+' implosive',f'表示{p}部位的浊内爆音。闭塞阶段喉部降低，形成喉部内向气流机制，常伴声带振动；实际口腔气流方向可能随语言和实现变化。',contrast='与喉部上升产生的挤喉音区分，也不等同于肺部吸气音。')
-    c=['ʼ','pʼ','tʼ','kʼ','sʼ'][idx]
-    d=add('ipa',np,c,['挤喉记号','双唇挤喉塞音','齿／齿龈挤喉塞音','软腭挤喉塞音','齿龈挤喉擦音'][idx],'ejective' if idx==0 else 'ejective example','喉部闭合并上升，压缩口腔内气体，形成外向喉气流。记号置于对应辅音之后；本区例示四种发音部位或方式。',example=idx>0,contrast='采用 U+02BC 修饰字母撇号，不以弯引号或普通 ASCII 撇号改变 catalog 编码。')
+    c,p,pen=clicks[idx]; a=add('ipa',np,c,p+'吸气音',pen+' click',f'用舌前后（双唇音包括唇部）两处闭塞形成腔体，扩大腔体后释放前部闭塞，形成{p}吸气音。这里的符号标前部释放类型；需要时另记后部闭塞和发声类型。',contrast='吸气音的舌气流机制不同于全段肺部吸气；ǃ 是吸气音字母，不能用感叹号 ! 静默替换。',locator=f'Consonants (non-pulmonic) / click / {pen}')
+    c,p,pen=impl[idx]; b=add('ipa',np,c,p+'浊内爆音','voiced '+pen+' implosive',f'表示{p}部位的浊内爆音。闭塞阶段喉部降低，形成喉部内向气流机制，常伴声带振动；实际口腔气流方向可能随语言和实现变化。',contrast='与喉部上升产生的挤喉音区分，也不等同于肺部吸气音。',locator=f'Consonants (non-pulmonic) / implosive / voiced {pen}')
+    c,ezh,een,emean,eex=eject_specs[idx]
+    d=add('ipa',np,c,ezh,een,emean,example=eex,contrast='采用 U+02BC 修饰字母撇号，不以弯引号或普通 ASCII 撇号改变 catalog 编码。',locator=f'Consonants (non-pulmonic) / ejective / {een}')
     np['rows'].append({'label':str(idx+1),'cells':[{'ids':[a]},{'ids':[b]},{'ids':[d]}]})
 
 vw=section('ipa','vowels','元音','同一位置的左项不圆唇，右项圆唇。图形展示舌位关系，不是实测声道剖面。','vowels');vw['points']=[]
@@ -117,9 +132,9 @@ for raw,pos,x,y in vowel_rows:
 other=section('ipa','other','其他符号与连音线')
 for c,z,en,d in [('ʍ','清唇软腭擦音','voiceless labial-velar fricative','唇部与舌后部形成联合构音，通常为清擦音。'),('w','浊唇软腭近音','voiced labial-velar approximant','唇部圆起，舌后部接近软腭，形成联合近音。'),('ɥ','浊唇硬腭近音','voiced labial-palatal approximant','圆唇与舌面硬腭构音同时出现，近似高前圆唇元音的非音节性对应。'),('ʜ','清会厌擦音','voiceless epiglottal fricative','在会厌／杓会厌区域形成清擦音，实际实现可能包含颤动。'),('ʢ','浊会厌擦音','voiced epiglottal fricative','在会厌／杓会厌区域形成浊擦音，需按实际材料区分振动来源。'),('ʡ','会厌塞音','epiglottal plosive','在下咽部会厌相关区域形成完全闭塞，随后释放。'),('ɕ','清龈腭擦音','voiceless alveolo-palatal fricative','齿龈后部至硬腭前部的舌面构音，形成清咝擦音。'),('ʑ','浊龈腭擦音','voiced alveolo-palatal fricative','与 ɕ 对应的浊龈腭擦音，带声带振动。'),('ɺ','浊齿龈边闪音','voiced alveolar lateral flap','舌尖短促接触齿龈，气流从舌侧通过。'),('ɧ','同时的 ʃ 与 x','simultaneous ʃ and x','原表用此字母表示同时的后龈和软腭擦音构音；特定语言中的实现需另作描述。')]:
     add('ipa',other,c,z,en,d+'该项在主辅音表之外单列，保留原表分类与字符形式。')
-for c,ex,z in [('͡','k͡p','上连音线'),('͜','t͜s','下连音线')]:
-    add('ipa',other,c,z,'tie bar', '用于把两个符号关联为塞擦音或双重构音等一个构音单位。连线本身不能决定两端的音值。',mode='bridge',display=ex,examples=[ex],usage='选中恰好两个字素时，在其间插入连线；无选区时输入连线本身。复杂附加符号保留各自基底。')
-    examples('ipa',other,[ex],z,'tie bar','原表的连音线示例，可作为一个完整序列插入。')
+for c,ex,z,en in [('͡','k͡p','上连音线','tie bar (above)'),('͜','t͜s','下连音线','tie bar (below)')]:
+    add('ipa',other,c,z,en, '用于把两个符号关联为塞擦音或双重构音等一个构音单位。连线本身不能决定两端的音值。',mode='bridge',display=ex,examples=[ex],usage='选中恰好两个字素时，在其间插入连线；无选区时输入连线本身。复杂附加符号保留各自基底。')
+    examples('ipa',other,[ex],z,en+' example','原表的连音线示例，可作为一个完整序列插入。')
 
 dia=section('ipa','diacritics','附加符号','每组先给独立附加记号，再给原表可点击示例；虚线圆仅作定位。')
 diacritics=[
@@ -149,6 +164,9 @@ for ri,(z,en,row) in enumerate(erows):
         for vi,c in enumerate(raw.split()):
             voice='' if en=='percussive' else ('清' if len(raw.split())==2 and vi==0 else '浊')
             detail={'plosive':'形成完全阻塞后释放。','nasal':'口腔闭塞而鼻腔开放。','trill':'气流驱动发音器官重复接触或振动。','median fricative':'气流主要沿中央狭窄通道产生摩擦。','lateral fricative':'气流沿舌侧产生摩擦。','lateral + median fricative':'中央与侧方气流同时形成摩擦。','nasal fricative':'口腔闭塞，鼻部逃逸气流形成可闻摩擦。','lateral approximant':'气流沿舌侧通过而不以强摩擦为主要特征。','percussive':'两发音器官相撞产生叩击声，不能把符号解释为普通肺部塞音。'}[en]
+            if ep[ci][1]=='velopharyngeal' and en=='trill': detail='腭咽闭合不全时气流经腭咽口驱动软腭与咽壁发生颤动或喷气震颤。'
+            elif ep[ci][1]=='velopharyngeal' and en=='median fricative': detail='气流经未完全闭合的腭咽口产生摩擦噪声，常伴随或替代口腔擦音实现。'
+            elif ep[ci][1]=='upper pharyngeal' and en=='plosive': detail='舌根与上咽壁区域形成完全闭塞后释放，使用专用扩展字母标记。'
             ids.append(add('extipa',ec,c,voice+ep[ci][0]+z,('voiceless ' if voice=='清' else 'voiced ' if voice else '')+ep[ci][1]+' '+en,
                 f'{voice}{ep[ci][0]}{z}。'+detail+'该组合按 extIPA 的发音部位和方式解释；组合附加记号属于整体转写的一部分，不应在复制时丢弃。',locator=f'2025 p1 Consonants / {en} / {ep[ci][1]}'))
         cells.append({'ids':ids,'shaded':ci in eshade.get(ri,set())})
@@ -172,7 +190,7 @@ for low,up,z,en in [('᪽','᪻','部分','partial'),('᫃','᫁','起始部分'
 for c,z,en,d,ex,disp in [('ʰ','预送气','pre-aspiration','气流噪声发生在目标辅音之前。',['ʰp'],'ʰ◌'),('˭','无送气','unaspirated','明确标记辅音释放没有可辨的附加送气。',['p˭'],'◌˭'),('ʰʰ','长送气（双 h）','long aspiration','送气持续较长，原表给出重复上标 h 的写法。',['tʰʰ'],'◌ʰʰ'),('ʰ𐞁','长送气（时长）','long aspiration with length','送气持续较长，原表也给出上标 h 加上标长音号的写法。',['tʰ𐞁'],'◌ʰ𐞁')]:
     add('extipa',ev,c,z,en,d,display=disp,examples=ex);examples('extipa',ev,ex,z,en,d)
 rh=section('extipa','rhythm','节奏、响度与速度','范围模板包住所选文字；无选区时把光标留在范围中间。')
-for c,z in [('(.)','短停顿'),('(..)','中等停顿'),('(...)','长停顿'),('(1.3 sec)','定时停顿')]:add('extipa',rh,c,z,'pause', '在转写中标记无声间隔。点数形式提供相对长短，带秒数形式明确记录测量时长；三档不自动换算为固定秒数。')
+for c,z,en in [('(.)','短停顿','short pause'),('(..)','中等停顿','medium pause'),('(...)','长停顿','long pause'),('(1.3 sec)','定时停顿','timed pause')]:add('extipa',rh,c,z,en, '在转写中标记无声间隔。点数形式提供相对长短，带秒数形式明确记录测量时长；三档不自动换算为固定秒数。')
 for label,z,en,ex in [('f','较响','loud','laʊd'),('ff','更响','louder','laʊdə'),('p','较轻','quiet','kwaɪət'),('pp','更轻','quieter','kwaɪətə'),('allegro','快速','fast','fɑst'),('lento','缓慢','slow','sloʊ'),('crescendo','渐强','crescendo',None),('rallentando','渐慢','rallentando',None)]:
     d=f'在标记范围内表示{z}的言语。'+('强弱是相对于语境的响度描写，不规定声压阈值。' if label in ('f','ff','p','pp','crescendo') else '速度是相对于语境的节奏描写，不指定固定音节率。')
     add('extipa',rh,label,z+'标签',en,d)
@@ -190,13 +208,13 @@ add('extipa',un,'⟅n̥ã⟆','可能是 n̥ã（例示）','probably n̥ã',
 for prefix,suffix,z,en,d,ex in [('(',')','无声构音','silent articulation','观察到构音动作，却没有相应可闻语音。',['(ʃ)','(m)']),('⸨','⸩','外来噪声','extraneous noise','把咳嗽等额外声音或未能辨明的片段说明放入双括号。',['⸨2 sylls⸩','⸨2σ⸩','⸨cough⸩'])]:
     add('extipa',un,prefix+suffix,z,en,d,mode='paired-span',prefix=prefix,suffix=suffix,display=prefix+'…'+suffix,usage='包住选区，无选区插入成对括号并把光标留在中间。');examples('extipa',un,ex,z,en,d)
 eo=section('extipa','other','其他声音','保留原表完整组合；现代 Unicode 替代旧 SIL 私用区字符。')
-for c,z,en,d in [('ɹ̺','舌尖 r','apical r','以舌尖为主要构音器官的 r 类近音。'),('ɹ̈','团舌 r','bunched r (molar r)','舌体团起形成的 r 类音色，不能单凭 r 音色推断舌尖卷起。'),('s̻','舌叶清咝音','laminal fricative','舌叶构成主要狭窄，可包括舌尖降低的实现。'),('z̻','舌叶浊咝音','laminal fricative','带声带振动的舌叶咝音，可包括舌尖降低的实现。'),('d𐞞','d 的边擦释放','lateral fricated release','d 的释放具有浊边擦音成分。'),('k𐞜','k 的边擦释放','lateral fricated release','k 的释放具有清软腭边擦音成分。'),('t𐞙','t 的边＋中央释放','lateral and median release','t 释放时中央与舌侧同时出现摩擦。'),('d𐞚','d 的边＋中央释放','lateral and median release','d 释放时中央与舌侧同时出现浊摩擦。'),('t̼͡θ̼','清舌唇塞擦音','voiceless linguolabial affricate','舌唇塞音连续释放为舌唇擦音，连线标示一个组合构音单位。'),('d̼͡ð̼','浊舌唇塞擦音','voiced linguolabial affricate','舌唇塞音连续释放为舌唇浊擦音。'),('𝼃','清舌背软腭塞音','voiceless velodorsal plosive','反向舌背相关的特殊软腭闭塞，用专用扩展字母与普通 k 区分。'),('𝼁','浊舌背软腭塞音','voiced velodorsal plosive','对应特殊舌背软腭闭塞的浊音形式。'),('𝼇','舌背软腭鼻音','velodorsal nasal','相应特殊舌背软腭闭塞伴随鼻腔气流。'),('¡','舌下下齿龈叩击音','sublaminal lower-alveolar percussive','舌下表面与下齿龈区域碰击，区别于普通舌尖齿龈塞音。'),('ǃ¡','带舌下叩击释放的齿龈吸气音','alveolar click with sublaminal percussive release','齿龈吸气音释放结合舌下叩击成分。'),('ↀ͡r̪͆','颊气流齿间颤音','buccal interdental trill (raspberry)','由颊腔气体驱动齿间颤动，原表称 raspberry。颊气流与肺部气流需分辨。'),('tʰ̪͆','双齿送气 t','t with bidental aspiration','t 的送气经过上下齿形成的通道，双齿记号修饰送气成分。'),('*','暂无可用符号的声音','sound with no available symbol','已辨识的特殊声音缺少现成符号时使用星号，并应另附文字解释。不同于空圈所表达的无法辨识。')]:add('extipa',eo,c,z,en,d,example=c not in ('𝼃','𝼁','𝼇','¡','*'))
+for c,z,en,d in [('ɹ̺','舌尖 r','apical r','以舌尖为主要构音器官的 r 类近音。'),('ɹ̈','团舌 r','bunched r (molar r)','舌体团起形成的 r 类音色，不能单凭 r 音色推断舌尖卷起。'),('s̻','舌叶清咝音','voiceless laminal alveolar fricative','舌叶构成主要狭窄，可包括舌尖降低的实现。'),('z̻','舌叶浊咝音','voiced laminal alveolar fricative','带声带振动的舌叶咝音，可包括舌尖降低的实现。'),('d𐞞','d 的边擦释放','d with voiced lateral fricated release','d 的释放具有浊边擦音成分。'),('k𐞜','k 的边擦释放','k with voiceless velar lateral fricated release','k 的释放具有清软腭边擦音成分。'),('t𐞙','t 的边＋中央释放','t with voiceless lateral and median release','t 释放时中央与舌侧同时出现摩擦。'),('d𐞚','d 的边＋中央释放','d with voiced lateral and median release','d 释放时中央与舌侧同时出现浊摩擦。'),('t̼͡θ̼','清舌唇塞擦音','voiceless linguolabial affricate','舌唇塞音连续释放为舌唇擦音，连线标示一个组合构音单位。'),('d̼͡ð̼','浊舌唇塞擦音','voiced linguolabial affricate','舌唇塞音连续释放为舌唇浊擦音。'),('𝼃','清舌背软腭塞音','voiceless velodorsal plosive','软腭向舌背下压或反向接触形成的特殊软腭闭塞（velodorsal），常见于腭裂等临床语音描写，用专用扩展字母与普通 k 区分。'),('𝼁','浊舌背软腭塞音','voiced velodorsal plosive','对应软腭向舌背反向闭塞（velodorsal）的浊音形式，常见于临床语音描写。'),('𝼇','舌背软腭鼻音','velodorsal nasal','相应软腭向舌背反向闭塞（velodorsal）伴随鼻腔气流。'),('¡','舌下下齿龈叩击音','sublaminal lower-alveolar percussive','舌下表面与下齿龈区域碰击，区别于普通舌尖齿龈塞音。'),('ǃ¡','带舌下叩击释放的齿龈吸气音','alveolar click with sublaminal percussive release','齿龈吸气音释放结合舌下叩击成分。'),('ↀ͡r̪͆','颊气流齿间颤音','buccal interdental trill (raspberry)','由颊腔气体驱动齿间颤动，原表称 raspberry。颊气流与肺部气流需分辨。'),('tʰ̪͆','双齿送气 t','t with bidental aspiration','t 的送气经过上下齿形成的通道，双齿记号修饰送气成分。'),('*','暂无可用符号的声音','sound with no available symbol','已辨识的特殊声音缺少现成符号时使用星号，并应另附文字解释。不同于空圈所表达的无法辨识。')]:add('extipa',eo,c,z,en,d,example=c not in ('𝼃','𝼁','𝼇','¡','*'))
 
 # VoQS 2016 revised chart, Figure 2 at journal p169 (2018 issue).
 va=section('voqs','airstream','气流类型','VoQS 描写一段言语的设置；与同形的音段或调符按体系和范围区别。')
 for c,z,en,d in [('ↀ','颊气流','buccal airstream','利用颊部压缩驱动气流。常见于短声音，也能覆盖短语流。'),('↓','肺部吸气言语','pulmonic ingressive speech','言语产生于肺部吸气过程中，气流方向向内。'),('Œ','食管气流','oesophageal airstream','食管内气体释放参与言语发声。字形是大写 OE 连字，在本体系不按元音 œ 解读。'),('Ю','气管–食管言语','tracheo-oesophageal speech','肺气流经气管食管通道参与发声，与单纯食管气流来源不同。')]:add('voqs',va,c,z,en,d+'记号与大括号结合时界定该设置的作用片段。')
 vp=section('voqs','phonation','发声类型','常态浊声、假声、耳语、嘎裂及其组合；糙声、气声与耳语声分别说明。')
-phonations=[('V','常态浊声','modal voice','以常态声带振动为基础的嗓音。是比较其他发声设置时的参照，不代表所有说话人共享一个固定频率。'),('F','假声','falsetto','假声发声设置。通常涉及声带边缘振动和较高音区，但不能仅凭高 F0 判断假声。'),('W','耳语','whisper','无常规周期性声带振动的耳语发声。与仍有声带振动的耳语声区分。'),('C','嘎裂','creak','嘎裂型发声，可具有低频或不规则脉冲。与在常态浊声中叠加嘎裂的 V̰ 区分。'),('Ṿ','耳语声','whispery voice','常态声带振动中带耳语性噪声或相应收缩设置。2016 修订回用下点记号。'),('V̰','嘎裂声','creaky voice','常态浊声带嘎裂特征，以下波浪标记；与一般粗糙或复音分开。'),('V̤','气声','breathy voice','声带振动伴气流漏泄形成的气声，以双下点与耳语声的单下点区分。'),('V!','糙声','harsh voice','在常态发声中加入粗糙性质。感叹号描写音质，不表示响度等级。'),('F̣','耳语假声','whispery falsetto','假声设置带耳语性质；基底 F 与单下点的意义均保留。'),('F̰','嘎裂假声','creaky falsetto','假声与嘎裂特征的组合，是原表列出的混合发声类型。'),('F!','糙假声','harsh falsetto','假声中带粗糙特征，不等同于所有高音。'),('C!','糙嘎裂','harsh creak','嘎裂设置伴粗糙成分，与 C 的单纯嘎裂区分。'),('Ṿ!','糙耳语声','harsh whispery voice','常态浊声同时带耳语与粗糙性质。'),('V̰!','糙嘎裂声','harsh creaky voice','常态浊声同时带嘎裂与粗糙性质。'),('V̰̣','耳语嘎裂声','whispery creaky voice','常态浊声同时带耳语和嘎裂性质；两个下置记号均须保留。'),('V̰̣!','糙耳语嘎裂声','harsh whispery creaky voice','耳语化、嘎裂化和粗糙三个性质的组合。符号允许组合，不意味着任意设置都可独立相加。'),('F̰̣','耳语嘎裂假声','whispery creaky falsetto','假声带耳语和嘎裂性质，保留 F 基底与两个附加符号。'),('F̰̣!','糙耳语嘎裂假声','harsh whispery creaky falsetto','假声、耳语、嘎裂及粗糙性质的原表组合。'),('V͉','弛/松声','slack/lax voice','以弱构音记号标喉部较松弛的发声设置，与响度较轻分开。'),('V͈','挤喉发声/紧声','pressed phonation/tight voice','以强构音记号表示较紧的喉部发声设置。2016 表取代旧的前移／挤压类记法。'),('V‼','室襞性发声','ventricular phonation','室带（假声带）振动作为声源参与发声，两个感叹号构成专门记号。'),('V̬‼','复音','diplophonia','以专用组合标记复音性质，涉及可区分的同时周期性成分；不能据符号直接给出病因。'),('Ṿ‼','耳语室襞性发声','whispery ventricular phonation','室襞性发声同时带耳语性质。下点不可省略为普通室襞性发声。'),('V𐞀','杓状会厌襞性发声','aryepiglottic phonation','杓会厌襞振动参与声源。使用 U+10780 上标小型大写 AA，区别于把全尺寸 Ꜳ 排在 V 后。'),('ꟿ','痉挛性发声障碍','spasmodic dysphonia','原表用于记录痉挛导致的音质波动。该记号本身不区分内收／外展类型，也不标明是否伴震颤，详细观察需另注。'),('И','电子喉发声','electrolarynx phonation','由电子喉提供振动声源。2016 修订将其从气流类型移到发声类型。')]
+phonations=[('V','常态浊声','modal voice','以常态声带振动为基础的嗓音。是比较其他发声设置时的参照，不代表所有说话人共享一个固定频率。'),('F','假声','falsetto','假声发声设置。通常涉及声带边缘振动和较高音区，但不能仅凭高 F0 判断假声。'),('W','耳语','whisper','无常规周期性声带振动的耳语发声。与仍有声带振动的耳语声区分。'),('C','嘎裂','creak','嘎裂型发声，可具有低频或不规则脉冲。与在常态浊声中叠加嘎裂的 V̰ 区分。'),('Ṿ','耳语声','whispery voice','常态声带振动中带耳语性噪声或相应收缩设置。2016 修订回用下点记号。'),('V̰','嘎裂声','creaky voice','常态浊声带嘎裂特征，以下波浪标记；与一般粗糙或复音分开。'),('V̤','气声','breathy voice','声带振动伴气流漏泄形成的气声，以双下点与耳语声的单下点区分。'),('V!','糙声','harsh voice','在常态发声中加入粗糙性质。感叹号描写音质，不表示响度等级。'),('F̣','耳语假声','whispery falsetto','假声设置带耳语性质；基底 F 与单下点的意义均保留。'),('F̰','嘎裂假声','creaky falsetto','假声与嘎裂特征的组合，是原表列出的混合发声类型。'),('F!','糙假声','harsh falsetto','假声中带粗糙特征，不等同于所有高音。'),('C!','糙嘎裂','harsh creak','嘎裂设置伴粗糙成分，与 C 的单纯嘎裂区分。'),('Ṿ!','糙耳语声','harsh whispery voice','常态浊声同时带耳语与粗糙性质。'),('V̰!','糙嘎裂声','harsh creaky voice','常态浊声同时带嘎裂与粗糙性质。'),('V̰̣','耳语嘎裂声','whispery creaky voice','常态浊声同时带耳语和嘎裂性质；两个下置记号均须保留。'),('V̰̣!','糙耳语嘎裂声','harsh whispery creaky voice','耳语化、嘎裂化和粗糙三个性质的组合。符号允许组合，不意味着任意设置都可独立相加。'),('F̰̣','耳语嘎裂假声','whispery creaky falsetto','假声带耳语和嘎裂性质，保留 F 基底与两个附加符号。'),('F̰̣!','糙耳语嘎裂假声','harsh whispery creaky falsetto','假声、耳语、嘎裂及粗糙性质的原表组合。'),('V͉','弛/松声','slack/lax voice','以弱构音记号标喉部较松弛的发声设置，与响度较轻分开。'),('V͈','挤喉发声/紧声','pressed phonation/tight voice','以强构音记号表示声门与喉部较紧的持续发声设置（pressed phonation / 紧声），不同于非肺部外向气流机制的喷音（挤喉音）。2016 表取代旧的前移／挤压类记法。'),('V‼','室襞性发声','ventricular phonation','室带（假声带）振动作为声源参与发声，两个感叹号构成专门记号。'),('V̬‼','复音','diplophonia','以专用组合标记复音性质，涉及可区分的同时周期性成分；不能据符号直接给出病因。'),('Ṿ‼','耳语室襞性发声','whispery ventricular phonation','室襞性发声同时带耳语性质。下点不可省略为普通室襞性发声。'),('V𐞀','杓状会厌襞性发声','aryepiglottic phonation','杓会厌襞振动参与声源。使用 U+10780 上标小型大写 AA，区别于把全尺寸 Ꜳ 排在 V 后。'),('ꟿ','痉挛性发声障碍','spasmodic dysphonia','原表用于记录痉挛导致的音质波动。该记号本身不区分内收／外展类型，也不标明是否伴震颤，详细观察需另注。'),('И','电子喉发声','electrolarynx phonation','由电子喉提供振动声源。2016 修订将其从气流类型移到发声类型。')]
 for c,z,en,d in phonations:add('voqs',vp,c,z,en,d,usage='可单独输入，也可用下方带标签大括号模板包住受影响片段。程度数字 1–3 可表达相对强弱。',contrast='VoQS 面向持续音质设置；临床诊断与具体声源机制仍须独立证据，组合记号不预设所有设置都兼容。')
 vl=section('voqs','larynx','喉位高度')
 for c,z,en,d in [('L̝','喉位偏高声','raised-larynx voice','相对中性参照喉位偏高声。喉位可以与发声、喉上设置组合，但与咽部紧缩存在相互制约。'),('L̞','喉位偏低声','lowered-larynx voice','相对中性参照喉位偏低声。不能仅根据音高变低就断言喉位偏低声。')]:add('voqs',vl,c,z,en,d)
@@ -216,39 +234,214 @@ add('voqs',tools,'{3V! ˈvɛɹi ˈhɑ˞ʃ ˈvɔɪs 3V!}','强糙声（原表例�
 add('voqs',tools,'[ˈnɔ˞məl ˈvɔɪs {3V! ˈvɛɹi ˈhɑ˞ʃ ˈvɔɪs 3V!} {L̝ 1V! ˈlɛs ˈhɑ˞ʃ ˈvɔɪs wɪð ˈɹeɪzd ˈlæɹɪŋks 1V! L̝}]','音质范围（原表完整例句）','complete labelled-brace example','原表底部例句先给常态浊声，再给较强糙声，最后组合升喉位和较弱糙声。不同维度可以组合，实际生理兼容性需依据材料。',example=True,display='[ˈnɔ˞məl …{3V!…}{L̝ 1V!…}]',usage='按钮显示紧凑预览。点击输入原表底部完整例句，包含方括号、重音和两个完整的带标签范围。')
 
 
-# M17 2026-10-03: independently composed combinations from the user's visual
-# inventory. The official pulmonic matrix is retained without new grey cells.
-combo=section('ipa','combinations','辅音补充组合','按发音方式组织的输入示例；组合音标不作为 IPA 官方新增基本字母计数。')
+# M17: complete Figure 1 consonant combinations (137 entries), replacing legacy
+# tie-bar affricates and keeping standard forms searchable in aliases.
+combo=section('ipa','combinations','辅音补充组合','按发音方式组织的输入示例；组合音标与非官方扩展字母不作为 IPA 官方新增基本字母计数。')
 combo['groups']=[]
 combination_rows=[
- ('送气与部位细分','保留清浊、送气和前后位置的区别。',[
-  ('pʰ','双唇送气塞音'),('t̪ʰ','齿送气塞音'),('t̪','清齿塞音'),('d̪','浊齿塞音'),('t̠ʰ','龈后送气塞音'),('t̠','清龈后塞音'),('d̠','浊龈后塞音'),('ʈʰ','卷舌送气塞音'),('t̠ʲ','腭化龈后清塞音'),('d̠ʲ','腭化龈后浊塞音'),('cʰ','硬腭送气塞音'),('kʰ','软腭送气塞音'),('qʰ','小舌送气塞音')]),
- ('清鼻音与鼻音部位','上置清化圈避开下伸笔画；清化和构音部位分别标记。',[
-  ('m̥','清双唇鼻音'),('ɱ̊','清唇齿鼻音'),('n̪̊','清齿鼻音'),('n̪','齿鼻音'),('n̠̊','清龈后鼻音'),('n̠','龈后鼻音'),('ɳ̊','清卷舌鼻音'),('n̠̊ʲ','清腭化龈后鼻音'),('n̠ʲ','腭化龈后鼻音'),('ɲ̊','清硬腭鼻音'),('ɴ̥','清小舌鼻音')]),
- ('颤音与闪音','清化圈标记无声带振动；位置变化须与具体材料核对。',[
-  ('ʙ̥','清双唇颤音'),('r̪̊','清齿颤音'),('r̪','齿颤音'),('r̥','清齿龈颤音'),('r̠̊','清龈后颤音'),('r̠','龈后颤音'),('ʀ̥','清小舌颤音'),('ⱱ̟','前移唇齿闪音'),('ɾ̥','清齿龈闪音'),('ɽ̊','清卷舌闪音')]),
- ('擦音的部位细分','以齿化、后移等附加号细化基本擦音。',[
-  ('s̪','齿化清咝擦音'),('z̪','齿化浊咝擦音'),('s̠','后移清咝擦音'),('z̠','后移浊咝擦音'),('ɬ̪','齿化清边擦音'),('ɮ̪','齿化浊边擦音'),('ɬ̠','龈后清边擦音'),('ɮ̠','龈后浊边擦音')]),
- ('近音与边近音','降低号表示比擦音更开放；不预设固定的开口程度。',[
-  ('β̞','双唇近音'),('ð̞','齿近音'),('ɹ̼','舌唇近音'),('ɹ̪','齿近音（r型）'),('ɹ̥','清齿龈近音'),('ɻ̊','清卷舌近音'),('j̊','清硬腭近音'),('ɣ̞','软腭近音（降低）'),('ʁ̞','小舌近音'),('ʕ̞','咽近音'),('l̪','齿边近音'),('l̠','龈后边近音')]),
- ('塞擦音 · 双唇至齿龈','上连音线把闭塞与摩擦释放关联为一个组合单位。',[
-  ('p͡ɸ','清双唇塞擦音'),('b͡β','浊双唇塞擦音'),('p̪͡f','清唇齿塞擦音'),('b̪͡v','浊唇齿塞擦音'),('t̪͡s̪','清齿咝塞擦音'),('d̪͡z̪','浊齿咝塞擦音'),('t̪͡θ','清齿非咝塞擦音'),('d̪͡ð','浊齿非咝塞擦音'),('t͡s','清齿龈塞擦音'),('d͡z','浊齿龈塞擦音')]),
- ('塞擦音 · 龈后至会厌','符号描述闭塞和释放；实际发音可有协同构音。',[
-  ('t̠͡s̠','后移清齿龈塞擦音'),('d̠͡z̠','后移浊齿龈塞擦音'),('t͡ʃ','清龈后塞擦音'),('d͡ʒ','浊龈后塞擦音'),('ʈ͡ʂ','清卷舌塞擦音'),('ɖ͡ʐ','浊卷舌塞擦音'),('t͡ɕ','清龈腭塞擦音'),('d͡ʑ','浊龈腭塞擦音'),('c͡ç','清硬腭塞擦音'),('ɟ͡ʝ','浊硬腭塞擦音'),('k͡x','清软腭塞擦音'),('ɡ͡ɣ','浊软腭塞擦音'),('q͡χ','清小舌塞擦音'),('ɢ͡ʁ','浊小舌塞擦音'),('ʡ͡ħ','会厌闭塞与清咽摩擦释放'),('ʡ͡ʕ','会厌闭塞与浊咽摩擦释放')]),
- ('边塞擦音与清内爆音','边音释放与清化内爆音是不同的组合维度。',[
-  ('t͡ɬ','清齿龈边塞擦音'),('d͡ɮ','浊齿龈边塞擦音'),('ɓ̥','清双唇内爆音'),('ɗ̥','清齿龈内爆音'),('ʄ̊','清硬腭内爆音'),('ɠ̊','清软腭内爆音'),('ʛ̥','清小舌内爆音')]),
- ('挤喉音 · 擦音与塞擦音','使用 U+02BC 挤喉记号；与送气和普通引号区别。',[
-  ('fʼ','唇齿挤喉擦音'),('θʼ','齿挤喉擦音'),('t̪͡θʼ','齿挤喉塞擦音'),('rʼ','齿龈挤喉颤音'),('t͡sʼ','齿龈挤喉塞擦音'),('t͡ɬʼ','齿龈边挤喉塞擦音'),('ʃʼ','龈后挤喉擦音'),('t͡ʃʼ','龈后挤喉塞擦音'),('ʈʼ','卷舌挤喉塞音'),('ʂʼ','卷舌挤喉擦音'),('ʈ͡ʂʼ','卷舌挤喉塞擦音'),('t͡ɕʼ','龈腭挤喉塞擦音'),('cʼ','硬腭挤喉塞音'),('çʼ','硬腭挤喉擦音'),('c͡çʼ','硬腭挤喉塞擦音'),('xʼ','软腭挤喉擦音'),('k͡xʼ','软腭挤喉塞擦音'),('qʼ','小舌挤喉塞音'),('χʼ','小舌挤喉擦音'),('q͡χʼ','小舌挤喉塞擦音')]),
+ ('送气与部位细分','保留清浊、送气和前后位置的区别；含唇齿、齿唇、舌唇及汉学龈-腭扩展字母。',[
+  ('pʰ','清双唇送气塞音','voiceless aspirated bilabial plosive',[]),
+  ('p̪','清唇齿塞音','voiceless labiodental plosive',[]),
+  ('b̪','浊唇齿塞音','voiced labiodental plosive',[]),
+  ('p͆','清齿唇塞音','voiceless dentolabial plosive',[]),
+  ('b͆','浊齿唇塞音','voiced dentolabial plosive',[]),
+  ('t̼','清舌唇塞音','voiceless linguolabial plosive',[]),
+  ('d̼','浊舌唇塞音','voiced linguolabial plosive',[]),
+  ('t̪ʰ','清齿送气塞音','voiceless aspirated dental plosive',[]),
+  ('t̪','清齿塞音','voiceless dental plosive',[]),
+  ('d̪','浊齿塞音','voiced dental plosive',[]),
+  ('tʰ','清齿龈送气塞音','voiceless aspirated alveolar plosive',[]),
+  ('t̠ʰ','清龈后送气塞音','voiceless aspirated postalveolar plosive',[]),
+  ('t̠','清龈后塞音','voiceless postalveolar plosive',[]),
+  ('d̠','浊龈后塞音','voiced postalveolar plosive',[]),
+  ('ʈʰ','清卷舌送气塞音','voiceless aspirated retroflex plosive',[]),
+  ('ȶʰ','清龈-腭送气塞音','voiceless aspirated alveolo-palatal plosive',['t̠ʲʰ','c̟ʰ']),
+  ('ȶ','清龈-腭塞音','voiceless alveolo-palatal plosive',['t̠ʲ','c̟']),
+  ('ȡ','浊龈-腭塞音','voiced alveolo-palatal plosive',['d̠ʲ','ɟ̟']),
+  ('cʰ','清硬腭送气塞音','voiceless aspirated palatal plosive',[]),
+  ('kʰ','清软腭送气塞音','voiceless aspirated velar plosive',[]),
+  ('qʰ','清小舌送气塞音','voiceless aspirated uvular plosive',[])]),
+ ('清鼻音与鼻音部位','清化和构音部位分别标记；避开下伸笔画或下置附加符时清化圈置上。',[
+  ('m̥','清双唇鼻音','voiceless bilabial nasal',[]),
+  ('ɱ̊','清唇齿鼻音','voiceless labiodental nasal',[]),
+  ('m̥͆','清齿唇鼻音','voiceless dentolabial nasal',['m̥͆']),
+  ('m͆','浊齿唇鼻音','voiced dentolabial nasal',[]),
+  ('n̼̊','清舌唇鼻音','voiceless linguolabial nasal',[]),
+  ('n̼','浊舌唇鼻音','voiced linguolabial nasal',[]),
+  ('n̪̊','清齿鼻音','voiceless dental nasal',[]),
+  ('n̪','浊齿鼻音','voiced dental nasal',[]),
+  ('n̊','清齿龈鼻音','voiceless alveolar nasal',['n̥']),
+  ('n̠̊','清龈后鼻音','voiceless postalveolar nasal',[]),
+  ('n̠','浊龈后鼻音','voiced postalveolar nasal',[]),
+  ('ɳ̊','清卷舌鼻音','voiceless retroflex nasal',[]),
+  ('ȵ̊','清龈-腭鼻音','voiceless alveolo-palatal nasal',['n̠̊ʲ','ɲ̟̊']),
+  ('ȵ','浊龈-腭鼻音','voiced alveolo-palatal nasal',['n̠ʲ','ɲ̟']),
+  ('ɲ̊','清硬腭鼻音','voiceless palatal nasal',[]),
+  ('ŋ̊','清软腭鼻音','voiceless velar nasal',[]),
+  ('ɴ̥','清小舌鼻音','voiceless uvular nasal',[])]),
+ ('颤音与闪音','清化圈标记无声带振动；借用超短音符标记小舌与会厌单次拍音或闪音。',[
+  ('ʙ̥','清双唇颤音','voiceless bilabial trill',[]),
+  ('r̼̊','清舌唇颤音','voiceless linguolabial trill',[]),
+  ('r̼','浊舌唇颤音','voiced linguolabial trill',[]),
+  ('r̪̊','清齿颤音','voiceless dental trill',[]),
+  ('r̪','浊齿颤音','voiced dental trill',[]),
+  ('r̊','清齿龈颤音','voiceless alveolar trill',['r̥']),
+  ('r̠̊','清龈后颤音','voiceless postalveolar trill',[]),
+  ('r̠','浊龈后颤音','voiced postalveolar trill',[]),
+  ('ʀ̥','清小舌颤音','voiceless uvular trill',[]),
+  ('ⱱ̟','浊双唇拍音或闪音','voiced bilabial flap (advanced labiodental notation)',['前移唇齿闪音']),
+  ('ɾ̥','清齿龈闪音','voiceless alveolar tap or flap',[]),
+  ('ɽ̊','清卷舌闪音','voiceless retroflex flap',[]),
+  ('ʀ̆','浊小舌拍音或闪音','voiced uvular tap or flap',[]),
+  ('ʢ̆','浊会厌拍音或闪音','voiced epiglottal tap or flap',[])]),
+ ('擦音的部位细分','以齿唇、舌唇、齿化、后移等附加号细化擦音与边擦音。',[
+  ('f͆','清齿唇擦音','voiceless dentolabial fricative',[]),
+  ('v͆','浊齿唇擦音','voiced dentolabial fricative',[]),
+  ('θ̼','清舌唇擦音','voiceless linguolabial fricative',[]),
+  ('ð̼','浊舌唇擦音','voiced linguolabial fricative',[]),
+  ('s̪','齿化清咝擦音','voiceless dental sibilant fricative',[]),
+  ('z̪','齿化浊咝擦音','voiced dental sibilant fricative',[]),
+  ('s̠','清龈后咝擦音','voiceless retracted alveolar sibilant fricative',[]),
+  ('z̠','浊龈后咝擦音','voiced retracted alveolar sibilant fricative',[]),
+  ('ɬ̼','清舌唇边擦音','voiceless linguolabial lateral fricative',[]),
+  ('ɮ̼','浊舌唇边擦音','voiced linguolabial lateral fricative',[]),
+  ('ɬ̪','齿化清边擦音','voiceless dental lateral fricative',[]),
+  ('ɮ̪','齿化浊边擦音','voiced dental lateral fricative',[]),
+  ('ɬ̠','龈后清边擦音','voiceless postalveolar lateral fricative',[]),
+  ('ɮ̠','龈后浊边擦音','voiced postalveolar lateral fricative',[])]),
+ ('近音与边近音','降低号表示比对应擦音更开放的近音构音；边近音标出舌唇、齿与龈后部位。',[
+  ('β̞','浊双唇近音','voiced bilabial approximant',[]),
+  ('ɹ̼','浊舌唇近音','voiced linguolabial approximant',[]),
+  ('ð̞','浊齿近音','voiced dental approximant',[]),
+  ('ɹ̥','清齿龈近音','voiceless alveolar approximant',[]),
+  ('ɻ̊','清卷舌近音','voiceless retroflex approximant',[]),
+  ('ʝ̞','浊硬腭近音（降级擦音记法）','voiced palatal approximant (lowered fricative notation)',[]),
+  ('ɣ̞','浊软腭近音','voiced velar approximant (lowered fricative notation)',[]),
+  ('ʁ̞','浊小舌近音','voiced uvular approximant',[]),
+  ('ʕ̞','浊咽近音','voiced pharyngeal approximant',[]),
+  ('l̼','浊舌唇边近音','voiced linguolabial lateral approximant',[]),
+  ('l̪','浊齿边近音','voiced dental lateral approximant',[]),
+  ('l̠','浊龈后边近音','voiced postalveolar lateral approximant',[])]),
+ ('塞擦音 · 双唇至齿龈','依图面采用无连音线连写；带连音线标准形式留作检索别名。',[
+  ('pɸ','清双唇塞擦音','voiceless bilabial affricate',['p͡ɸ']),
+  ('bβ','浊双唇塞擦音','voiced bilabial affricate',['b͡β']),
+  ('p̪f','清唇齿塞擦音','voiceless labiodental affricate',['p̪͡f']),
+  ('b̪v','浊唇齿塞擦音','voiced labiodental affricate',['b̪͡v']),
+  ('p͆f͆','清齿唇塞擦音','voiceless dentolabial affricate',['p͆͡f͆']),
+  ('b͆v͆','浊齿唇塞擦音','voiced dentolabial affricate',['b͆͡v͆']),
+  ('t̼θ̼','清舌唇塞擦音','voiceless linguolabial affricate',['t̼͡θ̼']),
+  ('d̼ð̼','浊舌唇塞擦音','voiced linguolabial affricate',['d̼͡ð̼']),
+  ('t̪s̪','清齿咝塞擦音','voiceless dental sibilant affricate',['t̪͡s̪']),
+  ('d̪z̪','浊齿咝塞擦音','voiced dental sibilant affricate',['d̪͡z̪']),
+  ('t̪θ','清齿非咝塞擦音','voiceless dental non-sibilant affricate',['t̪͡θ']),
+  ('d̪ð','浊齿非咝塞擦音','voiced dental non-sibilant affricate',['d̪͡ð']),
+  ('ts','清齿龈塞擦音','voiceless alveolar affricate',['t͡s']),
+  ('dz','浊齿龈塞擦音','voiced alveolar affricate',['d͡z'])]),
+ ('塞擦音 · 龈后至会厌','符号描述闭塞和摩擦释放；无连音线连写与标准连音线均可检索。',[
+  ('t̠s̠','清后移齿龈塞擦音','voiceless retracted alveolar affricate',['t̠͡s̠']),
+  ('d̠z̠','浊后移齿龈塞擦音','voiced retracted alveolar affricate',['d̠͡z̠']),
+  ('tʃ','清龈后塞擦音','voiceless postalveolar affricate',['t͡ʃ']),
+  ('dʒ','浊龈后塞擦音','voiced postalveolar affricate',['d͡ʒ']),
+  ('ʈʂ','清卷舌塞擦音','voiceless retroflex affricate',['ʈ͡ʂ']),
+  ('ɖʐ','浊卷舌塞擦音','voiced retroflex affricate',['ɖ͡ʐ']),
+  ('ȶɕ','清龈腭塞擦音','voiceless alveolo-palatal affricate',['tɕ','t͡ɕ']),
+  ('ȡʑ','浊龈腭塞擦音','voiced alveolo-palatal affricate',['dʑ','d͡ʑ']),
+  ('cç','清硬腭塞擦音','voiceless palatal affricate',['c͡ç']),
+  ('ɟʝ','浊硬腭塞擦音','voiced palatal affricate',['ɟ͡ʝ']),
+  ('kx','清软腭塞擦音','voiceless velar affricate',['k͡x']),
+  ('ɡɣ','浊软腭塞擦音','voiced velar affricate',['ɡ͡ɣ']),
+  ('qχ','清小舌塞擦音','voiceless uvular affricate',['q͡χ']),
+  ('ɢʁ','浊小舌塞擦音','voiced uvular affricate',['ɢ͡ʁ']),
+  ('ʡħ','清会厌咽塞擦音','voiceless epiglottal-pharyngeal affricate',['ʡ͡ħ']),
+  ('ʡʕ','浊会厌咽塞擦音','voiced epiglottal-pharyngeal affricate',['ʡ͡ʕ'])]),
+ ('边塞擦音与内爆音','边音释放与清化／非官方卷舌内爆音；清化圈依扩展表置于下方。',[
+  ('tɬ','清齿龈边塞擦音','voiceless alveolar lateral affricate',['t͡ɬ']),
+  ('dɮ','浊齿龈边塞擦音','voiced alveolar lateral affricate',['d͡ɮ']),
+  ('ɓ̥','清双唇内爆音','voiceless bilabial implosive',[]),
+  ('ɗ̥','清齿龈内爆音','voiceless alveolar implosive',[]),
+  ('ᶑ̥','清卷舌内爆音','voiceless retroflex implosive',['ᶑ̊','ɗ̠̊']),
+  ('ᶑ','浊卷舌内爆音','voiced retroflex implosive',['ɗ̠']),
+  ('ʄ̥','清硬腭内爆音','voiceless palatal implosive',['ʄ̊']),
+  ('ɠ̥','清软腭内爆音','voiceless velar implosive',['ɠ̊']),
+  ('ʛ̥','清小舌内爆音','voiceless uvular implosive',[])]),
+ ('挤喉音 · 擦音与塞擦音','使用 U+02BC 喷音记号；与送气和普通引号区别。',[
+  ('fʼ','唇齿挤喉擦音','labiodental ejective fricative',[]),
+  ('θʼ','齿挤喉擦音','dental ejective fricative',[]),
+  ('t̪θʼ','齿挤喉塞擦音','dental ejective affricate',['t̪͡θʼ']),
+  ('rʼ','齿龈挤喉颤音','alveolar ejective trill',[]),
+  ('tsʼ','齿龈挤喉塞擦音','alveolar ejective affricate',['t͡sʼ']),
+  ('tɬʼ','齿龈边挤喉塞擦音','alveolar lateral ejective affricate',['t͡ɬʼ']),
+  ('ʃʼ','龈后挤喉擦音','postalveolar ejective fricative',[]),
+  ('tʃʼ','龈后挤喉塞擦音','postalveolar ejective affricate',['t͡ʃʼ']),
+  ('ʈʼ','卷舌挤喉塞音','retroflex ejective plosive',[]),
+  ('ʂʼ','卷舌挤喉擦音','retroflex ejective fricative',[]),
+  ('ʈʂʼ','卷舌挤喉塞擦音','retroflex ejective affricate',['ʈ͡ʂʼ']),
+  ('ȶɕʼ','龈腭挤喉塞擦音','alveolo-palatal ejective affricate',['tɕʼ','t͡ɕʼ']),
+  ('cʼ','硬腭挤喉塞音','palatal ejective plosive',[]),
+  ('çʼ','硬腭挤喉擦音','palatal ejective fricative',[]),
+  ('cçʼ','硬腭挤喉塞擦音','palatal ejective affricate',['c͡çʼ']),
+  ('xʼ','软腭挤喉擦音','velar ejective fricative',[]),
+  ('kxʼ','软腭挤喉塞擦音','velar ejective affricate',['k͡xʼ']),
+  ('qʼ','小舌挤喉塞音','uvular ejective plosive',[]),
+  ('χʼ','小舌挤喉擦音','uvular ejective fricative',[]),
+  ('qχʼ','小舌挤喉塞擦音','uvular ejective affricate',['q͡χʼ'])]),
 ]
+RING_BELOW_DESCENDER_BASES=set('ɱɳɲɽɻŋ')
+SINOLOGIST_CORONALS={'ȶʰ','ȶ','ȡ','ȵ̊','ȵ','ȶɕ','ȡʑ','ȶɕʼ'}
 for label,hint,values in combination_rows:
     ids=[]
-    for value,name in values:
-        ident=add('ipa',combo,value,name,'combined transcription: '+value,
-            name+'。'+''.join(explain for mark,explain in [('ʰ','上标h标记辅音释放后的送气。'),('̪','下桥标记齿部构音。'),('̠','后移号细化构音位置。'),('ʲ','上标j标记腭化。'),('̥','下置清化圈标记无声带振动。'),('̊','上置清化圈标记无声带振动，并避开下伸笔画。'),('̟','前移号细化构音位置。'),('̞','降低号表示比基底擦音更开放的构音。'),('̼','舌唇号标记舌与上唇的构音。'),('͡','连音线将闭塞和摩擦或边音释放关联为一个构音单位。'),('ʼ','挤喉号标记喉部外向气流机制。')] if mark in value)+'这是组合输入示例，未作为官方新增基本字母计数。',
-            example=True,usage='点击输入整个组合。可在编辑框继续修改各基底或附加记号；连音线和标记顺序原样保存。',
-            contrast='截图中的组合范围用于选择条目，具体记法按 IPA 构音和附加符号原则重写；不复制截图的美术布局，也不据此宣称某种组合在所有语言中成立。',
+    for value,name,en_name,extra_aliases in values:
+        notes=[name+'。']
+        if value in ('p̪','b̪','p̪f','b̪v'):
+            notes.append('下桥 ̪（U+032A）置于双唇字母下，依扩展习惯标记唇齿构音（下唇与上齿），不表示舌与齿的齿部构音。')
+        elif '̪' in value:
+            notes.append('下桥 ̪（U+032A）标记舌与牙齿的齿部构音。')
+        if '͆' in value:
+            notes.append('上置反齿桥 ͆（U+0346）标记上唇与下齿接触或接近的齿唇构音。')
+        if '̼' in value:
+            notes.append('下置海鸥符 ̼（U+033C）标记舌尖或舌叶与上唇接触或接近的舌唇构音。')
+        if 'ʰ' in value:
+            notes.append('上标 h 标记辅音释放后的送气。')
+        if '̠' in value:
+            notes.append('后移号 ̠ 细化构音位置向后偏移。')
+        if '̟' in value and value!='ⱱ̟':
+            notes.append('前移号 ̟ 细化构音位置向前偏移。')
+        if '̥' in value:
+            notes.append('下置清化圈 ̥（U+0325）标记无声带振动'+('，依扩展表内爆音行统一体例置于字母下方。' if value in ('ᶑ̥','ʄ̥','ɠ̥') else '。'))
+        if '̊' in value:
+            if value[0] in RING_BELOW_DESCENDER_BASES:
+                notes.append('上置清化圈 ̊（U+030A）标记无声带振动，并避开下伸笔画。')
+            elif any(m in value for m in ('̼','̪','̠')):
+                notes.append('上置清化圈 ̊（U+030A）标记无声带振动，以避开下置附加符号。')
+            else:
+                notes.append('上置清化圈 ̊（U+030A）标记无声带振动（依扩展表置于字母上方，常规转写亦见下置清化圈）。')
+        if '̞' in value:
+            notes.append('下置降低符 ̞（U+031E）表示比对应擦音更开放、不以强摩擦为主的近音构音。')
+        if value=='ⱱ̟':
+            notes=['浊双唇拍音或闪音。借用唇齿拍音或闪音字母 ⱱ 加前移符 ̟ 构成的权宜组合记法（非官方独立字母），表示下唇拍击上唇的双唇闪音。']
+        elif value in ('ʀ̆','ʢ̆'):
+            notes=[name+'。借用超短音附加符 ̆（U+0306）置于颤音字母上，表示单次接触的拍音或闪音（不同于独立闪音字母 ⱱ ɾ ɽ）。']
+        elif value in ('ᶑ̥','ᶑ'):
+            notes.append('ᶑ（U+1D91）为非 IPA 官方基本字母，常用于非洲及南亚语言中的卷舌内爆音描写；标准 IPA 可写作带语境说明的 ɖ 或后移齿龈内爆音 ɗ̠。')
+        if value in SINOLOGIST_CORONALS:
+            notes.append('ȶ（U+0236）、ȡ（U+0221）、ȵ（U+0235）为非 IPA 官方扩展字母，常见于汉藏语及东亚方言学的龈-腭（舌面前）音描写；标准 IPA 可用 t̠ʲ/c̟、d̠ʲ/ɟ̟、n̠ʲ/ɲ̟ 或 tɕ/dʑ 替代。')
+        if label.startswith('塞擦音') or value in ('tɬ','dɮ'):
+            notes.append('阻塞除阻后直接过渡到擦音释放，依本表不带连音线记为连续组合；需要标示单一音段边界时可另加连音线 ͡。')
+        if 'ʼ' in value:
+            notes.append('喷音记号 ʼ（U+02BC）标记喉部上升压缩口腔气体的外向喉气流机制。')
+        notes.append('这是组合或扩展输入示例，不作为 IPA 官方新增基本字母计数。')
+        contrast_note='此类条目用于补充辅音矩阵与检索输入；实际音位地位与发音实现需结合具体语言材料核对。'
+        if value in SINOLOGIST_CORONALS:
+            contrast_note='非 IPA 官方字母，与标准 IPA 写法（如 t̠ʲ/d̠ʲ/n̠ʲ 或 tɕ/dʑ）对应关系已在说明中给出；请勿混作官方 2005/2026 IPA 基本字母计数。'
+        elif value in ('ᶑ̥','ᶑ','ⱱ̟','ʀ̆','ʢ̆'):
+            contrast_note='非官方独立基本字母或借用附加符构成的组合记法，使用时须注意与官方 IPA 字母的对应关系。'
+        ident=add('ipa',combo,value,name,en_name,''.join(notes),
+            example=True,usage='点击输入整个序列。可在编辑框继续修改各基底或附加记号；码位按本条所列保存。',
+            contrast=contrast_note,
             locator='组合规则：Diacritics / tie bars / Consonants (non-pulmonic)')
         ENTRIES[-1]['notationStatus']='combination'
+        if extra_aliases:
+            ENTRIES[-1]['aliases']=sorted(set(ENTRIES[-1]['aliases']+extra_aliases))
         ids.append(ident)
     combo['groups'].append({'label':label,'hint':hint,'ids':ids})
 
@@ -256,7 +449,7 @@ for label,hint,values in combination_rows:
 # the 2025 chart; older outward airflow is explicitly separated below.
 extra=section('extipa','articulatory','构音部位 · 独立附加号','补出辅音表中使用的构音部位标记；中文参考吕佳、江荻（2013）表5和表8。')
 for value,zh,en,meaning,ex in [
- ('͆','齿唇','dentolabial','上齿接触下唇的齿唇构音；与通常以下唇作为活动器官的唇齿音区分。',['p͆','b͆']),
+ ('͆','齿唇','dentolabial','上唇与下齿接触或接近的齿唇构音，区别于下唇与上齿形成的唇齿构音。',['p͆','b͆']),
  ('̪͆','齿间／双齿','interdental / bidental','上、下齿相关的构音标记。音值依基底和具体构音说明区分，不能把齿间舌音与纯双齿气流混为同一音。',['n̪͆','h̪͆']),
  ('͇','齿龈','alveolar','将主要构音位置标在齿龈区域。用于细化唇音或齿音时需说明活动器官。',['t͇','θ͇']),
  ('̼','舌唇','linguolabial','舌与上唇接触或接近；以舌唇部位细化基底音。',['t̼','d̼'])]:
@@ -267,8 +460,13 @@ for value,zh,en,meaning,ex in [
 # Sequences visible in the screenshot involving extIPA dentolabial/linguolabial
 # bases belong here, with the current extIPA consonants as their source.
 extcomb=section('extipa','combinations','补充构音组合','完整组合示例；基础字母与附加号可在其他分区分别输入。')
-for value,zh in [('p͆͡f͆','清齿唇塞擦音'),('b͆͡v͆','浊齿唇塞擦音'),('r̼̊','清舌唇颤音'),('m̥͆','清齿唇鼻音')]:
-    add('extipa',extcomb,value,zh,'combined transcription: '+value,zh+'。以当前 extIPA 构音部位标记结合清化或 IPA 连音线构成输入示例。',example=True,locator='Consonants / dentolabial, linguolabial；组合规则')
+for value,zh,en in [
+ ('p͆͡f͆','清齿唇塞擦音','voiceless dentolabial affricate (combination example)'),
+ ('b͆͡v͆','浊齿唇塞擦音','voiced dentolabial affricate (combination example)'),
+ ('r̼̊','清舌唇颤音','voiceless linguolabial trill (combination example)'),
+ ('m̥͆','清齿唇鼻音','voiceless dentolabial nasal (combination example)'),
+]:
+    add('extipa',extcomb,value,zh,en,zh+'。以当前 extIPA 构音部位标记结合清化或 IPA 连音线构成输入示例。',example=True,locator='Consonants / dentolabial, linguolabial；组合规则')
     ENTRIES[-1]['notationStatus']='combination'
 hist=section('extipa','historical','旧版记号 · 2002版文献','用于阅读旧资料，不混入现行2025基本表。')
 for value,zh in [('↑','外呼气流'),('t↑','外呼气流（示例）')]:

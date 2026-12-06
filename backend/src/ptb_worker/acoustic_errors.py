@@ -51,9 +51,11 @@ def public_error(error):
                     'export_text_limit','export_column_limit','sqlite_pair_budget_exceeded',
                     'output_bytes_exceeded','output_budget_exceeded'):return 'analysis_output_limit'
         return 'analysis_resource_limit'
-    code=getattr(error,'code',None)
-    return code if code in {'cancelled','input_unavailable','quota_exceeded','disk_space_low',
-        'storage_write_failed','output_count_exceeded','stale_worker'} else 'execution_failed'
+    code = getattr(error, 'code', None)
+    if code in ACOUSTIC_ERRORS:
+        return code
+    return code if code in {'cancelled', 'input_unavailable', 'quota_exceeded', 'disk_space_low',
+        'storage_write_failed', 'output_count_exceeded', 'stale_worker'} else 'execution_failed'
 
 # M06 fixed child/domain errors; paths and exception text are not exposed.
 ACOUSTIC_ERRORS |= {'m06_invalid_f0_method','m06_reaper_unavailable','m06_reaper_failed'}
@@ -64,7 +66,17 @@ from .m07_errors import ERRORS as M07_ERRORS
 ACOUSTIC_ERRORS |= M07_ERRORS
 
 ACOUSTIC_ERRORS |= {"m01_duration_limit","m01_invalid_source","m01_channel_invalid","m01_egg_filter_range","m01_frame_budget", "m01_output_budget","m01_invalid_output","m01_column_changed","m01_time_order","m01_runtime_not_admitted","m01_process_failed"}
-ACOUSTIC_ERRORS |= {'m09_vocoder_missing','m09_vocoder_invalid','m09_vocoder_failed',
-                    'm09_gpu_unavailable','m09_python_changed',
-                    'm09_vocoder_input_invalid','m09_vocoder_output_invalid',
-                    'm09_parameter_model_invalid','m09_prediction_out_of_range'}
+ACOUSTIC_ERRORS |= {
+    'm09_vocoder_missing',
+    'm09_vocoder_invalid',
+    'm09_vocoder_failed',
+    'm09_gpu_unavailable',
+    'm09_python_changed',
+    'm09_shared_runtime_missing',
+    'm09_shared_model_not_published',
+    'm09_vocoder_input_invalid',
+    'm09_vocoder_output_invalid',
+    'm09_parameter_model_invalid',
+    'm09_parameter_download_failed',
+    'm09_prediction_out_of_range',
+}

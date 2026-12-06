@@ -1,0 +1,6 @@
+/* Use the actual available pane width, including the user's page scale. */
+@container module (max-width:1000px){.annotation-layout{grid-template-columns:var(--panel-left,300px) minmax(350px,1fr)}.annotation-layout.collapsed{grid-template-columns:1fr}.annotation-settings{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px}.annotation-settings h2,.annotation-settings hr{grid-column:1/-1}.annotation-settings hr{width:100%}}
+@container module (max-width:720px){.annotation-layout,.annotation-layout.collapsed{display:flex;flex-direction:column}.annotation-files,.annotation-settings,.annotation-editor{width:100%}.annotation-file-list{max-height:160px}.annotation-settings{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container module (max-width:440px){.annotation-settings{display:flex}.label-editor label{width:100%}.label-editor input{width:130px}}
+.annotation-layout.settings-collapsed{grid-template-columns:var(--panel-left,300px) minmax(350px,1fr)}
+.annotation-layout.collapsed.settings-collapsed{grid-template-columns:minmax(350px,1fr)}

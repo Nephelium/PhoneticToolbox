@@ -7,7 +7,7 @@ from .native_i18n import native_text
 class MediaPermission:
     def __init__(self,window):self.window=window;self.until=0.;self.events=[];self.requests={};self.purpose='capture'
     def arm(self,purpose='capture'):
-        if purpose not in ('capture','devices'):raise ValueError('不支持的媒体权限用途')
+        if purpose not in ('capture','devices','microphone'):raise ValueError('不支持的媒体权限用途')
         # Non-persistent media decisions still survive within this page. Reset
         # only our own previous requests on a new explicit capture action.
         for request in self.requests.values():
@@ -17,7 +17,7 @@ class MediaPermission:
     def status(self):return self.events[-1] if self.events else dict(decision='not_requested')
     def requested(self,request):
         origin=request.origin()
-        allowed=request.permissionType().name in (('MediaAudioCapture',) if self.purpose=='devices' else ('MediaAudioCapture','MediaVideoCapture','MediaAudioVideoCapture'))
+        allowed=request.permissionType().name in (('MediaAudioCapture',) if self.purpose!='capture' else ('MediaAudioCapture','MediaVideoCapture','MediaAudioVideoCapture'))
         event=dict(type=request.permissionType().name,origin=origin.toString(),armed=time.monotonic()<=self.until)
         self.events.append(event);self.events=self.events[-20:]
         if not allowed or origin.scheme()!='ptbapp' or origin.host()!='app':
@@ -26,8 +26,8 @@ class MediaPermission:
         if time.monotonic()>self.until:
             event['decision']='denied_gate';request.deny();return
         self.until=0.
-        message=native_text(self.window,'permission.devicesBody' if self.purpose=='devices' else 'permission.captureBody')
-        answer=QMessageBox.question(self.window,native_text(self.window,'permission.devicesTitle' if self.purpose=='devices' else 'permission.captureTitle'),message,QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No)
+        message=native_text(self.window,f'permission.{self.purpose}Body')
+        answer=QMessageBox.question(self.window,native_text(self.window,f'permission.{self.purpose}Title'),message,QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No)
         event['decision']='granted' if answer==QMessageBox.StandardButton.Yes else 'denied_user'
         if answer==QMessageBox.StandardButton.Yes:request.grant()
         else:request.deny()

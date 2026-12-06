@@ -60,6 +60,15 @@
       "title": "Auto Prominence",
       "type": "boolean"
     },
+    "egg_f0_method": {
+      "default": "gci/1",
+      "enum": [
+        "gci/1",
+        "praat/2"
+      ],
+      "title": "Egg F0 Method",
+      "type": "string"
+    },
     "export_policy": {
       "const": "sample-aligned/1",
       "default": "sample-aligned/1",
@@ -167,6 +176,11 @@
     "keep_reaper_f0": {
       "default": false,
       "title": "Keep Reaper F0",
+      "type": "boolean"
+    },
+    "keep_swift_f0": {
+      "default": false,
+      "title": "Keep Swift F0",
       "type": "boolean"
     },
     "lowpass_cutoff": {

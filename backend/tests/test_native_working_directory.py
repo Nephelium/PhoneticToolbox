@@ -280,11 +280,11 @@ def test_real_reaper_in_long_chinese_scratch_uses_relative_input_and_preserves_v
     recipe = 'Registered real REAPER analyzes a 150 Hz harmonic tone in Chinese scratch beyond MAX_PATH'
     with verification_run('native-paths', 'reaper-long', recipe) as (out, scratch):
         root = deep_directory(scratch)
-        binary = ROOT / 'phonetic_toolbox/core/acoustic/reaper.exe'
+        binary = ROOT / 'resources/research/reaper.exe'
         if deep_binary:
             binary = root / '中文原生程序' / 'reaper.exe'
             binary.parent.mkdir()
-            shutil.copyfile(ROOT / 'phonetic_toolbox/core/acoustic/reaper.exe', binary)
+            shutil.copyfile(ROOT / 'resources/research/reaper.exe', binary)
             assert len(str(binary)) > 260
         no_links(binary)
         calls = []
@@ -347,7 +347,7 @@ def test_reaper_long_path_keeps_junction_and_sha_rejection():
     with verification_run('native-paths', 'reaper-validation', recipe) as (out, scratch):
         root = deep_directory(scratch)
         binary = root / 'reaper.exe'
-        shutil.copyfile(ROOT / 'phonetic_toolbox/core/acoustic/reaper.exe', binary)
+        shutil.copyfile(ROOT / 'resources/research/reaper.exe', binary)
         with Scratch(root, 1_000_000) as capability:
             entry = DirectoryEntry(root)
             try:

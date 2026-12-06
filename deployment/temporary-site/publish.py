@@ -36,9 +36,12 @@ def build():
     files = {name: (SITE / name).read_bytes() for name in source_names}
     html = (SITE / 'index.html').read_text('utf-8')
     names = set(re.findall(r'(?:src|href|poster)="(assets/[^"?#]+)', html))
+    for srcset_val in re.findall(r'srcset="([^"]+)"', html):
+        names.update(re.findall(r'(assets/[^\s,"?#]+)', srcset_val))
     if (SITE/'assets/videos/provenance.json').is_file():
         names.add('assets/videos/provenance.json')
-    names.update(re.findall(r"url\(['\"]?(assets/[^)'\"?#]+)", files['site.css'].decode()))
+    for css_name in [n for n in source_names if n.endswith('.css')]:
+        names.update(re.findall(r"url\(['\"]?(assets/[^)'\"?#]+)", files[css_name].decode('utf-8')))
     names.update('assets/licenses/' + x for x in ['index.html', 'Doulos-OFL.txt', 'ZCOOL-OFL.txt'])
     names.update(['assets/audio/provenance.json', 'assets/spectrogram-examples/provenance.json', 'assets/release.json', 'assets/downloads.json'])
     names.add('assets/spectrogram-examples/comparison.json')
@@ -54,27 +57,37 @@ def build():
     for name in sorted(names):
         path = SITE / name
         assert path.resolve().is_relative_to(SITE.resolve()) and path.is_file()
-        assert path.suffix in {'.png', '.jpg', '.svg', '.ttf', '.html', '.txt', '.wav', '.json', '.mp4'}
+        assert path.suffix in {'.png', '.jpg', '.webp', '.svg', '.ttf', '.woff2', '.html', '.txt', '.wav', '.json', '.mp4'}
         files[name] = path.read_bytes()
     release = 'r' + digest(html.encode() + b''.join(k.encode() + files[k] for k in sorted(files)))[:16]
     prefix = '/site-releases/' + release + '/'
     def public_page(source, directory=''):
-        def rewrite(match):
-            attribute, value = match[1], match[2]
+        def rewrite_url(value):
             parsed=urlsplit(value)
             if parsed.scheme or parsed.netloc or not parsed.path or parsed.path.startswith('/'):
-                return match[0]
+                return value
             relative=posixpath.normpath(posixpath.join(directory,parsed.path))
             suffix=('?'+parsed.query if parsed.query else '')+('#'+parsed.fragment if parsed.fragment else '')
             if relative=='index.html':
-                return attribute+'/'
+                return '/'
             for language in directories:
                 if relative==language+'/index.html':
-                    return attribute+'/'+language+'/'+suffix
+                    return '/'+language+'/'+suffix
             if relative.startswith('assets/') or relative in files:
-                return attribute+prefix+relative+suffix
-            return match[0]
-        return re.sub(r'((?:src|href|poster)=")([^"]+)',rewrite,source)
+                return prefix+relative+suffix
+            return value
+        def rewrite(match):
+            return match[1]+rewrite_url(match[2])
+        def rewrite_srcset(match):
+            items=[]
+            for part in match[2].split(','):
+                tokens=part.strip().split()
+                if tokens:
+                    tokens[0]=rewrite_url(tokens[0])
+                    items.append(' '.join(tokens))
+            return match[1]+', '.join(items)
+        rewritten = re.sub(r'((?:src|href|poster)=")([^"]+)',rewrite,source)
+        return re.sub(r'(srcset=")([^"]+)',rewrite_srcset,rewritten)
     files['index.html'] = public_page(html).encode('utf-8')
     for directory in directories:
         name=directory+'/index.html'

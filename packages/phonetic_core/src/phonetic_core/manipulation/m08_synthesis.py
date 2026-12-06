@@ -1,7 +1,5 @@
 """M08 direct V2 migration; SRC-PRAAT. Numerical steps retained. No file IO."""
-import parselmouth
 from parselmouth.praat import call
-import numpy as np
 
 def synthesize_from_pitch(snd, times, modified_f0, xmin, xmax, speed=1.0):
     """

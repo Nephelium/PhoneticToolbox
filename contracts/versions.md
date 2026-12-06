@@ -1,5 +1,9 @@
 # 数据协议与版本 · API 1.1 / M01-D
 
+## 共享模型环境与完整级联（2026-11-16）
+
+M09请求版本仍为m09/1。新增algorithm=amplitude_pipeline表示幅度8000步→64次脉冲GL→Mel→NAFNet1300步→BigVGAN，默认64次和pulse，显式不匹配时拒绝。历史neural_pipeline与legacy快照保留原默认值和重试方法。新增可选window_known/dynamic_known区分手动与预测条件，仅新完整级联进入任务快照，未提供时保持旧快照字段集合。图片超出工作预算时自动减半，输出JSON记录尺寸，原文件摘要和标定不变。原组件下载端点接受可选kind=vocoder|amplitude_pipeline，省略仍为声码器；状态增加环境/模型下载计划，失败返回受控原因码。无数据库变更。
+
 ## 音频语谱图显示与笔迹坐标
 
 `SpectralStroke`增加可选的`canvas_width`、`canvas_height`及`frequency_fraction`，记录绘图时的逻辑像素宽高和Nyquist频率内的显示比例。新音频编辑按覆盖面积将画布笔迹映射至原STFT网格，固定图窗及用户频率上限独立于原网格尺寸；图片涂鸦继续使用校正图像素。缺失字段仍使用原网格，空字段从任务快照省略以保持旧请求摘要及重试。版本维持`m09/1`，无数据库结构变更。M09账号设置白名单补充`audioFrequencyMax`及`audioCanvasHeight`。
@@ -18,7 +22,13 @@ API 仍为 1.1.0，M01 JSON `metadata.computation_revision` 新增 `acoustic/1 |
 
 M03-C增加`m03/1`：`EggRequest`仅接项目/资源ID、SHA-256与`EggTaskConfig`，通过`jobs/egg/create`创建通用`egg_analysis`任务。`EggManifest`仅允许完整CSV/三PNG/双WAV组合和来源JSON。`sample-aligned/1`明确原生时间outer join、实际Praat帧时间、批次GCI插值/CSV静音遮罩、采样对齐半开ROI和双FLOAT64 WAV语义。重试保持原配置，字体快照依赖P04-FONT尚未接入，完整接口/预算/差异见[M03-C记录](../docs/testing/m03-jobs-report.md)。未改既有002/005表结构。
 
-应用发行版本的唯一维护入口为 [release/version.json](../release/version.json)，当前 Python 包 3.0.0a1，前端 3.0.0-alpha.1，API 1.1.0。运行时分别使用已安装包元数据和生成的前端版本文件。根目录旧 pyproject.toml 的 2.2.0 是历史迁移来源，不参与新包构建。
+应用发行版本的唯一维护入口为 [release/version.json](../release/version.json)，当前应用与核心版本为 3.2.0，前端版本为 3.2.0，API 为 1.1.0。运行时分别使用已安装包元数据、生成的 `backend/src/ptb_api/protocol_version.py` 和 `frontend/src/version.json`。根目录 `pyproject.toml` 已升级为 v3.2.0 工作区配置（`requires-python = ">=3.11"`），不再承担旧 v2 2.2.0 打包配置。模块元数据唯一结构化清单位于 [contracts/modules.json](modules.json)。
+
+## 3.1.x 神经与交互协议增量摘要（2026-11）
+
+- **M01 / M03 SwiftF0 与 `egg_f0_method`**：M01 与 M03 均已扩展可选 SwiftF0 神经网络基频路径（按独立组件清单绑定，默认保留传统路径不改旧快照哈希）；M03 交互与批任务新增 `egg_f0_method` 字段以区分 GCI 事件基频与声门电图 Praat 基频。
+- **M16 DPDFNet 神经降噪**：录音处理通道扩展基于 ONNX Runtime 的 DPDFNet 降噪组件（通过共享模型清单校验身份并由子进程隔离执行），旧谱减路径与既有 `recording/1` 协议保持兼容。
+- **M09 / M18 `amplitude_pipeline`**：见顶部“共享模型环境与完整级联”一节，统一幅度 8000 步 → 64 次脉冲 GL → Mel → NAFNet 1300 步 → BigVGAN 级联与 RGB 参数预测组件身份校验。
 
 ## 唯一生成链
 
@@ -94,6 +104,12 @@ M06 任务请求和结果外层传输仍 m06/1；CSV `__PTB_CONFIG__` 及 JSON c
 
 经确认，新声学结果使用 `acoustic/3`、`reviewed-numeric/1`，有界结果使用 `acoustic-bounded/2`。Intensity 改为 20 μPa 参考值，同一正均方输入降低约 5.0309 dB，数字静音及无效 Iseli 带宽为缺失值。新单位为 `dB_re_20uPa_assuming_samples_in_Pa_not_measured_SPL`，旧单位/版本继续读取，历史文件不重写。详见[科研决定](../docs/decisions/ADR-acoustic-review-20261102.md)。
 
+2026-12-01 起，全零分析窗的谐波振幅、相关谱差和谱斜率记为缺失，使用 `acoustic/4`、`reviewed-numeric/2` 与 `acoustic-bounded/3`。此前的版本标签与单位仍可读取。[零窗处理决定](../docs/decisions/ADR-M01-zero-spectrum.md)
+
 本机保留策略增加 `clean_unused_inputs`，默认 false。启用后仅清理应用管理的无引用导入副本，保护活动任务、待处理批次、存活结果及依赖链。旧请求省略该字段仍保持关闭，无数据库 schema 变化。
 
 2026-10-15 M09 自动重建：增加algorithm、frequency_axis、auto_parameters以及reconstruction_profile=legacy/calibrated、phase_initialization=auto/pulse/random、inference_device=auto/cpu/cuda。旧快照省略新增默认字段保持幂等哈希；旧neural缺省auto_parameters仍为true。新UI先显式预测再以false提交当前值，固定calibrated避免编辑值切换算法。新笔迹size_unit=px、size范围1–200；旧笔迹不带单位仍保留旧栅格化。GL上限256。输出率0在新UI表示ceil(2*fmax)，比较PNG按输入频带与shape生成。GPU Python仅通过原生文件选择授权，不接受HTTP或前端原始路径，不修改数据库schema。
+
+## 2026-12-05 科研算法语义修订增量
+
+经审查确认并批准，执行五项科研语义与数值口径修订，详见 [ADR-20261205](../docs/decisions/ADR-20261205-scientific-semantics-revisions.md)：M14 音系归纳先剥离连音弧再把龈腭/卷舌/龈后部位匹配置于舌尖中之前；M01 HNR 实倒谱改用严格共轭对称与互斥谐波带宽扣除；M03 EGG `slope` GOI 改取峰值右侧最陡下降负斜率，旧版 F0 强制保留区间增加 `min_f0` 下界；M01 Praat 共振峰分槽阈值随 `max_formant / 6000.0` 比例缩放，扰动窗心对齐 `k * frameshift_ms / 1000.0`；M06 Klatt 取消 `SHR >= 0.2` 倍频突变，`apply_shimmer` 改用固定默认 `seed=0` 的周期同步包络调幅，并将 `Shimmer` 上限更新为 `20.0` %。既有机盘任务结果与对外 API schema 保持兼容，不重写历史产物。

@@ -18,14 +18,14 @@ export function useMediaAudition(element:Ref<HTMLMediaElement|undefined|null>){
    context??=new AudioContext();await context.resume();if(request!==ticket)return;
    const locationURL=new URL(src,location.href);if(locationURL.protocol!=='blob:'&&locationURL.origin!==location.origin)throw Error('media_origin');
    if(src!==url){url='';peak=0;update();
-    if(!Number.isFinite(el.duration)||el.duration>600)throw Error('media_budget');
+    if(Number.isFinite(el.duration)&&el.duration>600)throw Error('media_budget');
     const response=await fetch(src,{signal});if(!response.ok)throw Error('media_read');
     const limit=64_000_000;if(Number(response.headers.get('content-length'))>limit)throw Error('media_budget');
     const reader=response.body?.getReader(),parts:Uint8Array[]=[];let size=0;
     if(reader){try{for(;;){const part=await reader.read();if(part.done)break;size+=part.value.length;if(size>limit)throw Error('media_budget');parts.push(part.value);}}finally{await reader.cancel().catch(()=>{});}}
     else{const bytes=new Uint8Array(await response.arrayBuffer());if(bytes.length>limit)throw Error('media_budget');parts.push(bytes);size=bytes.length;}
     const bytes=new Uint8Array(size);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.length;}
-    const decoded=await context.decodeAudioData(bytes.buffer);if(request!==ticket||src!==(el.currentSrc||el.src))return;
+    const decoded=await context.decodeAudioData(bytes.buffer);if(decoded.duration>600)throw Error('media_budget');if(request!==ticket||src!==(el.currentSrc||el.src))return;
     peak=bufferPeak(decoded);url=src;
    }
    if(!source){source=context.createMediaElementSource(el);gain=context.createGain();source.connect(gain).connect(context.destination);}

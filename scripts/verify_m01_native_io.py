@@ -52,7 +52,7 @@ def main():
         assoc=AcousticAssociations(lip=decode_lip(safe),tiers=decode_textgrid(tg))
         config=AcousticConfig(**{k:v for k,v in old['config'].items() if k!='reaper_bin_path'})
         with Scratch(target,4_000_000) as scratch:
-            native=Reaper(ROOT/'phonetic_toolbox/core/acoustic/reaper.exe',scratch)
+            native=Reaper(ROOT/'resources/research/reaper.exe',scratch)
             result=analyze_audio(decode_wav(wav.read_bytes()),config,assoc,AcousticBackends(reaper=native))
             frame=result.to_dataframe()
             assert list(frame.columns)==old['columns']

@@ -20,7 +20,7 @@ def main():
     root=Path(__file__).resolve().parents[1]
     folder=root/'output/validation/m01'/('pipe-probe-'+uuid4().hex)
     folder.mkdir()
-    binary=root/'phonetic_toolbox/core/acoustic/reaper.exe'
+    binary=root/'resources/research/reaper.exe'
     assert hashlib.sha256(binary.read_bytes()).hexdigest()=='279fecc82ed0a49b0277b114270771d7670299068e849058b392672825981824'
     original=create_fixture(folder,RECIPES[0]);fs,data=wavfile.read(original)
     converted=folder/'input.wav';wavfile.write(converted,16000,reaper_pcm16(AudioInput(data,fs)))

@@ -60,7 +60,7 @@ state.showSettings?h(SettingsDrawer,{draft:settings,onClose:()=>state.showSettin
   await page.goto(url+'time-keyframes.html');
   await page.evaluate(async()=>{
    const {setupKeyframes}=await import('/vocal-tract/keyframes.js');
-   const frames=[{name:'synthetic',duration:1.23456789,f0:150,lip_width:1,params:[],source:{mode:'voiced'}}];window.frames=frames;window.saved=[];
+   const frames=[{name:'synthetic',duration:1.23456789,f0:150,lip_width:1,params:[],source:{mode:'modal'}}];window.frames=frames;window.saved=[];
    setupKeyframes({initialFrames:frames,getPose:()=>frames[0],applyPose:()=>{},post:async(op,body)=>{window.saved.push({op,body});return new Response(JSON.stringify({}));},setBusy:()=>{},isReady:()=>true,isSilent:true,keepVowel:()=>true,viewer:{}});
    document.getElementById('panel-motion').hidden=false;
   });

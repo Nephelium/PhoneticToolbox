@@ -1,5 +1,8 @@
 // Generated from desktop/src/ptb_desktop/locales; do not edit.
 export default {
+  "native.download.articulatory": "保存声道反演回放",
+  "native.permission.microphoneTitle": "声道反演录音",
+  "native.permission.microphoneBody": "允许使用麦克风录制本次发音并在本机估计声道形态？",
   "native.clipboard.tooLong": "复制文字过长，请保存为文本文件。",
   "native.clipboard.unavailable": "系统剪贴板暂不可用，请重试。",
   "native.vocal.importPack": "导入声道构型包",
@@ -57,6 +60,7 @@ export default {
   "native.permission.captureBody": "允许本次唇形采集使用所选摄像头和麦克风？实时视频在本机处理。",
   "native.recording.newFolder": "选择空目录建立本地录音工程",
   "native.recording.openFolder": "打开本地录音工程目录",
+  "native.recording.saveFreeWave": "保存最后一条自由录音",
   "native.recording.exportFolder": "选择录音导出目录",
   "native.color.title": "吸管取色",
   "native.color.screen": "屏幕取色",
@@ -504,6 +508,15 @@ export default {
   "native.errors.reconstruction.previewBusy": "另一个预览正在处理，请稍后重试。",
   "native.errors.reconstruction.previewTimeout": "频谱预览超时，请缩小输入后重试。",
   "native.errors.reconstruction.inputUnavailable": "源文件已失效，请重新选择。",
+  "native.errors.reconstruction.invalidImage": "图片格式无效，请使用 PNG、JPEG 或 BMP 图片。",
+  "native.errors.reconstruction.parameterDownloadFailed": "参数预测模型下载或校验失败，请检查网络后重试。",
+  "native.errors.reconstruction.parameterModelInvalid": "内置参数预测模型读取失败，请检查应用安装完整性。",
+  "native.errors.reconstruction.predictionOutOfRange": "预测结果超出支持范围，请检查图片标定或手动填写窗长和 dB。",
+  "native.errors.reconstruction.previewFailed": "频谱预览或参数预测服务暂不可用，请稍后重试。",
+  "native.errors.reconstruction.serviceUnavailable": "本机重建任务服务暂不可用，请稍后重试。",
+  "native.errors.reconstruction.jobLimitReached": "当前重建任务数量已达上限，请等待现有任务完成后重试。",
+  "native.errors.reconstruction.resourceLimit": "图片或计算超过资源限制，请缩小图片或减少迭代次数后重试。",
+  "native.errors.reconstruction.executionFailed": "频谱处理未能完成，请检查图片格式和运行环境后重试。",
   "native.errors.reconstruction.invalidInput": "频谱参数或输入无效，请检查范围后重试。",
   "native.errors.parameters.previewBusy": "已有预览正在读取，请稍后重试。",
   "native.errors.parameters.indexTimeout": "参数表索引超时，请优先打开同名 SQLite 结果。",
@@ -606,7 +619,7 @@ export default {
   "native.errors.m09.gpuUnavailable": "这个环境无法使用 CUDA，请核对 GPU 版 PyTorch 和显卡驱动。",
   "native.errors.m09.pythonDependencies": "这个环境缺少推理依赖，需要 torch、numpy、scipy、librosa、matplotlib 和 huggingface-hub。",
   "native.errors.m09.pythonChanged": "Python 环境已改变，请重新选择并检查兼容性。",
-  "native.errors.m09.vocoderTrialFailed": "GPU 模型试运行失败，请检查环境兼容性或改用 CPU。",
+  "native.errors.m09.vocoderTrialFailed": "模型试运行失败，请检查共享环境兼容性或选择其他环境。",
   "native.errors.m09.pythonCheckIncomplete": "Python 环境检查未完成，请确认选择了可运行的 Python 环境。",
   "native.errors.vocalTract.requestFailed": "声道请求失败",
   "native.errors.vocalTract.engineExited": "声道引擎已退出，请重新打开模块。",
@@ -646,5 +659,6 @@ export default {
   "native.errors.vocalWeb.incompletePlayback": "音频尚未播放完整",
   "native.errors.vocalWeb.bufferFull": "音频缓冲已满，请等待播放",
   "native.errors.vocalWeb.videoDurationRange": "视频时长应为 0.05–{maximum} 秒",
-  "native.errors.vocalWeb.videoLimit": "单次视频导出最多 {duration} 秒，请缩短序列。"
+  "native.errors.vocalWeb.videoLimit": "单次视频导出最多 {duration} 秒，请缩短序列。",
+  "native.errors.vocalTract.noOutputDevice": "没有可用的音频输出设备，请连接设备后重试"
 } as Record<string,string>;

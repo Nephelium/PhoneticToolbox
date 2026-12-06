@@ -11,7 +11,6 @@ import os
 from pathlib import Path
 import shutil
 import stat
-import time
 from uuid import UUID, uuid4
 
 from .quota import CHUNK_BYTES, QUOTA_BYTES, TEMP_SECONDS, StorageError, reserve, expiry

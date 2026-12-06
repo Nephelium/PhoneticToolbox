@@ -75,10 +75,14 @@ class SliceView:
     def __init__(self, source, first, last, step=1):
         self.source,self.first,self.last,self.step=source,first,last,step
     def __len__(self): return max(0,(self.last-self.first+self.step-1)//self.step)
-    def __getitem__(self,key):
-        if not isinstance(key,slice):return self.source[self.first+key*self.step]
-        a,b,step=key.indices(len(self))
-        return self.source[self.first+a*self.step:min(self.last,self.first+b*self.step):self.step*step]
+    def __getitem__(self, key):
+        if not isinstance(key, slice):
+            idx = key if key >= 0 else len(self) + key
+            if not 0 <= idx < len(self):
+                raise IndexError(key)
+            return self.source[self.first + idx * self.step]
+        a, b, step = key.indices(len(self))
+        return self.source[self.first + a * self.step : min(self.last, self.first + b * self.step) : self.step * step]
 
 
 class Context:

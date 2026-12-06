@@ -25,7 +25,7 @@ def main():
  for extension in ['.jpg','.bmp']:(inputs/('真实录音语谱图'+extension)).write_bytes(cv2.imencode(extension,pixels)[1].tobytes())
  empty=out/'empty-inputs';empty.mkdir()
  dbpath,cache=prepare_workspace(out/'workspace',ROOT/'backend/migrations');provider=FileProvider();directory=provider.choose('input',lambda:str(inputs));destination=provider.choose('output',lambda:str(saved));empty_directory=provider.choose('input',lambda:str(empty));timings=[]
- with LocalService(dbpath,local_files_root=cache,reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe') as service:
+ with LocalService(dbpath,local_files_root=cache,reaper_binary=ROOT/'resources/research/reaper.exe') as service:
   bridge=TaskBridge(provider,service);print(json.dumps(dict(ready=True,out=str(out),manifest=manifest,empty_directory=empty_directory)),flush=True)
   try:
    for line in sys.stdin:

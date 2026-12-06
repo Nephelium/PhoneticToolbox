@@ -559,5 +559,17 @@
   "platform.pcm_8_16_24_32_bit_and_float_32": "PCM 8/16/24/32-bit and FLOAT 32/64-bit WAV are supported.",
   "platform.audio_exceeds_the_preview_memory_budget_value_mb_file": "Audio exceeds the preview memory budget ({v0} MB file and 32 million samples). Extract shorter audio first.",
   "platform.audio_contains_nonfinite_samples_and_cannot_be_previewed_safely": "Audio contains nonfinite samples and cannot be previewed safely.",
-  "platform.audio_decoding_failed": "Audio decoding failed."
+  "platform.audio_decoding_failed": "Audio decoding failed.",
+  "platform.settings_field_rejected": "Some settings for {module} were rejected by the server (HTTP 422) and removed from the sync queue so other modules can still save.",
+  "platform.usage.legacy_unrecorded": "Legacy scan usage not recorded",
+  "platform.usage.zero": "Input 0 · Output 0 tokens",
+  "platform.usage.unreported": "Unreported",
+  "platform.usage.partial": " (partial)",
+  "platform.usage.partial_requests": " (partial requests)",
+  "platform.usage.input": "Input {value}",
+  "platform.usage.output": "Output {value} tokens",
+  "platform.usage.total": "Total {value}",
+  "platform.usage.cache_hit_rate": "Cache hit rate {rate}%{suffix}",
+  "platform.usage.cache_no_countable": "No countable input",
+  "platform.usage.cache_unreported": "Cache unreported"
 }

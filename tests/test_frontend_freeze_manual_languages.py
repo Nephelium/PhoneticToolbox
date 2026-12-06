@@ -82,3 +82,72 @@ def test_identical_chinese_media_is_encoded_and_stored_once_without_merging_asse
     audit = json.loads((tmp_path / 'audit.json').read_text('utf-8'))
     assert audit['uniqueMediaFiles'] == 1 and audit['deduplicatedAssets'] == 1
     assert audit['includedBytes'] == (target / 'manual' / packed[0]['path']).stat().st_size
+
+
+def test_ipa_reference_media_snapshot_packs_audio_mp3_and_lossless_webp(tmp_path):
+    import io, math, struct, wave
+    from PIL import Image
+
+    source = reader(tmp_path)
+    manual_img = source / 'manual/assets/source.png'
+    Image.new('RGB', (64, 64), '#234567').save(manual_img)
+    proj_file = source / 'manual/project.json'
+    proj = json.loads(proj_file.read_text('utf-8'))
+    proj['assets'][0].update(kind='image', sha256=hashlib.sha256(manual_img.read_bytes()).hexdigest())
+    proj_file.write_text(json.dumps(proj), encoding='utf-8')
+    ipa = source / 'ipa-reference-media'
+    ipa.mkdir()
+    # Build a synthetic 1-second 44.1 kHz mono WAV + LA spectrogram PNG + visual JSON + renderer mjs.
+    wav_buf = io.BytesIO()
+    with wave.open(wav_buf, 'wb') as wf:
+        wf.setparams((1, 2, 44100, 44100, 'NONE', 'not compressed'))
+        wf.writeframes(b''.join(struct.pack('<h', round(12000 * math.sin(2 * math.pi * 220 * i / 44100))) for i in range(44100)))
+    wav_bytes = wav_buf.getvalue()
+    wav_name = hashlib.sha256(wav_bytes).hexdigest() + '.wav'
+    (ipa / wav_name).write_bytes(wav_bytes)
+
+    img = Image.new('LA', (120, 64))
+    for y in range(64):
+        for x in range(120):
+            img.putpixel((x, y), (0, (x * 3 + y * 5) % 256))
+    png_buf = io.BytesIO()
+    img.save(png_buf, format='PNG')
+    png_bytes = png_buf.getvalue()
+    png_name = hashlib.sha256(png_bytes).hexdigest() + '.png'
+    (ipa / png_name).write_bytes(png_bytes)
+
+    visual_obj = {'wave': [[-0.5, 0.5]], 'duration': 1.0, 'spectrogram': png_name, 'maximumHz': 6000, 'phones': []}
+    visual_bytes = json.dumps(visual_obj, separators=(',', ':')).encode('utf-8')
+    visual_name = hashlib.sha256(visual_bytes).hexdigest() + '.json'
+    (ipa / visual_name).write_bytes(visual_bytes)
+
+    renderer_bytes = b'export function interpM27AnimState(){}\n'
+    renderer_name = hashlib.sha256(renderer_bytes).hexdigest() + '.mjs'
+    (ipa / renderer_name).write_bytes(renderer_bytes)
+
+    index_obj = {
+        'schema': 3,
+        'renderer': renderer_name,
+        'records': [{'id': 'rec-1', 'title': '[a]', 'audio': wav_name, 'visual': visual_name, 'sampleRate': 44100, 'channels': 1}],
+        'symbols': {'ipa-a': [0]},
+        'files': {wav_name: len(wav_bytes), png_name: len(png_bytes), visual_name: len(visual_bytes), renderer_name: len(renderer_bytes)},
+    }
+    (ipa / 'index.json').write_text(json.dumps(index_obj), encoding='utf-8')
+
+    target = tmp_path / 'frozen'
+    copy_runtime_frontend(source, target, tmp_path / 'audit.json', optimize_media=True)
+
+    packed_ipa = target / 'ipa-reference-media'
+    packed_index = json.loads((packed_ipa / 'index.json').read_text('utf-8'))
+    rec = packed_index['records'][0]
+    assert rec['audio'].endswith('.mp3')
+    assert (packed_ipa / rec['audio']).stat().st_size < len(wav_bytes)
+    assert hashlib.sha256((packed_ipa / rec['audio']).read_bytes()).hexdigest() == rec['audio'].split('.')[0]
+    packed_visual = json.loads((packed_ipa / rec['visual']).read_text('utf-8'))
+    assert packed_visual['spectrogram'].endswith(('.webp', '.png'))
+    with Image.open(packed_ipa / packed_visual['spectrogram']) as restored:
+        assert restored.convert('RGBA').tobytes() == img.convert('RGBA').tobytes()
+    assert (packed_ipa / renderer_name).read_bytes() == renderer_bytes
+    assert (ipa / wav_name).read_bytes() == wav_bytes
+    ipa_audit = json.loads((tmp_path / 'ipa-media-package-selection.json').read_text('utf-8'))
+    assert ipa_audit['records'] == 1 and ipa_audit['savedBytes'] > 0

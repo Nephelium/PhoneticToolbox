@@ -1,7 +1,11 @@
 {
+  "sources.metadata.REF-M10-YIN.reference_note": "録音の基本周波数推定では YIN の累積平均正規化差分関数を用いる。",
+  "sources.metadata.REF-M10-FORNEY.reference_note": "動的計画法の参考文献。スペクトル誤差と構形間の遷移コストを累積し、逆追跡で構形列を求める。",
+  "sources.metadata.REF-M10-XU-2021.reference_note": "比較研究。著者らは英語の各母音を焼きなまし法で 1,000 回反復して推定した。ワークベンチでは候補構形を照合する。",
+  "sources.metadata.REF-M10-TENSORTRACT3.reference_note": "比較研究。著者らは録音から調音軌跡を推定するエンコーダを学習した。リンク先はデモサイトと音声のリポジトリで、本ワークベンチではこのエンコーダを使用していない。",
   "sources.metadata.WEBSITE-AOKI-SHORT-WINDOWS.reference_note": "短い窓でのインパルスによる位相初期化に使用します。どちらの再構成アルゴリズムでも、有効・無効・窓長に応じた自動選択を指定できます。",
   "sources.metadata.MODEL-M09-REPAIR80.reference_note": "NAFNetの手法に基づいて本プロジェクトで学習したスペクトログラム修復モデルです。GL波形から抽出した80バンドMelスペクトログラムを修復し、BigVGANで合成します。",
-  "sources.metadata.MODEL-M09-PARAMETERS.reference_note": "本プロジェクトで学習し、スペクトログラム・長さ・周波数較正から窓長とダイナミックレンジを推定します。NumPyによる推論を内蔵し、基本GLでも使用できます。",
+  "sources.metadata.MODEL-M09-PARAMETERS.reference_note": "本プロジェクトで学習したモデルです。初回の予測時に RGB モデルをダウンロード・検証し、その後はオフラインで利用できます。予測値と再構成パラメータは手動で編集できます。",
   "sources.metadata.REF-BIGVGAN.reference_note": "80バンドMelスペクトログラムからの波形合成に使用します。本モジュールはNVIDIA公開のBigVGAN base 22.05 kHz学習済みモデルを使用します。",
   "sources.metadata.REF-NAFNET.reference_note": "80バンドMelスペクトログラムの修復にNAFNet構造を使用し、周波数・被覆範囲・音響条件を追加しています。本モジュールは本プロジェクトで学習した修復重みを使用します。",
   "sources.metadata.REF-FAST-GRIFFINLIM.reference_note": "モメンタムで加速したGriffin–Limの位相反復に使用します。アプリの新規タスクはモメンタム0.99を使用します。公式サイトの同一パラメーター比較では、原GL（0）、モメンタムGL（0.99）、同じモメンタムGLにMel修復とBigVGANを適用した結果を示します。",
@@ -69,5 +73,8 @@
   "sources.metadata.M19-NLSC.license": "政府資料開放授權條款第1版（Open Government Data License, version 1）",
   "sources.metadata.M19-LANGUAGE-ATLAS.reference_note": "県級の方言区分の根拠となる地図集で、中国社会科学院の2研究所と香港城市大学言語資訊科学研究センターが共同編纂しました。本モジュールは井韶子がこれに基づいて整理し、Zenodoで独立に公開した県級データを使用します。",
   "sources.metadata.M19-MCA.reference_note": "県級以上の行政区画の名称・コード・上位関係を提供し、地図上の領域との対応確認に使用します。",
-  "sources.metadata.M19-DATAV.license": "DataV GeoAtlasの学習・交流用途に関する告知"
+  "sources.metadata.M19-DATAV.license": "DataV GeoAtlasの学習・交流用途に関する告知",
+  "sources.metadata.MODEL-PAPER-AMPLITUDE-8000.reference_note": "本プロジェクトで学習した、ローカル環境向けの任意モデルです。重みと推論ソースは個別に関連付けられており、公開配布物には含まれていません。",
+  "sources.metadata.MODEL-PAPER-AOKI-MEL.reference_note": "本プロジェクトで学習した、ローカル環境向けの任意モデルです。重みと推論ソースは個別に関連付けられており、公開配布物には含まれていません。",
+  "sources.metadata.VOXFIGURA-IPA-RECORDINGS.reference_note": "録音と推定パラメータの時間基準には、VoxFigura の正式参照ライブラリと TextGrid 注釈を使用します。"
 }

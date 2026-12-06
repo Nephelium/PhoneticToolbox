@@ -108,7 +108,7 @@ def main() -> None:
         jobs_path=db,
         local_files_root=cache,
         vocal_profile=out / "vocal",
-        reaper_binary=ROOT / "phonetic_toolbox/core/acoustic/reaper.exe",
+        reaper_binary=ROOT / "resources/research/reaper.exe",
     )
     workbench.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
     workbench.showMaximized()

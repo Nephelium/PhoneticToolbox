@@ -64,7 +64,7 @@ def main(args):
         app = QApplication(['M03-R8-owned-manual'])
         app.setQuitOnLastWindowClosed(False)
         window = Workbench(args.frontend_dist.resolve(), test=True, jobs_path=db, local_files_root=cache,
-                           vocal_profile=scratch / 'vocal', reaper_binary=ROOT / 'phonetic_toolbox/core/acoustic/reaper.exe')
+                           vocal_profile=scratch / 'vocal', reaper_binary=ROOT / 'resources/research/reaper.exe')
         window.resize(window.screen().geometry().width(), window.screen().geometry().height())
         window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
         window.showMaximized()

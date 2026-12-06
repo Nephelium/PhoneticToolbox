@@ -18,7 +18,7 @@ watch(draft,v=>emit('draft',[...v]),{deep:true});
 <span class="mono">{{draft.length}} {{tr('components.80_parameters')}}</span>
 </div>
 <div class="parameter-grid" :class="{'four-columns':columns===4}">
-<label v-for="p in filtered" :key="p.key">
+<label v-for="p in filtered" :key="p.key" :title="p.key==='sF0'||p.key.endsWith('_sF0')?'SwiftF0 · 46.875–2093.75 Hz · 16 ms':undefined">
 <input v-model="draft" type="checkbox" :value="p.key"/>
 <span>{{p.label}}<small>{{p.key}}</small>
 </span>

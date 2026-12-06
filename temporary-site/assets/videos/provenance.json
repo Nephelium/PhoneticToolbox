@@ -2,22 +2,52 @@
   "schema": "ptb-website-videos/1",
   "files": [
     {
-      "file": "v3.0.4-vocal-tract-chunjiang.mp4",
-      "source": "井井提供的春江花月夜.mp4",
-      "usage": "试听小实验 / 生理参数合成；v3.0.4更新小记",
-      "transformation": "逐字节复制，保留H.264/AAC音视频",
-      "duration_seconds": 2.36,
-      "width": 1280,
-      "height": 720,
-      "bytes": 662593,
-      "sha256": "c0f19521fdde5e2c34162588280e57b906975bb640744e405f0f4d827a7766ae"
+      "file": "v3.1.5-human-is-cat-stella.mp4",
+      "source": "作者指定的《人是猫·Stella》字幕修订版",
+      "usage": "官网「下一步 · IPA 合成语音」双声部与声道动作阶段演示；不嵌入更新正文",
+      "transformation": "FFmpeg H.264/AAC Web 优化转码（libx264 -preset medium -crf 24 -pix_fmt yuv420p, aac 128k, +faststart），保留 1920x1080 60fps 清晰度",
+      "width": 1920,
+      "height": 1080,
+      "bytes": 38491537,
+      "sha256": "1d5c37fcadf662bf51d6b5254707a62bdd5a0c4ddc815419aa4c55d25f13ff4b",
+      "git": false,
+      "duration_seconds": 132.0,
+      "fps": 60
     },
     {
-      "file": "v3.0.4-vocal-tract-chunjiang.jpg",
-      "source": "v3.0.4-vocal-tract-chunjiang.mp4",
-      "transformation": "FFmpeg提取0.4秒画面，JPEG q:v=2",
-      "bytes": 69466,
-      "sha256": "9b8d236bb51cb6ee5371ef99c9f35a55fc2614797f6c959617be8ba701a89794"
+      "file": "v3.1.5-human-is-cat-stella.jpg",
+      "source": "v3.1.5-human-is-cat-stella.mp4",
+      "usage": "官网「下一步 · IPA 合成语音」双声部与声道动作阶段演示；不嵌入更新正文",
+      "transformation": "FFmpeg 提取 8.69 秒画面，1280x720 渐进式 JPEG（quality=82）",
+      "width": 1280,
+      "height": 720,
+      "bytes": 99384,
+      "sha256": "9d087361ca493d6ccb63501a98db64a22688b9ea09b513b621edd12604520df4",
+      "git": false
+    },
+    {
+      "file": "v3.1.5-inversion-nimen-shi-jiwei.mp4",
+      "source": "桌面《你们是几位.wav》与《你们是几位.wav.ptbi.json》（W02，112 帧，smooth=20）经工作台 M10 声道反演导出引擎生成（W02-2D 正中矢状截面视图 + 反演重合成音频）",
+      "usage": "官网小实验 03 号卡片「声道动起来」W02-2D 正中矢状截面录音反演演示",
+      "transformation": "M10 inverse-player sagittal 60fps 1280x720 + m10 重合成音轨 WebM 导出后经 FFmpeg H.264/AAC 转码（libx264 -preset medium -crf 20 -pix_fmt yuv420p, aac 128k, +faststart）",
+      "width": 1280,
+      "height": 720,
+      "bytes": 162105,
+      "sha256": "e472da387719f08756e92defb62f1905054c20e5340874052e67934c971f289b",
+      "git": false,
+      "duration_seconds": 1.4,
+      "fps": 60
+    },
+    {
+      "file": "v3.1.5-inversion-nimen-shi-jiwei.jpg",
+      "source": "v3.1.5-inversion-nimen-shi-jiwei.mp4",
+      "usage": "官网小实验 03 号卡片「声道动起来」W02-2D 正中矢状截面封面海报图",
+      "transformation": "FFmpeg 提取 0.55 秒正中矢状截面构音画面，1280x720 JPEG（q=2）",
+      "width": 1280,
+      "height": 720,
+      "bytes": 38779,
+      "sha256": "23185386d8754d8fb84d829c1454229dae19deff2943debe8e6feeb47a4e0749",
+      "git": false
     }
   ]
 }

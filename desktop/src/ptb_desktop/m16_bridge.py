@@ -14,8 +14,12 @@ class M16Bridge:
     def capturing(self):return bool(self.service.capture)
 
     def choose(self,purpose):
-        if purpose not in ('new','open','export'):raise ValueError('不支持的目录选择用途')
         from PyQt6.QtWidgets import QFileDialog
+        if purpose == 'wave':
+            selected, _ = QFileDialog.getSaveFileName(self.parent, native_text(self.parent, 'recording.saveFreeWave'),
+                                                      'recording.wav', 'WAV (*.wav)')
+            return self.service.grant(selected, purpose) if selected else None
+        if purpose not in ('new','open','export'):raise ValueError('不支持的目录选择用途')
         title=native_text(self.parent,{'new':'recording.newFolder','open':'recording.openFolder','export':'recording.exportFolder'}[purpose])
         selected=QFileDialog.getExistingDirectory(self.parent,title,'')
         return self.service.grant(selected,purpose) if selected else None

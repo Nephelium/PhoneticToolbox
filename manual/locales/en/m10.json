@@ -2,6 +2,10 @@
   "schemaVersion": "ptb-manual-localization/1",
   "locale": "en",
   "entries": {
+    "a8fc06d5378058271e16b2c7328db48b8ff899bb4c942cf254c1cac4d245d900": {
+      "source": "在模型下方打开“录音反演”，录音或选择最长 30 秒的音频。点波形或输入帧号，可对照同一时点的舌形、模型腭咽口面积和相对中性的喉位。展开参数可查看 19 个控制值、固定的舌唇设置和沿用的工作台声源。第 1 帧在 0 秒，帧距 20 ms。点击“将此帧赋给音标”，选择或输入 ã 等音标即可保存这帧的构形。静音帧无法赋形。“整段三维回放”可将原声和模型轨迹保存成独立 HTML，双击打开，拖动或缩放并切换三维、正中矢状面和二维上下壁。可按 0.1 至 2 倍速播放，并将当前视角和原声导出为视频。开度与喉位都是候选模型的值，未经真人构音测量。",
+      "translation": "Open Recording inversion below the model. Record or select up to 30 seconds of audio. Click the waveform or enter a frame number to inspect the tongue, model port area and larynx offset from neutral at that instant. Expand the parameters for all 19 controls, fixed tongue and lip settings and inherited workbench source. Frame 1 is at zero; frames are 20 ms apart. Choose Assign frame to symbol and select or enter an IPA symbol such as ã to save that pose. Silent frames cannot be assigned. Full 3D playback saves the original audio and pose track in a standalone HTML file. Open it directly, rotate or zoom, and switch between the 3D tract, midsagittal section and 2D tract walls. Play at 0.1–2× speed or export a video of the current view with audio. Port area and larynx height are model estimates, not measurements of the speaker."
+    },
     "92521af7515b43e3ce1d191b2fe9a3b5cd93414d01687e2dd08039dada22cbc5": {
       "source": "生理参数合成",
       "translation": "Articulatory synthesis"
@@ -50,9 +54,9 @@
       "source": "器官页中拖动模型圆点，右侧调整参数；下方同时查看面积、截面和传递函数。",
       "translation": "Drag model dots in Organs and adjust parameters on the right, while inspecting area, cross-section, and transfer function below."
     },
-    "6b9a7eea4294a4c4052c9a2cebce7c63eee393daf3ce38c69544c120391623d0": {
-      "source": "模型下方的构形起点、已存构型、保存构形用于当前姿势。序列页签中可从国际音标生成序列、保存当前姿势、添加静音帧、编辑塞音时序、播放和导入导出文件。参数控制标题旁的帮助打开本章，方法与引用查看模型说明与来源。",
-      "translation": "The configuration starting points, saved configurations and save control below the model operate on the current posture. In the Sequence tab you can generate a sequence from IPA, capture the current posture, add silence, edit stop timing, play the sequence and import or export files. Help beside the parameter-control heading opens this chapter; Methods and references describes the model and its sources."
+    "654746a99290a62f67df6015c0a3b8cf2013368257e241070bc52a435c0b871a": {
+      "source": "模型下方可载入或保存构形。在序列页签中点“从文字合成”，输入文字或方括号内的 IPA。也可在序列中保存当前姿势、添加静音、编辑塞音时序、播放和导入导出文件。参数控制标题旁的帮助打开本章，方法与引用列出模型说明与来源。",
+      "translation": "Load or save a pose below the model. In Sequence, choose Synthesize from text and enter text or IPA in square brackets. You can also save the current pose, add silence, edit stop timing, play the sequence, and import or export files. Help beside the parameter controls opens this chapter. Methods and references provides model details and sources."
     },
     "1f4004edf762035041a6d68f810240630754b02d296f698d0e99681cad9ab2e7": {
       "source": "用发声按钮开始试听，切换到其他模块会停止声音。退出后，下次可从模块列表重新打开。",
@@ -342,9 +346,9 @@
       "source": "口腔面积图显示口腔通路，鼻腔分支需结合腭咽口设置观察。口腔局部闭塞时，开放的鼻通路仍可能传声。传递函数显示模型的频率响应，F0 曲线用于控制合成；输出声音的声学测量需另行开展。",
       "translation": "Oral area plots show the oral path; inspect nasal branches with port settings. An open nasal path may transmit sound despite a local oral closure. Transfer functions show model response; F0 curves control synthesis. Measure actual output acoustics separately."
     },
-    "b83acdaddcb563f1498f2bdd6017738d02e8413d199df0e47c870c3587f6cdff": {
-      "source": "在序列页签中展开构形卡片的塞音时序，勾选分别控制闭塞、释放与浊音起始，再编辑闭塞、释放、送气和 VOT。下一构形是释放目标。旧文件中的独立送气帧仍可读取、排序和移除，F0 图中该段留白；启用塞音时序会合并紧随该帧的旧送气段。当前新建流程使用卡片内的送气时长，不再提供独立的添加送气帧按钮。",
-      "translation": "In the Sequence tab, expand Stop timing on a configuration card and enable separate control of closure, release and voicing onset. Edit closure, release, aspiration and VOT; the following configuration is the release target. Legacy standalone aspiration frames remain readable, sortable and removable, and appear blank in the F0 plot. Enabling stop timing merges immediately following legacy aspiration segments. New sequences use aspiration duration within the card; the separate Add aspiration frame button is no longer provided."
+    "3119f34b8c1ccc389718e2d81febdb83849b2e3e26e72489cc8378470ea77860": {
+      "source": "在序列页签中展开口腔塞音或塞擦音卡片的爆破时序，启用后编辑闭塞和释放段。释放段包含除阻及可能的送气。旧序列中独立的送气帧仍可读取，启用时序时会合并紧随本帧的旧送气段。",
+      "translation": "In Sequence, expand burst timing on an oral stop or affricate and enable it to edit the closure and release intervals. The release interval includes opening and any aspiration. Older sequences can contain separate aspiration frames. Enabling timing merges a legacy aspiration interval immediately following this frame."
     },
     "a53522f74a19b6e22460309eaa296b1bb3510618bcea9f0b80a3e636544705cd": {
       "source": "设置声源、音量与基频",
@@ -842,33 +846,33 @@
       "source": "构型套装可导出为 .ptb-poses.json。导入前先核对模型、套装名称和音标列表；可作为新套装导入，也可合并到当前套装。合并遇到同名音标时明确选择保留已有或替换。导入确认前不会写入库，几何版本不同会提示按当前模型重算。",
       "translation": "Export a configuration set as .ptb-poses.json. Before importing, check the model, set name and symbol list. Import it as a new set or merge it into the active set, explicitly keeping existing or replacing matching symbols. Nothing is written to the library before confirmation. A different geometry version produces a notice that the current model will recalculate it."
     },
-    "2dbfa646c2b1b2c3e2ddab21ebb6cd4468f3d6228df330c2ca64d1835ade979a": {
-      "source": "从国际音标生成序列",
-      "translation": "Generate a sequence from IPA"
+    "27b48454647f9d81cb4577f3208fa4e383ebc8eaf518ca578f1c79491717b081": {
+      "source": "用文字或 IPA 生成关键帧",
+      "translation": "Generate keyframes from text or IPA"
     },
-    "d9adddf60bbfce3c084196ec3c4ebfb8a280e47159f9e1263d25416c93051c54": {
-      "source": "在序列页签的从国际音标生成中输入已存在于当前构型套装的音标。可以输入 a i u，也可以连续输入已存音标。解析按已存名称的最长匹配进行；空白用于分隔，不会自动生成静音。需要停顿时另加静音帧。",
-      "translation": "In Generate from IPA on the Sequence tab, enter symbols available in the active configuration set. Enter a i u or concatenate saved symbols. Parsing uses the longest matching saved name. Whitespace separates symbols and does not create silence; add an explicit silence frame for a pause."
+    "73ee5f4280aa6e962934e36dcb675916cf3e85170069d17cbbd528d923ee72e9": {
+      "source": "在序列页签选择“从文字合成”，可在同一句中输入汉字、英语和方括号内的 IPA，例如“你好，hello，[ʂ]。”。预览依次列出“你”“好”“hello”“[ʂ]”。方括号内直接采用所写读音，也可用全角［ ］。括号外的中英文逗号默认停 180 毫秒，中英文句号默认停 350 毫秒。连续标点取最长一次；方括号内的音节点只划分音节。选择汉字转写规则（含黄伯荣、廖序东和 Unt 宽式、严式），英语使用随软件提供的 CMUdict。个人词典使用 UTF-8 文本，每行写词或短语、一个 Tab 和 IPA，可写多行保存异读。输入文字或切换转写规则后自动列出音标。可选择多音字或异读，直接改 IPA、主次重音及读后停顿。未收录的词须补上读音；构型近似会标在读音下方。确认后点“生成关键帧并试听”，替换当前关键帧与曲线，可撤销替换。预览显示五度基频调值，生成后可在序列中编辑基频曲线。汉字保留所选本调；勾选某字下的连读建议，即按建议调形合成。两个连续三声、半三声和“一、不”有基础建议，三个以上连读三声可按分组手改。英文短语末可选保留词重音、升调或降调。只输入音标时，在同一窗口写 [a][i][u]，即可逐项检查读音并配谱。",
+      "translation": "In Sequence, choose Synthesize from text. Enter Chinese, English and bracketed IPA in the same sentence, for example 你好，hello，[ʂ]。 Full-width brackets also work. A comma adds a 180 ms pause and a full stop adds 350 ms. Consecutive punctuation uses the longest pause. A dot inside brackets marks a syllable boundary. Choose a Chinese transcription convention (Huang and Liao, or broad or narrow Unt). English uses bundled CMUdict. To import a personal dictionary, separate the word or phrase and its IPA with a tab in a UTF-8 text file. Repeat the entry on separate lines for alternative readings. The preview updates when the text or convention changes. Choose or edit readings, stress and pauses, and supply pronunciations for unknown words. Approximate poses are marked below the reading. Generate keyframes and preview replaces the sequence and curves, with undo. The preview shows five-level pitch values. Adjust the fundamental frequency curve in Sequence. Chinese characters retain their selected citation tones unless you accept a connected-speech suggestion. Suggestions cover paired third tones, half third tones, 一 and 不. For longer sequences of third tones, edit the grouping. For English phrase endings, retain lexical stress or choose a rise or fall. For IPA alone, enter [a][i][u] in the same window to review each entry and assign notes."
     },
-    "abae3e8ee4b39c74ad2db6a851f5781b7ff8f0d6346c832e90c20115c386deab": {
-      "source": "初始时长可选按音标类型或统一设置。按类型的起点为塞音 80 ms、浊擦音 160 ms、清擦音 180 ms、元音 200 ms；统一时长为 0.05–3 秒。它们是便于编辑的模型初值，生成后可逐项修改。",
-      "translation": "Choose initial durations by symbol type or use a uniform duration. Type-based starting values are 80 ms for stops, 160 ms for voiced fricatives, 180 ms for voiceless fricatives and 200 ms for vowels. Uniform duration is 0.05–3 seconds. These are editable model starting values; adjust each item after generation."
+    "2ec9320e686b86c0b34dfb7006c8af560b4a1f96a4458013efdf4a44712d263d": {
+      "source": "逐项预览读音和读后停顿。需要指定演唱时值时勾选“按简谱演唱”，设置拍速并输入简谱。生成后可继续在关键帧卡片中微调时长。",
+      "translation": "Review each reading and its following pause. For singing, enable numbered notation, set the tempo and enter the score. Fine-tune durations on the generated keyframe cards."
     },
-    "cc01c89b622420393532c9204cedd39ec0eb1243810062cd4c8e218f15eba689": {
-      "source": "点击添加到序列会把结果追加到已有列表。存在未保存构形的音标时，提示会列出缺项，本次不追加部分结果。先在当前套装保存相应构形，再生成。保留塞音使用闭塞与快速释放时序的勾选，可直接进入卡片的塞音时序编辑。",
-      "translation": "Click Add to sequence to append the result to the existing list. If symbols lack saved configurations, the notice lists them and no partial result is appended. Save those configurations in the active set before generating again. Leave stop closure and rapid-release timing enabled to edit stop timing directly on the resulting cards."
+    "0ec2882804433efbbf257e71f5ab54e758d933300dbcb2d1827c605aef2f42b6": {
+      "source": "点击“生成关键帧并试听”后，在序列页签检查音姿。要修改口腔塞音或塞擦音的时序，展开对应卡片的爆破时序。",
+      "translation": "Choose Generate keyframes and preview, then inspect the poses in Sequence. Open the burst timing section of an oral stop or affricate to adjust its timing."
     },
-    "32edfa2d67ce789a448c93451ba7b383bea45ecec123897dd708f133bbcd5db7": {
-      "source": "分别编辑闭塞、释放、送气与 VOT",
-      "translation": "Edit closure, release, aspiration and VOT separately"
+    "6dff4dbb3b862ecb43714af0aca00990ea73156a9e6c776e526628c4759c2453": {
+      "source": "调整闭塞与释放段",
+      "translation": "Adjust closure and release intervals"
     },
-    "2e5366a2d27343f48322e1fee53940f1a417f047e68fd66400640e575cfae40d": {
-      "source": "普通构形卡片中的塞音时序可设置闭塞 10–2999 ms、释放 1–50 ms、送气 0–1000 ms，合计不超过 3 秒。闭塞保持本帧构形，释放快速移向下一构形，后续送气时段使用清声。先把下一张普通构形卡片设为希望的释放目标。",
-      "translation": "Stop timing in a normal configuration card allows closure of 10–2999 ms, release of 1–50 ms and aspiration of 0–1000 ms, totalling no more than 3 seconds. Closure holds the current configuration, release moves rapidly towards the next, and aspiration uses an unvoiced source. First set the following normal configuration card to the intended release target."
+    "f9c99f6d3ef368071b3bd51a2278b99ad16fe97fe7eea7489e4dd1588b870e0c": {
+      "source": "闭塞期间保持阻塞构形。释放段从除阻开始，包含后续可能出现的送气。修改释放段时，其内部的除阻和送气按原有比例分配，并受引擎各自的时长范围约束。",
+      "translation": "Closure holds the constricted pose. The release interval begins with opening and includes any subsequent aspiration. Changing its length scales opening and aspiration in their existing proportions within the engine’s duration limits for each."
     },
-    "02d45014a581f4310172bebc4cb70522a088bf97542c4e0562507d2112f59036": {
-      "source": "VOT 为浊音起始时刻减去释放时刻。负值表示闭塞期预浊，不能早于闭塞起点；正值表示释放后的浊音起始。修改送气时长会更新正 VOT，修改 VOT 也会联动送气时长。卡片会显示释放、浊音起始与结束的具体时间。",
-      "translation": "VOT is voicing onset time minus release time. A negative value specifies prevoicing during closure and cannot precede closure onset; a positive value places voicing onset after release. Editing aspiration duration updates positive VOT, and editing VOT also updates aspiration duration. The card displays release, voicing onset and end times."
+    "df2bd8c4355816ca24dbc34a6e794cad972e2d545a23890f2e10526eebe1b64d": {
+      "source": "VOT 为浊音起始时刻减去释放时刻。已有负 VOT 的构形在调整时保留闭塞期预浊，起振最早在闭塞开始时。元音、近音和持续摩擦音使用普通帧。",
+      "translation": "VOT is voicing onset time minus release time. Adjusting a pose with negative VOT preserves prevoicing, bounded by the start of closure. Vowels, approximants and sustained fricatives use ordinary frames."
     },
     "5a6f8b8b1021d262067e54abdc005569833b86c9f3f927825ff325fea4da1d99": {
       "source": "这里的 VOT 是模型控制的时间关系。实际波形中的释放与周期起始还受构形、气压和声源设置影响，需要声学 VOT 时请从实际输出另行测量。",

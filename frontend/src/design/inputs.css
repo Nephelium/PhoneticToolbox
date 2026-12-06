@@ -1,0 +1,12 @@
+/* One input/select surface for the workbench and its owned M10 frame. */
+:root{--control-height:30px}
+input,select{box-sizing:border-box;border:1px solid var(--border,var(--line));border-radius:6px;background:var(--panel);padding:7px 10px;min-height:34px;min-width:0;font:inherit;line-height:normal;color:inherit}
+select{color-scheme:inherit;color:var(--text,var(--ink))}
+select option,select optgroup{background-color:var(--panel);color:var(--text,var(--ink))}
+select option:checked{background-color:var(--selected);color:var(--text,var(--ink))}
+input[type=checkbox]{accent-color:var(--accent);min-height:16px;width:16px;height:16px;padding:0}
+input[type=range]{accent-color:var(--accent);padding:0;border:0;min-height:24px}
+input::placeholder{color:var(--muted)}
+.module-frame input:not([type=checkbox]):not([type=range]),.module-frame select,
+:root[data-ui-controls=compact] input:not([type=checkbox]):not([type=range]),:root[data-ui-controls=compact] select{min-height:var(--control-height);padding:4px 7px}
+input:focus-visible,select:focus-visible{outline:none;border-color:var(--accent);background-color:var(--selected)}

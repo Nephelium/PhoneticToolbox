@@ -39,7 +39,6 @@ Examples:
 
 # SRC-TDKLATT: Copyright (c) 2017 Adrian Y. Cho and Daniel R Guest
 # MIT license in LICENSE. V3 removes device/file/demo adapters only.
-import math
 import numpy as np
 from scipy.signal import resample_poly
 
@@ -896,19 +895,7 @@ class Resonator(KlattComponent):
         self.anti = anti
 
     def calc_coef(self, ff, bw):
-        """
-        Calculates filter coefficients.
-
-        Calculates filter coefficients to implement resonator ala Klatt 1980.
-        If self.anti = True, modifies the coefficients after calculation to
-        turn the resonator into an antiresonator. Accepts center frequency and
-        bandwidth values, and accesseds non-time-varying parameters from mast.
-
-        Arguments:
-            ff (array): Array of center frequency values in Hz, with length
-                N_SAMP
-            bw (array): Array of bandwidth values in Hz, with length N_SAMP
-        """
+        """Calculate resonator (or antiresonator if self.anti) coefficients for ff and bw."""
         c = -np.exp(-2*np.pi*bw*self.mast.params["DT"])
         b = (2*np.exp(-np.pi*bw*self.mast.params["DT"])\
              *np.cos(2*np.pi*ff*self.mast.params["DT"]))
@@ -936,17 +923,19 @@ class Resonator(KlattComponent):
             bw (array): Array of bandwidth values in Hz, with length N_SAMP
         """
         a, b, c = self.calc_coef(ff, bw)
+        n_samp = self.mast.params["N_SAMP"]
         self.output[0] = a[0]*self.input[0]
-        if self.anti:
-            self.output[1] = a[1]*self.input[1] + b[1]*self.input[0]
-            for n in range(2, self.mast.params["N_SAMP"]):
-                self.output[n] = a[n]*self.input[n] + b[n]*self.input[n-1] \
-                                + c[n]*self.input[n-2]
-        else:
-            self.output[1] = a[1]*self.input[1] + b[1]*self.output[0]
-            for n in range(2,self.mast.params["N_SAMP"]):
-                self.output[n] = a[n]*self.input[n] + b[n]*self.output[n-1] \
-                                + c[n]*self.output[n-2]
+        if n_samp > 1:
+            if self.anti:
+                self.output[1] = a[1]*self.input[1] + b[1]*self.input[0]
+                for n in range(2, n_samp):
+                    self.output[n] = a[n]*self.input[n] + b[n]*self.input[n-1] \
+                                    + c[n]*self.input[n-2]
+            else:
+                self.output[1] = a[1]*self.input[1] + b[1]*self.output[0]
+                for n in range(2, n_samp):
+                    self.output[n] = a[n]*self.input[n] + b[n]*self.output[n-1] \
+                                    + c[n]*self.output[n-2]
         self.send()
 
 

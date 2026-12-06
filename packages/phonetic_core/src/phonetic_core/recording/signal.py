@@ -122,6 +122,54 @@ def denoise(value, profile, channels, strength=1.0):
     return y
 
 
+def auto_noise_profile(value, percentile=15.0):
+    """Estimate stationary noise spectrum from lowest-energy STFT frames."""
+    x = np.asarray(value, dtype=np.float32)
+    if x.ndim != 1 or len(x) < NFFT or not np.isfinite(x).all():
+        raise ValueError('自动估计噪声样本至少需要 1024 帧且均为有限值')
+    if not 1.0 <= float(percentile) <= 50.0:
+        raise ValueError('噪声估计分位比例须为 1–50')
+    _, _, z = signal.stft(x, window='hann', nperseg=NFFT, noverlap=NFFT - HOP, boundary=None, padded=False)
+    power = np.abs(z).astype(np.float64) ** 2
+    if not power.size or float(power.mean()) <= 1e-18:
+        raise ValueError('音频为静音，无法估计有效噪声谱')
+    energies = power.sum(axis=0)
+    nonzero = energies > 1e-18
+    candidate = power[:, nonzero] if np.any(nonzero) else power
+    cand_energies = energies[nonzero] if np.any(nonzero) else energies
+    keep_count = max(1, min(candidate.shape[1], int(np.ceil(candidate.shape[1] * float(percentile) / 100.0))))
+    quiet_indices = np.argpartition(cand_energies, keep_count - 1)[:keep_count]
+    profile = candidate[:, quiet_indices].mean(axis=1)
+    if float(profile.mean()) <= 1e-18:
+        raise ValueError('噪声样本为静音，无法估计有效噪声谱')
+    return profile, {
+        'algorithm': 'ptb-spectral-subtraction/1',
+        'noise_estimation': 'auto-quiet-frames',
+        'percentile': float(percentile),
+        'nfft': NFFT,
+        'hop': HOP,
+        'window': 'periodic_hann',
+        'gain_floor': 0.15,
+    }
+
+
+def auto_denoise(value, channels=None, strength=1.0, percentile=15.0):
+    """Apply automatic quiet-frame spectral subtraction on selected channels."""
+    x = audio(value)
+    selected = list(range(x.shape[1])) if channels is None else list(channels)
+    if not selected:
+        raise ValueError('未选择需要降噪的通道')
+    y = x.copy()
+    details = {}
+    for ch in selected:
+        if not 0 <= ch < x.shape[1]:
+            raise ValueError('处理通道不存在')
+        profile, meta = auto_noise_profile(x[:, ch], percentile=percentile)
+        y = denoise(y, profile, [ch], strength=strength)
+        details[ch] = meta
+    return y, details
+
+
 def gain_audio(value, gain_db, channels):
     x=audio(value);meter(x,gain_db);out=x.copy()
     for ch in channels:

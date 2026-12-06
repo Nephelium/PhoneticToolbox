@@ -59,3 +59,32 @@ def test_output_start_failure_is_visible_and_thread_stops(monkeypatch):
     assert not player.active and not player.completed
     assert player.error=='device disconnected during opening'
     player.stop()
+
+
+def test_disconnected_saved_output_falls_back_without_rewriting_preference(monkeypatch,tmp_path):
+    import json
+    device={'id':'Windows WASAPI|current','index':7,'name':'current','channels':2}
+    monkeypatch.setattr(audio,'output_devices',lambda:[device])
+    engine=SimpleNamespace(sr=48000,default_f0=120.,params=np.zeros(19))
+    config=tmp_path/'audio-settings.json'
+    original=json.dumps({'device':'Windows WASAPI|disconnected','volume':.37,'gain_db':3})
+    config.write_text(original,encoding='utf-8')
+    player=audio.LiveAudio(engine,playback_allowed=True,config_path=config)
+    assert player.device_key==device['id'] and player.device_fallback
+    assert player.volume==.37 and player.gain_db==3
+    assert config.read_text(encoding='utf-8')==original
+    player.configure(device=device['id'])
+    assert not player.device_fallback
+
+
+def test_output_lost_after_startup_resolves_before_opening_and_no_devices_is_explicit(monkeypatch):
+    device={'id':'Windows WASAPI|current','index':7,'name':'current','channels':2}
+    monkeypatch.setattr(audio,'output_devices',lambda:[device])
+    engine=SimpleNamespace(sr=48000,default_f0=120.,params=np.zeros(19))
+    player=audio.LiveAudio(engine,playback_allowed=True)
+    player.device_key='Windows WASAPI|disconnected'
+    player._resolve_device([device])
+    assert player.device_key==device['id'] and player.device_fallback
+    monkeypatch.setattr(audio,'output_devices',lambda:[])
+    with pytest.raises(ValueError,match='音频输出设备'):player.start(np.zeros(960))
+    assert not player.active and player.thread is None and player.error

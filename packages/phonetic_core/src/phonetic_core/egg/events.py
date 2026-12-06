@@ -4,7 +4,7 @@ See NOTICE.txt. Pure numerical compatibility layer, no file/device/GUI access.
 import numpy as np
 from scipy import signal
 import warnings
-from typing import Tuple, List, Optional
+from typing import Tuple, List
 from .errors import EggError, EggCancelled, check_cancel
 
 def find_gci_goi_peak_min_criterion(
@@ -140,7 +140,7 @@ def find_gci_goi_peak_min_criterion(
                     vval = egg_segment[lv]
                     pval = egg_segment[current_peak_idx]
                     thresh = vval + 0.25 * (pval - vval)
-                    crossings = np.where(np.diff(rising >= thresh) > 0)[0]
+                    crossings = np.where(np.diff((rising >= thresh).astype(np.int8)) > 0)[0]
                     if len(crossings) > 0:
                         ib = crossings[0]
                         ia = ib + 1
@@ -157,10 +157,11 @@ def find_gci_goi_peak_min_criterion(
             right_end = int(right_valleys[0]) if len(right_valleys) > 0 else min(N - 1, current_peak_idx + int(0.005 * fs))
             right_start = current_peak_idx
             if right_end - right_start > 1:
-                dseg = np.abs(deriv_all[right_start:right_end])
+                dseg = deriv_all[right_start:right_end]
                 if len(dseg) > 0:
-                    j = int(np.argmax(dseg))
-                    goi_indices_final.append(float(right_start + j))
+                    j = int(np.argmin(dseg))
+                    if dseg[j] < 0:
+                        goi_indices_final.append(float(right_start + j))
         else:
             if len(right_valleys) > 0:
                 rv = int(right_valleys[0])
@@ -169,7 +170,7 @@ def find_gci_goi_peak_min_criterion(
                     vval = egg_segment[rv]
                     pval = egg_segment[current_peak_idx]
                     thresh = vval + 0.25 * (pval - vval)
-                    crossings = np.where(np.diff(falling < thresh) > 0)[0]
+                    crossings = np.where(np.diff((falling < thresh).astype(np.int8)) > 0)[0]
                     if len(crossings) > 0:
                         ib = crossings[0]
                         ia = ib + 1

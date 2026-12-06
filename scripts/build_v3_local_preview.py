@@ -1,6 +1,7 @@
 """Build a local EXE and retire older owned build folders after success."""
 import argparse
 import hashlib
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -12,10 +13,83 @@ from build_artifacts import build_workspace
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def pack_icon_sheets(source, target, audit):
+    from PIL import Image
+
+    icons = source / 'app-icons'
+    catalog_path = icons / 'catalog.json'
+    if not catalog_path.is_file():
+        return
+    catalog = json.loads(catalog_path.read_text('utf8'))
+    rectangles = {}
+    for entry in catalog['icons']:
+        rectangles.setdefault(entry['sheet'], []).append(entry['rect'])
+    paths = {}
+    records = []
+    sheets = target / 'app-icons/sheets'
+    sheets.mkdir(parents=True)
+    padding = 3  # Preserve neighboring samples for Qt and canvas interpolation.
+    for name, rects in sorted(rectangles.items()):
+        path = Path(name)
+        if path.name != name or path.suffix.lower() != '.png':
+            raise ValueError('Unexpected application icon sheet: ' + name)
+        original = (icons / 'sheets' / name).read_bytes()
+        with Image.open(BytesIO(original)) as image:
+            mode = 'RGBA' if 'A' in image.getbands() or 'transparency' in image.info else 'RGB'
+            pixels = image.convert(mode)
+            used = Image.new(mode, image.size)
+            for x, y, width, height in rects:
+                if not (0 <= x < x + width <= image.width and 0 <= y < y + height <= image.height):
+                    raise ValueError('Icon crop is outside its source sheet: ' + name)
+                box = (max(0, x - padding), max(0, y - padding),
+                       min(image.width, x + width + padding), min(image.height, y + height + padding))
+                used.paste(pixels.crop(box), box[:2])
+            encoded = BytesIO()
+            used.save(encoded, 'WEBP', lossless=True, method=6, exact=True, **{
+                key: image.info[key] for key in ('icc_profile', 'exif', 'xmp') if key in image.info
+            })
+            packed = encoded.getvalue()
+            with Image.open(BytesIO(packed)) as restored:
+                if restored.size != used.size or restored.convert(mode).tobytes() != used.tobytes():
+                    raise ValueError('Icon sheet changed during lossless encoding: ' + name)
+        packed_name = path.with_suffix('.webp').name
+        if len(packed) >= len(original):
+            packed_name, packed = name, original
+        (sheets / packed_name).write_bytes(packed)
+        paths[name] = packed_name
+        records.append(dict(source=name, sourceBytes=len(original), sourceSha256=hashlib.sha256(original).hexdigest(),
+                            rectangles=rects, packed=packed_name, bytes=len(packed), sha256=hashlib.sha256(packed).hexdigest()))
+    for entry in catalog['icons']:
+        entry['sheet'] = paths[entry['sheet']]
+    (sheets.parent / 'catalog.json').write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + '\n', 'utf8')
+    omitted = sorted(p.name for p in (icons / 'sheets').iterdir() if p.is_file() and p.name not in paths)
+    audit.write_text(json.dumps(dict(paddingPixels=padding, sheets=records, unreferenced=omitted), indent=2) + '\n', 'utf8')
+
+
 def copy_runtime_frontend(source, target, audit, optimize_media=False, media_cache=None):
     """Freeze current chapters and only the media they actually use."""
     from release_content_policy import external_frontend_data
-    shutil.copytree(source, target, ignore=lambda folder, names: [n for n in names if n=='manual' or external_frontend_data(n)] if Path(folder) == source else [])
+
+    def ignore(folder, names):
+        path = Path(folder)
+        if path == source:
+            skip = [name for name in names if name == 'manual' or external_frontend_data(name)]
+            if optimize_media and 'ipa-reference-media' in names and (source / 'ipa-reference-media/index.json').is_file():
+                skip.append('ipa-reference-media')
+            return skip
+        if optimize_media and path == source / 'app-icons' and 'catalog.json' in names:
+            return ['sheets']
+        return []
+
+    shutil.copytree(source, target, ignore=ignore)
+    if optimize_media:
+        pack_icon_sheets(source, target, audit.with_name('icon-package-selection.json'))
+        if (source / 'ipa-reference-media/index.json').is_file():
+            sys.path.insert(0, str(ROOT / 'scripts/manual'))
+            from pack_media import pack_ipa_reference_media
+            ipa_cache = Path(media_cache).parent / 'ipa-media' if media_cache is not None else None
+            pack_ipa_reference_media(source / 'ipa-reference-media', target / 'ipa-reference-media',
+                                     audit.with_name('ipa-media-package-selection.json'), cache_root=ipa_cache)
     manual = source / 'manual'
     project = json.loads((manual / 'project.json').read_text('utf8'))
     downloads = manual / 'language-packs.json'
@@ -163,6 +237,10 @@ def main():
                     if hashlib.file_digest(stream, 'sha256').hexdigest() != expected:
                         raise ValueError('Cached scientific archive identity differs')
             shutil.copytree(cached_archive, snapshot / 'runtime-archive')
+            sys.path.insert(0, str(ROOT / 'release'))
+            from lossless_xz import repack
+            descriptor = repack(snapshot / 'runtime-archive/runtime-payload.tar.xz', descriptor,
+                                cache_root=ROOT / 'output/cache/lossless-xz')
         if options.host_archive_cache:
             host_cache=options.host_archive_cache.resolve()
             if not options.compact_onefile or not host_cache.is_relative_to(ROOT / 'output'):
@@ -181,7 +259,7 @@ def main():
         freeze(ROOT, snapshot)
         from source_snapshot import identity
         single_inputs = ('release/version.json', 'third_party/source-registry.json',
-                         'phonetic_toolbox/core/acoustic/reaper.exe',
+                         'resources/research/reaper.exe',
                          'tests/fixtures/m14/public.xlsx', 'tests/fixtures/m03/EGG-SYN-PCM16.npz')
         for relative in single_inputs:
             source, target = ROOT / relative, snapshot / relative
@@ -242,7 +320,7 @@ def main():
         from release_content_policy import exclusion
         data = []
         excluded_data = []
-        for relative in ('frontend/dist', 'resources/vocal_tract', 'resources/m05',
+        for relative in ('frontend/dist', 'resources/vocal_tract', 'resources/m05', 'resources/neural',
                          'contracts', 'backend/migrations', 'docs/manual', 'third_party/licenses'):
             source, target = ROOT / relative, snapshot / relative
             if relative == 'frontend/dist':
@@ -299,7 +377,7 @@ def main():
                  (snapshot / 'source-snapshot.json', '.'),
                  (snapshot/'release/version.json','release'),
                  (snapshot / 'third_party/source-registry.json', 'third_party'),
-                 (snapshot / 'phonetic_toolbox/core/acoustic/reaper.exe', 'resources/research'),
+                 (snapshot / 'resources/research/reaper.exe', 'resources/research'),
                  (snapshot / 'tests/fixtures/m14/public.xlsx', 'preview-fixtures'),
                  (snapshot / 'tests/fixtures/m03/EGG-SYN-PCM16.npz', 'preview-fixtures')]
         # Scientific runtimes are copied AFTER PyInstaller. Even --add-data makes
@@ -311,9 +389,6 @@ def main():
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / 'frontend/src/assets/ipa-plus' / filename, target)
             data.append((target, 'third_party/licenses/ipa-plus'))
-        # The isolated PyAV interpreter executes this authoritative helper as
-        # a script. PYZ bytecode alone cannot provide that external file.
-        data.append((snapshot / 'desktop/src/ptb_desktop/vocal_tract/mp4.py', 'ptb_desktop/vocal_tract'))
         for source, target in data:
             args += ['--add-data', str(source) + ';' + target]
         for package in ('ptb_worker', 'ptb_api', 'ptb_desktop', 'phonetic_core', 'uvicorn'):

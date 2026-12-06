@@ -12,7 +12,7 @@ function measure(){if(!el.value||!el.value.clientWidth)return;width.value=Math.m
 watch(()=>props.showLegend,async()=>{await nextTick();measure();const legend=el.value?.querySelector('.plot-legend');if(legend)observer?.observe(legend);});
 onMounted(()=>{observer=new ResizeObserver(()=>{cancelAnimationFrame(measureFrame);measureFrame=requestAnimationFrame(measure);});if(el.value){measure();observer.observe(el.value);const legend=el.value.querySelector('.plot-legend');if(legend)observer.observe(legend);}});onUnmounted(()=>{observer?.disconnect();cancelAnimationFrame(measureFrame);});
 const fontSize=computed(()=>fontPayload.value?.size??12);const chartHeight=computed(()=>Math.max(props.fill&&availableHeight.value?availableHeight.value-(props.showLegend?legendHeight.value:0):props.height,6*fontSize.value+40));
-const left=computed(()=>Math.max(54,Math.max(props.axisLabelWidth??0,...ticks(props.y).map(v=>label(v).length),...(props.right?ticks(props.right).map(v=>label(v).length):[]))*fontSize.value*.66+14)),top=computed(()=>fontSize.value+4),bottom=computed(()=>fontSize.value*2+22);const plotWidth=computed(()=>Math.max(1,width.value-left.value-(props.right||props.reserveRightAxis?left.value:16)));const plotHeight=computed(()=>chartHeight.value-top.value-bottom.value);
+const left=computed(()=>Math.max(54,Math.max(props.axisLabelWidth??0,...ticks(props.y).map(v=>label(v).length),...(props.right?ticks(props.right).map(v=>label(v).length):[]))*fontSize.value*.66+14)),top=computed(()=>fontSize.value+4),bottom=computed(()=>fontSize.value*2+25);const plotWidth=computed(()=>Math.max(1,width.value-left.value-(props.right||props.reserveRightAxis?left.value:16)));const plotHeight=computed(()=>chartHeight.value-top.value-bottom.value);
 const X=(v:number)=>left.value+(v-props.x[0])/(props.x[1]-props.x[0])*plotWidth.value;
 const Y=(v:number,right=false)=>{const r=right&&props.right?props.right:props.y;return top.value+(r[1]-v)/(r[1]-r[0])*plotHeight.value;};
 const ticks=(range:[number,number],count=5)=>Array.from({length:count},(_,i)=>range[0]+i/(count-1)*(range[1]-range[0]));
@@ -33,7 +33,7 @@ function cancelDrag(){drag=undefined;dragged=true;}
 function keys(event:KeyboardEvent){if(!props.interactive)return;const delta=(props.x[1]-props.x[0])*.1;if(event.key==='ArrowLeft')emit('pan',delta);else if(event.key==='ArrowRight')emit('pan',-delta);else if(event.key==='+'||event.key==='=')emit('zoom',.9);else if(event.key==='-')emit('zoom',1.1);else return;event.preventDefault();}
 </script>
 <template><div ref="el" class="scientific-plot" data-background-surface :class="{'fill-plot':fill}" :aria-label="title">
-<div v-if="showLegend" class="plot-legend"><span v-for="t in traces" :key="t.label" :style="{color:t.color}"><svg v-if="t.lineWidth||t.dash" class="legend-swatch" viewBox="0 0 28 12" aria-hidden="true"><line x1="1" x2="27" y1="6" y2="6" :stroke="t.color" :stroke-width="t.lineWidth??1.1" :stroke-dasharray="t.dash" stroke-linecap="round"/></svg>{{t.label}}{{t.right?tr('components.right_axis'):''}}</span><slot name="legend"/></div>
+<div v-if="showLegend" class="plot-legend"><span v-for="t in traces" :key="t.label"><svg class="legend-swatch" viewBox="0 0 28 12" aria-hidden="true"><line x1="1" x2="27" y1="6" y2="6" :stroke="t.color" :stroke-width="t.lineWidth??1.6" :stroke-dasharray="t.dash" stroke-linecap="round"/></svg>{{t.label}}{{t.right?tr('components.right_axis'):''}}</span><slot name="legend"/></div>
 <div v-if="empty" class="plot-empty" :style="{height:chartHeight+'px'}">{{tr('components.choose_a_stereo_wav_file_to_display_it_automatically')}}</div>
 <svg v-else :viewBox="`0 0 ${width} ${chartHeight}`" :style="{height:chartHeight+'px'}" role="img" :aria-label="title" @click="seek" @wheel="wheel" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="cancelDrag" @keydown="keys" :tabindex="interactive?0:undefined" :class="{interactive}">
 <defs><clipPath :id="clip"><rect :x="left" :y="top" :width="plotWidth" :height="plotHeight"/></clipPath></defs>
@@ -45,13 +45,13 @@ function keys(event:KeyboardEvent){if(!props.interactive)return;const delta=(pro
 <line v-for="(m,i) in markers" :key="i" :data-marker-label="m.label" :x1="X(m.time)" :x2="X(m.time)" :y1="top" :y2="top+plotHeight"  :stroke="m.color??'var(--success)'" :stroke-dasharray="m.dashed?'4 3':undefined" opacity=".75"><title>{{m.label}} {{m.time}}</title></line>
 </g>
 <rect :x="left" :y="top" :width="plotWidth" :height="plotHeight" fill="none" stroke="var(--border)"/>
-<text v-for="v in ticks(y)" :key="'l'+v" :x="left-7" :y="Y(v)+4" text-anchor="end">{{label(v,(y[1]-y[0])/4)}}</text>
-<text v-for="v in right?ticks(right):[]" :key="'r'+v" :x="left+plotWidth+7" :y="Y(v,true)+4">{{label(v,right?(right[1]-right[0])/4:undefined)}}</text>
+<text v-for="v in ticks(y)" :key="'l'+v" :x="left-7" :y="Y(v)" dominant-baseline="central" text-anchor="end">{{label(v,(y[1]-y[0])/4)}}</text>
+<text v-for="v in right?ticks(right):[]" :key="'r'+v" :x="left+plotWidth+7" :y="Y(v,true)" dominant-baseline="central">{{label(v,right?(right[1]-right[0])/4:undefined)}}</text>
 <text v-for="(v,i) in xTicks" :key="'x'+v" :x="X(v)" :y="chartHeight-fontSize-10" :text-anchor="i===0?'start':i===xTicks.length-1?'end':'middle'">{{label(v,(x[1]-x[0])/(xTicks.length-1))}}</text>
-<text :x="left" :y="fontSize">{{unit}}</text><text v-if="rightUnit" :x="left+plotWidth" :y="fontSize" text-anchor="end">{{rightUnit}}</text><text :x="width-4" :y="chartHeight-1" text-anchor="end">{{xUnit}}</text>
+<text :x="left" :y="fontSize">{{unit}}</text><text v-if="rightUnit" :x="left+plotWidth" :y="fontSize" text-anchor="end">{{rightUnit}}</text><text :x="width-4" :y="chartHeight-4" text-anchor="end">{{xUnit}}</text>
 </svg></div></template>
 <style scoped>
-.scientific-plot{min-width:0;font-family:var(--font-figure,var(--font));font-size:var(--figure-size,12px)}.scientific-plot>svg{display:block;width:100%;flex:none;max-width:100%;cursor:crosshair}.scientific-plot .interactive{touch-action:none;user-select:none}.scientific-plot .interactive:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.scientific-plot text{font-family:inherit;font-size:inherit;fill:var(--muted)}.plot-legend{display:flex;gap:12px;flex-wrap:wrap;min-height:20px;padding:2px 12px;font:inherit}.plot-empty{display:grid;place-items:center;color:var(--muted);padding:20px;text-align:center}
+.scientific-plot{min-width:0;font-family:var(--font-figure,var(--font));font-size:var(--figure-size,12px);font-variant-numeric:tabular-nums}.scientific-plot>svg{display:block;width:100%;flex:none;max-width:100%;cursor:crosshair}.scientific-plot .interactive{touch-action:none;user-select:none}.scientific-plot .interactive:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--accent)}.scientific-plot text{font-family:inherit;font-size:inherit;fill:var(--muted)}.plot-legend{display:flex;gap:12px;flex-wrap:wrap;min-height:20px;padding:2px 12px;font:inherit}.plot-empty{display:grid;place-items:center;color:var(--muted);padding:20px;text-align:center}
 .scientific-plot.fill-plot{height:100%;min-height:0}
-.plot-legend>span{display:inline-flex;align-items:center;gap:5px}.legend-swatch{width:28px;height:12px;flex:none}
+.plot-legend>span{display:inline-flex;align-items:center;gap:5px;color:var(--text)}.legend-swatch{width:28px;height:12px;flex:none}
 </style>

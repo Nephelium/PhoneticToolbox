@@ -45,7 +45,7 @@ def test_lateral_has_real_central_contact_and_two_side_passages(engine):
 def test_full_closure_is_near_silent_without_output_gating(engine):
     engine.set_manual_root(False)
     def rms(symbol):
-        tube=engine.prepare_tube(engine.presets[symbol]);g=engine.glottis(source={'mode':'voiceless'})
+        tube=engine.prepare_tube(engine.presets[symbol]);g=engine.glottis(source={'mode':'voiceless-fricative'})
         engine.reset_tube(tube,g)
         # Use the captured one-second condition, after the startup ring-down.
         audio=np.concatenate([engine.block_tube(tube,g) for _ in range(50)])
@@ -62,7 +62,7 @@ def test_frication_has_high_frequency_noise_and_depends_on_pressure(engine):
     from scipy.signal import welch
     def measure(pressure,side=.32):
         p=list(engine.presets['s']);p[18]=side
-        tube=engine.prepare_tube(p);g=engine.glottis(source={'mode':'voiceless','pressure_pa':pressure})
+        tube=engine.prepare_tube(p);g=engine.glottis(source={'mode':'voiceless-fricative','pressure_pa':pressure})
         engine.reset_tube(tube,g)
         y=np.concatenate([engine.block_tube(tube,g) for _ in range(50)])[-24000:]
         f,power=welch(y,engine.sr,nperseg=2048)

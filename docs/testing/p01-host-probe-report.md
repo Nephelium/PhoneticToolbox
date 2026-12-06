@@ -6,7 +6,7 @@
 
 - 本地单文件：`output/p01-probe/PhoneticToolbox-P01.exe`。
 - 最终文件为 **207,535,078 字节（约 207.5 MB / 197.9 MiB）**；SHA-256：`e297b46d2298e85f0a7249660c7642298b7bdf617510e492327e210168907eeb`。
-- 源码与命令：[desktop/experiments/README.md](../../desktop/experiments/README.md)。运行时不需要启动 Node、Vite、Python 命令或云端服务器。
+- 源码与命令：`desktop/experiments/README.md`。运行时不需要启动 Node、Vite、Python 命令或云端服务器。
 - 页面：真实 WAV 波形、多声道、整数采样选区、选区缩放、试听/暂停/继续/停止、中文/IPA、浅深主题与窄窗口适配。
 - 本轮只读载入，不修改音频；合成测试音明确标为测试音，不是科研计算结果。P01 格式限制见试用说明，未实现模块没有伪装成可用入口。
 

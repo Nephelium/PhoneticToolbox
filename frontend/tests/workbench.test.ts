@@ -1,7 +1,38 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 import {parseWav,selection,envelope} from '../src/platform/wav.ts';import {modules,groups} from '../src/app/registry.ts';
+import {MODULE_DESCRIPTORS,LEAVE_PROJECT_ORDER,navGroupsForSidebar,closeModalCopy} from '../src/app/module-descriptors.ts';
 const bytes=readFileSync(new URL('../src/assets/SYN-EGG-44100.wav',import.meta.url));
 const buffer=()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer;
+test('registry.ts and module-descriptors.ts match contracts/modules.json SSOT',()=>{
+ const contract=JSON.parse(readFileSync(new URL('../../contracts/modules.json',import.meta.url),'utf8'));
+ assert.deepEqual(modules.map(m=>m.id),contract.modules.map((m:any)=>m.id));
+ for(const item of contract.modules){
+  const mod=modules.find(m=>m.id===item.id);
+  assert(mod,`missing ${item.id} in registry.ts`);
+  assert.equal(mod.group,item.group);
+  assert.equal(mod.icon,item.icon);
+  assert.equal(mod.usesGlobalTransport,item.usesGlobalTransport);
+  const desc=MODULE_DESCRIPTORS[mod.id];
+  assert(desc,`missing descriptor for ${item.id}`);
+  assert.equal(desc.usesGlobalTransport,item.usesGlobalTransport);
+  assert(LEAVE_PROJECT_ORDER.includes(mod.id),`LEAVE_PROJECT_ORDER missing ${item.id}`);
+ }
+ assert.equal(Object.keys(MODULE_DESCRIPTORS).length,contract.modules.length);
+});
+test('U2 collapsed sidebar restores all 19 icons while expanded search filters and hides empty collapsed headings',()=>{
+ const matched=modules.filter(m=>m.id==='M09');
+ const expandedMatched=navGroupsForSidebar(groups,modules,matched,false);
+ assert.equal(expandedMatched.length,1);
+ assert.equal(expandedMatched.flatMap(g=>g.items).length,1);
+ const collapsedMatched=navGroupsForSidebar(groups,modules,matched,true);
+ assert.equal(collapsedMatched.flatMap(g=>g.items).length,19);
+ const collapsedEmpty=navGroupsForSidebar(groups,modules,[],true);
+ assert.equal(collapsedEmpty.flatMap(g=>g.items).length,19);
+ const collapsedZeroGroup=navGroupsForSidebar(groups,modules.filter(m=>m.group!==3),[],true);
+ assert.equal(collapsedZeroGroup.length,3);
+ assert.notEqual(closeModalCopy('M19',false,'语言地图').title,closeModalCopy('M01',false,'参数估计').title);
+ assert.notEqual(closeModalCopy('M10',false,'生理参数合成').title,closeModalCopy('M01',false,'参数估计').title);
+});
 test('new modules preserve all original workspace IDs and remain in visible groups',()=>{
  const original=['参数估计','参数显示','EGG 信号分析','LPC 谱图','唇形提取','声学参数合成','发声类型合成','变速变调','语谱图转音频','生理参数合成','MFA 自动标注','TextGrid标注','汉字转国际音标','音系归纳','感知实验'];
  original.forEach((title,i)=>{const m=modules.find(m=>m.id===`M${String(i+1).padStart(2,'0')}`);assert.equal(m?.title,title);assert.equal(m?.group,Math.floor(i/5));});

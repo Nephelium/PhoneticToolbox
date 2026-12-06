@@ -67,10 +67,24 @@
               "irapt1",
               "praat_fallback",
               "unavailable",
-              "disabled"
+              "disabled",
+              "swift-f0/0.3.0"
             ],
             "title": "Actual",
             "type": "string"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Details"
           },
           "reason": {
             "anyOf": [
@@ -101,7 +115,8 @@
           "stage": {
             "enum": [
               "reaper",
-              "wm_f0"
+              "wm_f0",
+              "swift"
             ],
             "title": "Stage",
             "type": "string"
@@ -497,6 +512,15 @@
             "title": "Max Duration S",
             "type": "integer"
           },
+          "preprocessing": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxProperties": 1000,
+            "title": "Preprocessing",
+            "type": "object"
+          },
           "revision": {
             "const": "bounded/1",
             "default": "bounded/1",
@@ -748,7 +772,8 @@
             "default": "legacy-numeric/1",
             "enum": [
               "legacy-numeric/1",
-              "reviewed-numeric/1"
+              "reviewed-numeric/1",
+              "reviewed-numeric/2"
             ],
             "title": "Algorithm Version",
             "type": "string"
@@ -766,7 +791,8 @@
             "enum": [
               "acoustic/1",
               "acoustic/2",
-              "acoustic/3"
+              "acoustic/3",
+              "acoustic/4"
             ],
             "title": "Computation Revision",
             "type": "string"
@@ -780,7 +806,7 @@
             "type": "string"
           },
           "core_version": {
-            "maxLength": 80,
+            "maxLength": 120,
             "minLength": 1,
             "title": "Core Version",
             "type": "string"
@@ -917,6 +943,36 @@
               "LipWidth",
               "LipOpen",
               "LipCirc",
+              "sF0",
+              "H1_sF0",
+              "H2_sF0",
+              "H4_sF0",
+              "A1_sF0",
+              "A2_sF0",
+              "A3_sF0",
+              "H1H2u_sF0",
+              "H2H4u_sF0",
+              "H1A1u_sF0",
+              "H1A2u_sF0",
+              "H1A3u_sF0",
+              "H1A1c_sF0",
+              "H1A2c_sF0",
+              "H1A3c_sF0",
+              "H1H2c_sF0",
+              "H2H4c_sF0",
+              "H2K_sF0",
+              "H5K_sF0",
+              "H42Ku_sF0",
+              "H2KH5Ku_sF0",
+              "H42Kc_sF0",
+              "H2KH5Kc_sF0",
+              "CPP_sF0",
+              "HNR05_sF0",
+              "HNR15_sF0",
+              "HNR25_sF0",
+              "HNR35_sF0",
+              "SHR_sF0",
+              "SpectralSlope_sF0",
               "SOE_pF0",
               "SOE_rF0"
             ],
@@ -1236,11 +1292,41 @@
                 "LipArea",
                 "LipWidth",
                 "LipOpen",
-                "LipCirc"
+                "LipCirc",
+                "sF0",
+                "H1_sF0",
+                "H2_sF0",
+                "H4_sF0",
+                "A1_sF0",
+                "A2_sF0",
+                "A3_sF0",
+                "H1H2u_sF0",
+                "H2H4u_sF0",
+                "H1A1u_sF0",
+                "H1A2u_sF0",
+                "H1A3u_sF0",
+                "H1A1c_sF0",
+                "H1A2c_sF0",
+                "H1A3c_sF0",
+                "H1H2c_sF0",
+                "H2H4c_sF0",
+                "H2K_sF0",
+                "H5K_sF0",
+                "H42Ku_sF0",
+                "H2KH5Ku_sF0",
+                "H42Kc_sF0",
+                "H2KH5Kc_sF0",
+                "CPP_sF0",
+                "HNR05_sF0",
+                "HNR15_sF0",
+                "HNR25_sF0",
+                "HNR35_sF0",
+                "SHR_sF0",
+                "SpectralSlope_sF0"
               ],
               "type": "string"
             },
-            "maxItems": 80,
+            "maxItems": 120,
             "title": "Keys",
             "type": "array"
           },
@@ -2619,6 +2705,17 @@
             ],
             "default": null,
             "title": "Suggested Db Range"
+          },
+          "swift": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EggSeries"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -2771,6 +2868,15 @@
             "title": "Auto Prominence",
             "type": "boolean"
           },
+          "egg_f0_method": {
+            "default": "gci/1",
+            "enum": [
+              "gci/1",
+              "praat/2"
+            ],
+            "title": "Egg F0 Method",
+            "type": "string"
+          },
           "export_policy": {
             "const": "sample-aligned/1",
             "default": "sample-aligned/1",
@@ -2875,6 +2981,11 @@
           "keep_reaper_f0": {
             "default": false,
             "title": "Keep Reaper F0",
+            "type": "boolean"
+          },
+          "keep_swift_f0": {
+            "default": false,
+            "title": "Keep Swift F0",
             "type": "boolean"
           },
           "lowpass_cutoff": {
@@ -3730,6 +3841,15 @@
             "title": "Egg Channel",
             "type": "integer"
           },
+          "f0_method": {
+            "default": "gci/1",
+            "enum": [
+              "gci/1",
+              "praat/2"
+            ],
+            "title": "F0 Method",
+            "type": "string"
+          },
           "gci_method": {
             "default": "slope",
             "enum": [
@@ -4433,7 +4553,8 @@
             "default": "parselmouth",
             "enum": [
               "parselmouth",
-              "reaper"
+              "reaper",
+              "swift"
             ],
             "title": "F0 Backend",
             "type": "string"
@@ -4831,6 +4952,15 @@
               }
             ],
             "title": "End"
+          },
+          "f0_method": {
+            "default": "praat",
+            "enum": [
+              "praat",
+              "swift"
+            ],
+            "title": "F0 Method",
+            "type": "string"
           },
           "modified_f0": {
             "anyOf": [
@@ -5593,6 +5723,22 @@
         "title": "MessageInput",
         "type": "object"
       },
+      "ModelDownload": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "default": "vocoder",
+            "enum": [
+              "vocoder",
+              "amplitude_pipeline"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "title": "ModelDownload",
+        "type": "object"
+      },
       "PaperRequest": {
         "additionalProperties": false,
         "properties": {
@@ -5790,7 +5936,8 @@
               "M15",
               "M16",
               "M17",
-              "M18"
+              "M18",
+              "M19"
             ],
             "title": "Module",
             "type": "string"
@@ -6093,6 +6240,11 @@
             "title": "Action",
             "type": "string"
           },
+          "auto_noise": {
+            "default": false,
+            "title": "Auto Noise",
+            "type": "boolean"
+          },
           "channel": {
             "default": 0,
             "maximum": 7.0,
@@ -6150,6 +6302,15 @@
             "minimum": 1.0,
             "title": "Max Output Bytes",
             "type": "integer"
+          },
+          "method": {
+            "default": "spectral",
+            "enum": [
+              "spectral",
+              "dpdfnet"
+            ],
+            "title": "Method",
+            "type": "string"
           },
           "reference_end": {
             "anyOf": [
@@ -6601,7 +6762,8 @@
             "default": "griffin_lim",
             "enum": [
               "griffin_lim",
-              "neural_pipeline"
+              "neural_pipeline",
+              "amplitude_pipeline"
             ],
             "title": "Algorithm",
             "type": "string"
@@ -6643,6 +6805,17 @@
               }
             ],
             "title": "Corners"
+          },
+          "dynamic_known": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dynamic Known"
           },
           "dynamic_range": {
             "default": 60,
@@ -6799,6 +6972,17 @@
             "maximum": 1000.0,
             "title": "Win Length Ms",
             "type": "number"
+          },
+          "window_known": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Known"
           }
         },
         "title": "Spec2WavConfig",
@@ -11710,6 +11894,23 @@
     "/api/v1/jobs/spec2wav/vocoder/download": {
       "post": {
         "operationId": "download_local_vocoder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ModelDownload"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -11718,6 +11919,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Download",
@@ -12020,7 +12231,8 @@
                 "M15",
                 "M16",
                 "M17",
-                "M18"
+                "M18",
+                "M19"
               ],
               "title": "Module",
               "type": "string"

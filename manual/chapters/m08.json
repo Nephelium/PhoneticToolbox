@@ -35,6 +35,18 @@
         ]
       },
       {
+        "type": "paragraph",
+        "attrs": {
+          "id": "m08-neural-audio-preview"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "本地测试版新增SwiftF0提取方法。切换后重新分析当前原音，合成结果重新测量及批量任务使用所选方法，SwiftF0原生帧距16 ms。"
+          }
+        ]
+      },
+      {
         "type": "heading",
         "attrs": {
           "id": "m08-purpose",

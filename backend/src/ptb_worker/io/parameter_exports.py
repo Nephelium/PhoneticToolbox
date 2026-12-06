@@ -12,7 +12,6 @@ import json
 import math
 import sqlite3
 import struct
-import sys
 from zipfile import ZipFile, ZIP_DEFLATED
 from .limits import Limits, LimitedBuffer, LimitError, FormatError, Cancelled
 from .scratch import Scratch

@@ -1,10 +1,9 @@
 """Composable regional controls over an authored sequence, without pose mutation."""
-import copy
 import math
 from .sequence_controls import validate_global_controls, apply_global_controls, EXTRA_LIMITS
 from .lips import LIP_KEYS, validate_lip_shape
 from .source import validate_source
-from .perturbation import DEFAULT_PERTURBATION, validate_perturbation
+from .perturbation import PERTURBATION_KEYS, perturbation_value
 
 
 def validate_features(engine,value=None):
@@ -15,7 +14,9 @@ def validate_features(engine,value=None):
         if not isinstance(item,dict):raise ValueError('无效的超音段特征')
         key=item.get('id');enabled=item.get('enabled',True)
         if not isinstance(key,str) or not 1<=len(key)<=64 or key in seen or type(enabled) is not bool:raise ValueError('超音段特征标识无效或重复')
-        parameter=item.get('parameter');control=validate_global_controls(engine,{parameter:{'mode':item.get('mode'),'value':item.get('value')}})[parameter]
+        parameter=item.get('parameter')
+        if parameter in ('coarticulation','vowel_coarticulation'):raise ValueError('协同发音总强度不能用作区段特征')
+        control=validate_global_controls(engine,{parameter:{'mode':item.get('mode'),'value':item.get('value')}})[parameter]
         scope=item.get('selection')
         if not isinstance(scope,dict):raise ValueError('请选择关键帧或起止时间')
         if scope.get('kind')=='frames':
@@ -59,8 +60,8 @@ def apply_features(engine,pose,compiled,seconds,total):
     for key in fixed.keys()|offset.keys():
         if key in fixed:base=fixed[key]
         elif key in LIP_KEYS:base=validate_lip_shape(pose.get('lip_shape'))[LIP_KEYS.index(key)]
-        elif key=='pressure_pa':base=validate_source(pose.get('source'))['pressure_pa']
-        elif key in ('jitter','shimmer'):base=(validate_perturbation(pose.get('perturbation')) or DEFAULT_PERTURBATION)[key]
+        elif key=='pressure_pa':base=validate_source(pose.get('source'),engine.source_presets)['pressure_pa']
+        elif key in PERTURBATION_KEYS:base=perturbation_value(engine,pose.get('perturbation'),key)
         elif key in EXTRA_LIMITS:base=pose.get(key,1. if key=='lip_width' else 0.)
         else:base=pose['params'][engine.names.index(key)]
         controls[key]={'mode':'fixed','value':base+offset.get(key,0.)}

@@ -23,7 +23,8 @@ def test_lip_time_modes_against_independent_old_capture(mode):
         data[key]=[3*i,1*i,2*i,99*i,4*i,5*i]
     data['area'][2]=np.nan
     if mode=='metadata': data['metadata']['audio_first_frame_time']=100.
-    result=interpolate_lip(data,np.array(old['target_times']),companion_start=100. if mode=='companion' else None)
+    # Legacy v2 fixture verifies time-axis rebasing across 250-500 ms sparse samples (pre-200ms gap policy).
+    result=interpolate_lip(data,np.array(old['target_times']),companion_start=100. if mode=='companion' else None,max_gap_s=None)
     for key,value in result.items():
         expected=np.array(old['modes'][mode][key]['values'],dtype=float)
         np.testing.assert_array_equal(value,expected)

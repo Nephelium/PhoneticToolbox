@@ -1,8 +1,8 @@
 # M01-B source_ids: SRC-PRAAT, SRC-REAPER, SRC-IRAPT, SRC-WMPC, SRC-VOICESAUCE, SRC-OPENSAUCE; migration evidence: docs/modules/evidence/M01-core-migration.json
 from dataclasses import asdict
-from typing import Optional, List
+import math
+from typing import Optional, Sequence
 import numpy as np
-import pandas as pd
 from ..models.acoustic import AcousticConfig, AnalysisResult
 from ..models.audio import AudioInput
 from ..models.associations import AcousticAssociations
@@ -22,7 +22,6 @@ from ..acoustic import (
     compute_jitter_shimmer,
     compute_spectral_slope,
     compute_soe,
-    correct_formants,
     compute_H1A1A2A3_corrected,
     compute_H1H2_H2H4_corrected,
     compute_corrections_H2KH5K,
@@ -31,70 +30,130 @@ from ..acoustic import (
     compute_voiced_mask
 )
 
+FORMANT_KEYS = frozenset({'pF1', 'pF2', 'pF3', 'pF4', 'pB1', 'pB2', 'pB3', 'pB4'})
+
+
+def _authoritative_frame_count(sample_count: int, fs: int, frameshift_ms: float) -> int:
+    """Canonical zero-based frame count shared across Intensity, formants, and streaming."""
+    hop_samples = fs * frameshift_ms / 1000.0
+    if sample_count <= 0 or hop_samples <= 0.0:
+        return 0
+    return int(math.floor((sample_count + 0.5) / hop_samples + 1e-8))
+
+
+def resolve_acoustic_dependencies(
+    config: AcousticConfig,
+    *,
+    selective: bool,
+    has_extra_f0: bool = False,
+) -> dict[str, bool]:
+    """Resolve which upstream acoustic estimators are required by the selected columns."""
+    selected = set(config.selected_parameter_keys or ())
+    unfiltered = (not selective) or (not selected)
+    swift_selected = bool(selected) and any(k == 'sF0' or k.endswith('_sF0') for k in selected)
+    needs_jitter_shimmer = unfiltered or any(k.startswith(('Jitter_', 'Shimmer_')) for k in selected)
+    needs_spectral_batch = (
+        unfiltered
+        or has_extra_f0
+        or any(
+            k.startswith(('H', 'A'))
+            and not k.startswith('HNR')
+            and k.endswith(('_pF0', '_rF0', '_sF0'))
+            for k in selected
+        )
+    )
+    needs_formants = unfiltered or has_extra_f0 or bool(selected & FORMANT_KEYS) or needs_spectral_batch
+    needs_pf0 = (
+        unfiltered
+        or ('pF0' in selected)
+        or any(k.endswith('_pF0') for k in selected)
+        or needs_jitter_shimmer
+        or config.only_voiced
+    )
+    needs_rf0 = config.use_reaper and (
+        unfiltered
+        or ('rF0' in selected)
+        or any(k.endswith('_rF0') for k in selected)
+        or config.only_voiced
+    )
+    return {
+        'swift_selected': swift_selected,
+        'needs_jitter_shimmer': needs_jitter_shimmer,
+        'needs_formants': needs_formants,
+        'needs_pf0': needs_pf0,
+        'needs_rf0': needs_rf0,
+    }
+
+
 def analyze_audio(audio: AudioInput, config: AcousticConfig, associations=None, backends=None, cancellation=None, *, extra_f0=None, silence_reference_db=None, selective=False) -> AnalysisResult:
     """Array-only M01 computation. Native execution and persistence belong to adapters."""
-    if not isinstance(audio,AudioInput): raise TypeError('audio must be AudioInput')
-    backends=backends or AcousticBackends()
-    associations=associations or AcousticAssociations()
-    backend_events=[]
+    if not isinstance(audio, AudioInput):
+        raise TypeError('audio must be AudioInput')
+    backends = backends or AcousticBackends()
+    associations = associations or AcousticAssociations()
+    backend_events = []
     selected = set(config.selected_parameter_keys or ())
+    deps = resolve_acoustic_dependencies(config, selective=selective, has_extra_f0=extra_f0 is not None)
+
     def needs(*keys):
         return not selective or not selected or bool(selected.intersection(keys))
+
     def branch_needed(kind):
-        return not selective or not selected or any(k.endswith('_'+kind) for k in selected)
+        return not selective or not selected or any(k.endswith('_' + kind) for k in selected)
 
     def checkpoint():
-        if cancellation is not None: cancellation()
+        if cancellation is not None:
+            cancellation()
+
     checkpoint()
-    y=audio.scientific_mono()
-    fs=audio.sample_rate_hz
+    y = audio.scientific_mono()
+    fs = audio.sample_rate_hz
     if not len(y):
         # The array API keeps an empty result for empty input. Task publication
         # rejects empty audio before calling this API; no algorithm is invoked.
-        return AnalysisResult(time_axis=np.array([],dtype=float),f0_praat=np.array([],dtype=float),
-            sampling_rate=fs,config_snapshot=asdict(config))
-    wav_path='<decoded audio>'
+        return AnalysisResult(
+            time_axis=np.array([], dtype=float),
+            f0_praat=np.array([], dtype=float),
+            sampling_rate=fs,
+            config_snapshot=asdict(config),
+        )
     # Use config object properties
     frameshift_ms = config.frameshift_ms
     min_f0 = config.min_f0
     max_f0 = config.max_f0
     n_periods = config.n_periods
+    target_len = _authoritative_frame_count(len(y), fs, frameshift_ms)
+    target_times = np.arange(target_len, dtype=float) * frameshift_ms / 1000.0
+    dummy_f0 = np.zeros(target_len)
 
     # --- 0. Calculate Intensity & Silence Mask ---
-    # User requested: "silence threshold" default 0.03.
-    # Energy lower than this threshold -> all params set to NaN.
-    # "silence_threshold" (0.03) usually means relative to maximum intensity (amplitude ratio).
-    # We calculate Intensity (dB) first.
     try:
-        # We use pF0 for framing alignment if possible, but we don't have it yet.
-        # So we pass None for F0, compute_energy will generate frames based on length.
-        # Or better, we generate dummy F0 or just rely on frameshift.
-        # compute_energy expects F0 to determine length.
-        # Let's estimate length.
-        est_len = int(len(y) / (fs * frameshift_ms / 1000.0))
-        dummy_f0 = np.zeros(est_len)
-
         intensity = compute_energy(y, fs, frameshift_ms, dummy_f0, energy_window_ms=config.energy_window_ms)
 
-        # Determine silence threshold in dB using new core function
+        # Determine silence threshold in dB using core function
         silence_mask = compute_silence_mask(intensity, config.silence_threshold)
         if silence_reference_db is not None:
-            silence_mask = (~np.isfinite(intensity)) | (intensity < silence_reference_db + 20*np.log10(max(1e-9, config.silence_threshold)))
+            silence_mask = (~np.isfinite(intensity)) | (
+                intensity < silence_reference_db + 20 * np.log10(max(1e-9, config.silence_threshold))
+            )
 
     except Exception as e:
         raise_stage_failure('energy', e)
 
     checkpoint()
-    # --- 1. 计算 Formants (Praat Burg) ---
-    try:
-        formant_res = compute_praat_formants(
-            audio,
-            frameshift_ms,
-            max_formant=config.max_formant,
-            num_formants=config.num_formants
-        )
-    except Exception as e:
-        raise_stage_failure('formants', e)
+    # --- 1. 计算 Formants (Praat Burg, on demand when selective) ---
+    formant_res = {}
+    if deps['needs_formants'] and target_len > 0:
+        try:
+            formant_res = compute_praat_formants(
+                audio,
+                frameshift_ms,
+                max_formant=config.max_formant,
+                num_formants=config.num_formants,
+                pf0=dummy_f0,
+            )
+        except Exception as e:
+            raise_stage_failure('formants', e)
 
     # 获取共振峰数据供后续使用
     pF1 = formant_res.get("pF1")
@@ -106,33 +165,33 @@ def analyze_audio(audio: AudioInput, config: AcousticConfig, associations=None, 
     pB3 = formant_res.get("pB3")
     pB4 = formant_res.get("pB4")
 
-    target_len = len(pF1)
-    target_times = np.arange(target_len, dtype=float) * frameshift_ms / 1000.0
-
     checkpoint()
-    # --- 3. 计算 F0 (Praat & REAPER) ---
+    # --- 3. 计算 F0 (Praat & REAPER, on demand when selective) ---
     f0_data = {}
 
     # 3.1 Praat F0
-    try:
-        pf0_track = compute_praat_f0_track(
-            audio,
-            frameshift_ms,
-            min_f0,
-            max_f0,
-            "cc",
-        )
-        f0_data["pF0"] = align_track_to_grid(
-            pf0_track.times,
-            pf0_track.values,
-            target_times,
-        )
-    except Exception as e:
-        raise_stage_failure('praat_pitch', e)
+    if deps['needs_pf0'] and target_len > 0:
+        try:
+            pf0_track = compute_praat_f0_track(
+                audio,
+                frameshift_ms,
+                min_f0,
+                max_f0,
+                "cc",
+            )
+            f0_data["pF0"] = align_track_to_grid(
+                pf0_track.times,
+                pf0_track.values,
+                target_times,
+            )
+        except Exception as e:
+            raise_stage_failure('praat_pitch', e)
+    else:
+        f0_data["pF0"] = np.full(target_len, np.nan)
 
     # 3.2 REAPER F0 (Optional)
     try:
-        if config.use_reaper:
+        if deps['needs_rf0'] and target_len > 0:
             # REAPER expects seconds, config has ms
             rf0_res = backends.reaper(
                 audio,
@@ -142,7 +201,7 @@ def analyze_audio(audio: AudioInput, config: AcousticConfig, associations=None, 
                 hilbert=config.reaper_hilbert,
                 no_highpass=config.reaper_no_highpass,
             )
-            backend_events.append({"stage":"reaper","actual":rf0_res.actual_backend,"reason":rf0_res.reason})
+            backend_events.append({"stage": "reaper", "actual": rf0_res.actual_backend, "reason": rf0_res.reason})
             f0_data["rF0"] = align_track_to_grid(
                 rf0_res.times,
                 rf0_res.values,
@@ -155,15 +214,26 @@ def analyze_audio(audio: AudioInput, config: AcousticConfig, associations=None, 
 
     checkpoint()
     # --- 4. 基于 F0 计算衍生参数 (Harmonics, Amplitudes, Corrections, etc.) ---
-    # 我们需要为 pF0 和 rF0 分别计算一套参数
-
     derived_data = {}
+
+    swift_selected = deps['swift_selected']
+    if swift_selected:
+        if backends.swift is None:
+            raise ValueError('SwiftF0 推理组件未准备')
+        track = backends.swift(audio, min_f0, max_f0, check=checkpoint)
+        f0_data['sF0'] = align_track_to_grid(track.times, track.values, target_times)
+        derived_data['sF0'] = f0_data['sF0'].copy()
+        backend_events.append(dict(stage='swift', actual=track.actual_backend,
+            native_step_s=.016, times_s=track.times.tolist(),
+            f0_hz=[float(v) if np.isfinite(v) else None for v in track.values],
+            confidence=track.confidence.tolist(), threshold=.5,
+            effective_range_hz=[max(46.875,min_f0), min(2093.75,max_f0)]))
 
     if extra_f0 is not None:
         f0_data['gF0'] = np.asarray(extra_f0(target_times), dtype=float)
         if f0_data['gF0'].shape != target_times.shape: raise ValueError('invalid_gci_f0_grid')
         derived_data['gF0'] = f0_data['gF0'].copy()
-    for f0_type in ["pF0", "rF0"] + (['gF0'] if extra_f0 is not None else []):
+    for f0_type in ["pF0", "rF0"] + (['sF0'] if swift_selected else []) + (['gF0'] if extra_f0 is not None else []):
         if f0_type != 'gF0' and not branch_needed(f0_type): continue
         checkpoint()
         f0 = f0_data[f0_type]
@@ -189,7 +259,8 @@ def analyze_audio(audio: AudioInput, config: AcousticConfig, associations=None, 
             # Use new Batch Computation
             try:
                 spec_res = compute_spectral_features_batch(
-                    y, fs, frameshift_ms, f0, pF1, pF2, pF3, n_periods, voiced_mask
+                    y, fs, frameshift_ms, f0, pF1, pF2, pF3, n_periods, voiced_mask,
+                    missing_zero_windows=True,
                 )
                 # Unpack
                 h1 = spec_res["H1"]
@@ -289,7 +360,7 @@ def analyze_audio(audio: AudioInput, config: AcousticConfig, associations=None, 
             except Exception as e:
                 raise_stage_failure('slope', e)
 
-        if needs('SOE'+suffix):
+        if f0_type == 'gF0' or needs('SOE'+suffix):
             # 4.10 SOE (Strength of Excitation)
             try:
                 # Use compute_soe which uses ZFF
@@ -305,7 +376,7 @@ def analyze_audio(audio: AudioInput, config: AcousticConfig, associations=None, 
     # Already calculated at step 0
     derived_data["Intensity"] = intensity[:target_len]
 
-    if not selective or not selected or any(k.startswith(('Jitter_', 'Shimmer_')) for k in selected):
+    if deps['needs_jitter_shimmer'] and target_len > 0:
         # Jitter/Shimmer (Using Praat pF0 logic usually)
         try:
             # compute_jitter_shimmer uses Praat internally
@@ -319,14 +390,18 @@ def analyze_audio(audio: AudioInput, config: AcousticConfig, associations=None, 
         except Exception as e:
             raise_stage_failure('jitter_shimmer', e)
 
-    # CPP (Generic) - usually copy CPP_pF0
-    if "CPP_pF0" in derived_data:
-        pass
-        # derived_data["CPP"] = derived_data["CPP_pF0"] # Removed as per user request (duplicate)
-
     checkpoint()
     # Already parsed associations; no filesystem or pickle operations.
-    lip_data = interpolate_lip(associations.lip, target_times, companion_start=associations.lip_companion_start) if associations.lip is not None else {}
+    lip_data = (
+        interpolate_lip(
+            associations.lip,
+            target_times,
+            smooth_win=config.lip_smooth_win_size,
+            companion_start=associations.lip_companion_start,
+        )
+        if associations.lip is not None
+        else {}
+    )
     textgrid_data = align_annotations(associations.tiers, target_len, frameshift_ms)
 
     # --- 8. Construct AnalysisResult ---
@@ -395,11 +470,15 @@ def analyze_audio(audio: AudioInput, config: AcousticConfig, associations=None, 
     if config.only_voiced:
         praat_voiced = np.zeros(target_len, dtype=bool)
         reaper_voiced = np.zeros(target_len, dtype=bool)
+        swift_voiced = np.zeros(target_len, dtype=bool)
         if f0_praat is not None:
             praat_voiced = np.isfinite(f0_praat) & (f0_praat > 0)
         if f0_reaper is not None:
             reaper_voiced = np.isfinite(f0_reaper) & (f0_reaper > 0)
-        voiced_any = praat_voiced | reaper_voiced
+        if swift_selected and 'sF0' in f0_data and f0_data['sF0'] is not None:
+            swift_arr = fix_len(f0_data['sF0'])
+            swift_voiced = np.isfinite(swift_arr) & (swift_arr > 0)
+        voiced_any = praat_voiced | reaper_voiced | swift_voiced
         final_mask = ~voiced_any
 
     else:
@@ -411,18 +490,22 @@ def analyze_audio(audio: AudioInput, config: AcousticConfig, associations=None, 
     if silence_reference_db is not None:
         # Bounded/1 uses the full recording's reference even when only_voiced
         # is enabled: quiet blocks must not redefine the silence threshold.
-        global_silence = np.ones(target_len,dtype=bool)
-        n = min(target_len,len(silence_mask))
+        global_silence = np.ones(target_len, dtype=bool)
+        n = min(target_len, len(silence_mask))
         global_silence[:n] = silence_mask[:n]
         final_mask = global_silence if final_mask is None else final_mask | global_silence
 
+    # Only EGG-derived gF0 columns bypass selected_parameter_keys and audio voicing masks;
+    # SwiftF0 (sF0 / *_sF0) obeys standard silence/voicing masks and explicit column selection.
     gci_keys = tuple(k for k in result.parameters if k == 'gF0' or k.endswith('_gF0'))
     gci_values = {k: result.parameters[k].copy() for k in gci_keys}
     # Apply mask
     if final_mask is not None:
         # Apply masking to AnalysisResult fields
-        if result.f0_praat is not None: result.f0_praat[final_mask] = np.nan
-        if result.f0_reaper is not None: result.f0_reaper[final_mask] = np.nan
+        if result.f0_praat is not None:
+            result.f0_praat[final_mask] = np.nan
+        if result.f0_reaper is not None:
+            result.f0_reaper[final_mask] = np.nan
 
         for attr in ['f1', 'f2', 'f3', 'f4', 'b1', 'b2', 'b3', 'b4']:
             val = getattr(result, attr)
@@ -431,9 +514,10 @@ def analyze_audio(audio: AudioInput, config: AcousticConfig, associations=None, 
 
         for k, v in result.parameters.items():
             if np.issubdtype(v.dtype, np.number):
-                 v[final_mask] = np.nan
+                v[final_mask] = np.nan
 
-    for k,v in gci_values.items(): result.parameters[k] = v
+    for k, v in gci_values.items():
+        result.parameters[k] = v
 
     # --- 9. Smoothing (Optional) ---
     if config.smooth_win_size > 1:
@@ -451,7 +535,7 @@ def analyze_audio(audio: AudioInput, config: AcousticConfig, associations=None, 
 
         for k, v in result.parameters.items():
             if np.issubdtype(v.dtype, np.number):
-                 result.parameters[k] = smooth_preserving_gaps(v, win_size)
+                result.parameters[k] = smooth_preserving_gaps(v, win_size)
 
         # Smoothing must never restore frames rejected by the active mask.
         if final_mask is not None:
@@ -467,26 +551,16 @@ def analyze_audio(audio: AudioInput, config: AcousticConfig, associations=None, 
                 if key not in gci_keys and np.issubdtype(value.dtype, np.number):
                     value[final_mask] = np.nan
 
-    # --- 10. Lip Smoothing (Optional, separate) ---
-    if config.lip_smooth_win_size > 1 and result.lip_data:
-        lip_win = config.lip_smooth_win_size
-        def smooth_lip(arr):
-            if arr is None or len(arr) == 0:
-                return arr
-            return pd.Series(arr).rolling(window=lip_win, center=True, min_periods=1).mean().values
-        for k, v in result.lip_data.items():
-            if isinstance(v, np.ndarray) and np.issubdtype(v.dtype, np.number):
-                result.lip_data[k] = smooth_lip(v)
-
     checkpoint()
-    result.backend_events=backend_events
-    result.config_snapshot=asdict(config)
+    result.backend_events = backend_events
+    result.config_snapshot = asdict(config)
     gci_values = {k: result.parameters[k] for k in gci_keys}
     result = _apply_selected_parameters(result, config.selected_parameter_keys)
     result.parameters.update(gci_values)
     return result
 
-def _apply_selected_parameters(result: AnalysisResult, selected_keys: Optional[List[str]]) -> AnalysisResult:
+
+def _apply_selected_parameters(result: AnalysisResult, selected_keys: Optional[Sequence[str]]) -> AnalysisResult:
     if not selected_keys:
         return result
     selected = set(selected_keys)

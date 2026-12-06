@@ -1,124 +1,101 @@
 # 录音 · M16
 
-本目录负责 Windows 桌面录音工程的前端页面与状态，覆盖设备选择与录前检测、自由/任务录音、多声道同步剪辑、可追溯降噪/增益、任务模板、WAV 批量导出和中断恢复。持久模块 ID 为 `M16`，入口见[模块注册表](../../app/registry.ts)，用户操作以[现行手册章节](../../../../manual/chapters/m16.json)为准。旧[独立操作文档](../../../../docs/manual/recording.md)保留历史记录，冲突时以当前源码与最新报告为准。
+本模块提供面向语音与嗓音采集的多声道录音工作台，覆盖设备准备与录前检测、自由录音与任务列表采集、多声道同步剪辑、基于 DPDFNet 与谱减法的可追溯降噪、线性增益调整、中断恢复与 WAV 批量导出。模块持久 ID 为 `M16`，注册于 [模块注册表](../../app/registry.ts)，用户操作说明见 [说明书 M16 章节](../../../../manual/chapters/m16.json)。
 
-## 职责与架构
+## 功能特点
 
-语谱画布周围使用公共主题面板底色，科学灰度像素沿用既有渲染。
+- **自由录音与任务录音双模式**：无需新建工程即可直接进入自由录音与录前检测，点击自由录音或开始录音时设备面板自动收起，保存自由录音时直接写出最后一条自由录音当前编辑版本的单个 `FLOAT` WAV（保留全部声道）。需要按词表或句表采集时，可创建或打开本地录音工程，在同一工程内管理、切换与删除最多 50 份任务清单。
+- **多声道采集与角色标记**：支持同一声卡 1–8 通道同步采集，每个物理通道可显式标记为 `microphone`（麦克风或线路输入）、`egg`（喉头仪）或 `other`（其他信号），默认配置为 48,000 Hz、双音频通道、32-bit 浮点（`float32`），单输入设备自动回退为单通道。
+- **实时电平监测与异常告警**：录前检测与采集过程中实时显示各通道峰值与 RMS（dBFS）、直流偏置警示、原始硬件削波计数、数字增益预览削波计数、接近满刻度（≥ 0.98）采样数，以及双声道相关性过高告警（`|r| > 0.995`），便于排查串音或误接单声道复制。
+- **多轨波形与真实 Praat 语谱图**：波形区展示各声道最小/最大振幅包络，按当前可见片段峰值自动缩放并标注幅值与 dBFS，可选 1×、2×、4×、10× 纵轴放大倍率，支持单通道与全通道切换。语谱图采用真实 Praat 算法（5 ms 高斯窗、50 dB 相对动态范围灰度、每倍频程 6 dB 预加重，显示 0 至 `min(5000, Nyquist)` Hz），并支持 `Ctrl` 加滚轮围绕光标位置缩放时间轴。
+- **无损多声道同步剪辑**：基于整数帧编辑决策表（EDL）对同一条录音的全部声道同步执行剪切、复制、粘贴、删除与保留选区操作，支持多级撤销、重做、历史版本下拉切换与一键恢复原始录音。粘贴操作在选区起点插入，且要求剪贴板与目标录音具有相同的采样率、通道数与通道角色顺序。
+- **可追溯降噪与数字增益**：支持 **DPDFNet** 与 **谱减法** 两种降噪方式以及 `-60` 至 `+24 dB` 线性数字增益（`linear-gain/1`）。DPDFNet（`DPDFNet2-48k-HR`）无需手动选取噪声段，首次使用按校验清单自动下载 CPU 运行库与模型权重并核验 SHA-256，之后可离线运行。传统谱减法支持手动选取噪声段或一键自动估计低能量静音帧噪声谱。所有音频处理仅作用于勾选的 `microphone` 通道，`egg`、`other` 及未勾选通道保持逐比特不变。
+- **多版本试听与差分对比**：试听时可切换当前编辑版本、原始录制版本或残差差分信号（`residual`，输出直接来源版本与当前降噪/增益版本之差，仅支持等长派生版本与直接来源）。
+- **中断恢复与批量导出**：采集与处理使用原子写入与校验和保护，意外中断后可依据已确认落盘且通过校验的连续前缀恢复录音，不静默补零或丢弃历史。支持 5 种范围的批量导出，输出 WAV 与完整记录清单。
 
-前端维护页面、任务草稿、整数帧选区、显示/试听配置和后台状态，不执行Python科学算法或接受任意本机路径。桌面`RecordingPort`经PyQt6/QWebChannel接本机服务，Qt选择目录并授予opaque grant，采集消费者确认f32落盘，处理/导出仍走原有本机路径。网页端经同一页面的浏览器端口接服务器受管版本与任务，详见下节。
+## 输入输出与格式限制
 
-| 文件 | 职责 |
+### 采集与项目结构
+
+| 项目 | 规格与限制 |
 | --- | --- |
-| [RecordingPage.vue](RecordingPage.vue) | 工程与任务草稿、设备、采集、版本、处理/导出、关闭保护 |
-| [RecordingWave.vue](RecordingWave.vue) | 各声道最小/最大包络、Praat 灰度渲染、共同帧选区、图面焦点 |
-| [defaults.ts](defaults.ts)、[types.ts](types.ts)、[state.ts](state.ts) | 48 kHz/双音频默认、单输入回退、UI 投影、任务和选区 |
-| [task-import.ts](task-import.ts)、[shortcuts.ts](shortcuts.ts) | UTF-8 CSV/TSV、XLSX/JSON映射和预算；上下文限制的试听/编辑键 |
-| [录音端口](../../platform/recording.ts)、[采集租约](../../platform/capture-lease.ts) | 本机能力和 M05/M16 采集互斥 |
-| [Qt桥](../../../../desktop/src/ptb_desktop/m16_bridge.py) | 主线程目录选择与桥分发 |
-| [本机服务](../../../../desktop/src/ptb_desktop/recording/service.py) | 单写者、任务快照、录音/版本、恢复和结果发布 |
-| [存储](../../../../desktop/src/ptb_desktop/recording/storage.py)、[采集](../../../../desktop/src/ptb_desktop/recording/capture.py) | 原子清单、f32/SHA256前缀、有界原始采集 |
-| [设备](../../../../desktop/src/ptb_desktop/recording/devices.py)、[任务](../../../../desktop/src/ptb_desktop/recording/jobs.py) | 身份/格式、单声道试听、派生处理与WAV回读 |
-| [录音核心](../../../../packages/phonetic_core/src/phonetic_core/recording/) | 纯EDL、计量、谱减/线性增益和真实Praat显示 |
+| 采样率 | 16000、22050、32000、44100、48000、88200、96000 Hz（默认 48000 Hz） |
+| 声道数与格式 | 同声卡 1–8 通道，内部存储为小端交错 `float32`（`.f32`） |
+| 工程容量上限 | 单工程最多 10,000 条录音记录（Take），单个 JSON 清单上限 32 MiB |
+| 桌面单段原始采集 | 最多 16,000,000 帧，且单段采样负载不超过 256 MiB |
+| 工程目录布局 | `project.json`（主清单）、`manifests/`（历史快照）、`takes/`（原始块）、`derived/`（派生块）、`recovery/`（恢复前缀）与 `.m16-writer.lock`（单写者锁） |
 
-## 入口与操作链
+### 任务清单导入
 
-导入任务对话框可下载`录音任务表格示例.xlsx`，包含中文列名和两行示例，次数为数值，按次数可展开为三条任务。沿用既有XLSX读写库在本机生成，CSV/TSV和JSON任务模板仍可导入。
+支持导入 `.xlsx`、UTF-8 编码 `.csv` / `.tsv` 与模板 `.json`（`ptb-recording-tasks/1`），可在导入弹窗下载内置的「录音任务表格示例.xlsx」。
 
-未建立录音工程时，点击自由录音、开始录音或设备与录前检测，会提示先新建工程，再进入设备与录前检测选择输入设备并完成检测。已有工程但未选择输入设备时，开始录音和开始录前检测同样提供准备提示；采集或后台处理中的按钮锁定保持。
-
-Windows、macOS与网页版维护同一录音页面。设备区将输入电平放在播放音量右侧，检测开始/停止并排。波形与语谱图支持Ctrl＋滚轮围绕指针位置缩放时间轴，普通滚轮保持页面滚动，整段总览恢复完整范围。新任务录音前自动保存清单时保留当前任务，不回选上一条录音。
-
-导出范围对应如下。当前任务尚无录音时仍可选择批量范围，当前录音/选区则需先从录音历史选一条。
-
-| 范围 | 实际内容 |
+| 格式 | 限制与规则 |
 | --- | --- |
-| 当前录音 | 所选录音的当前编辑版或原始采样版 |
-| 当前选区 | 所选版本中同一整数帧范围，越界或空选区拒绝导出 |
-| 未跳过任务的选用录音 | 当前清单中启用且未跳过任务的选用录音，不包含自由录音 |
-| 全部录音的所选版本 | 每条录音各导出当前编辑版或原始采样版 |
-| 全部录音的全部历史版本 | 包含原始及所有编辑/处理版本，单一版本下拉不可用 |
+| CSV / TSV | 文件大小上限 16 MB，最多 10,001 行、51 列，单单元格不超过 20,000 字符 |
+| XLSX | 通过本地 SheetJS 读取，上限 16 MB、单工作表最多 10,000 数据行与 50 列，禁止包含公式单元格或外部链接 |
+| 任务字段映射 | 支持 `task_id`（任务编号）、`title`（任务名称）、`prompt`（录音内容）、`filename_stem`（文件名）、`repeat_count`（次数，1–100 整数，按序号展开为多条任务）、`group`（分组）、`note`（备注）、`enabled`（启用） |
+| 工程限制 | 单份工程最多 50 份任务清单，单份清单最多 10,000 条任务 |
 
-网页版使用同一个RecordingPage，由[浏览器录音适配](../../platform/browser-recording.ts)连接AudioWorklet。设备选择、录前检测、自由/任务录音、任务导入/模板、全部声道波形、Praat语谱、选区/缩放及试听保留原界面。指定1–8道及麦克风/EGG/其他角色，实际通道不满足则拒绝开始；浏览器可能重采样，记录实际AudioContext输出率和可取得的输入设置。实体多道能力须单独实测，通道数量选项不代表当前声卡具备对应能力。
+### 导出范围与输出文件
 
-停止后上传原始FLOAT WAV。全部声道同步剪切/复制/粘贴/删除/保留、撤销/重做/版本切换/原始恢复，以及噪声样本、谱减和数字增益，均经受管服务器任务复用原核心。EGG、其他和未勾选通道不参与音频处理；差分试听只支持等长处理版本与直接来源。当前/选区/任务选用/全部/历史可下载含FLOAT、PCM24或PCM16 WAV及JSON/CSV清单的ZIP。整数PCM超量化范围会拒绝，须显式降增益或选FLOAT，不静默削波。
+自由录音保存仅写出最后一个自由录音条目当前版本的单个 `FLOAT` WAV 到工程外部目录。任务工程批量导出新建 `录音导出-*` 子目录，生成 WAV、`manifest.json`（`ptb-recording-export/1`）与带电子表格公式注入防护的 UTF-8 BOM `manifest.csv`：
 
-[工程适配](../../platform/browser-recording-project.ts)将任务、选用及全部版本保存为受管快照，使用CAS避免多页覆盖，刷新可恢复。每131072帧上传一个恢复片段，崩溃后可恢复已确认且校验通过的前缀，末尾未上传部分可能缺失；正常停止的完整WAV和快照提交成功后清理这些副本。上传失败保留同一File对象用于续传，并允许下载。服务器额度不足或断网时须在关闭前下载本页采样，恢复副本也占额度。单段或本页未上传采样最多100 MB，工程导入/备份及单次下载包最多500 MB；这些预算均不能替代账号实际可用额度。
-
-打开工程选择含project.json及其f32文件的桌面工程文件夹，校验路径、SHA256及全部版本EDL后导入当前临时项目，源文件保留。备份工程下载完整project.json/f32 ZIP，解压后可用桌面版打开。研究文件继续遵循退出清空、最后心跳后30分钟清理，备份是用户主动下载到电脑的独立副本。当前验证证据统一见[网页验收](../../../../docs/testing/web-launch-foundation.md)，实体设备、长录音、Safari与最终EXE分别验收。下面本机文件布局与落盘说明仍针对桌面端。
-
-[Start-M16-M17-Workbench.ps1](../../../../scripts/Start-M16-M17-Workbench.ps1)使用既有项目环境与构建页面，不自动安装依赖或创建数据库。
-
-1. 在可写空目录新建工程，或打开含 `project.json` 的完整目录。
-2. 明确选择输入与独立输出，核对采样率、同声卡通道数和角色。录前检测不保存条目。
-3. 停止检测后录音，明确停止并等待内部保存。重录追加，最新成为该任务选用条目。
-4. 试听、同步剪辑或显式生成处理版本，比较原始/当前/直接来源减结果差分。
-5. 保存最新任务草稿，到工程之外目录导出WAV；完整备份保留整个工程。
-
-确认导入和完成编辑只改页面草稿，保存清单才提交。删除任务直接提交并保留录音历史；开始检测/录音、切换工程和正常关闭尝试保存草稿。波形默认第一/左/唯一道，全部声道开关不改采集、EDL、处理勾选和导出。试听/语谱共用一个通道。重新选择输入设备重设双音频或单音频，须重新核对 EGG 角色。
-
-## 数据协议与输出
-
-[本地协议](../../../../contracts/recording/README.md)独立于公共 OpenAPI、P06/P07与现存库。
-
-- 工程 `ptb-recording/1`、任务模板 `ptb-recording-tasks/1`、导出 `ptb-recording-export/1`。前端 `Project/Take/Version` 是去除音频路径和EDL的投影。
-- QWebChannel `recording(request_id, JSON)` / `recordingReady` 返回 `{ok:true,value}` 或 `{ok:false,error}`，目录仅按用途通过 grant 授予。
-- 同声卡1–8通道，`microphone`为界面音频（麦克风/线路），另有 `egg/other`。默认48000 Hz/双音频/float32，单输入回退1音频。原始为应用收到的PCM，系统处理记为 `unknown`。
-- EDL采用每通道整数帧 `[start,end)`，所有声道同切点。剪贴板为当前工程片段引用，粘贴在起点插入，不替换选区；采样率/通道数/角色顺序须相同，不自动重采样。
-- `takes/`原始与`derived/`派生为小端交错 `.f32`，配合帧索引/通道/hash。`project.json`为入口，`manifests/`为修订，`recovery/`为已确认前缀，单写者锁文件保留。不能改后缀当WAV。
-- WAV为FLOAT/PCM24/PCM16，保留采样率和全部声道。新建 `录音导出-*` 子目录及 `manifest.json`/UTF-8 BOM CSV；JSON含完整任务、处理及质量记录，CSV有公式式文字防护。
-- PCM超量化范围拒绝，FLOAT可保留超±1值。单段最多16000000帧且按声道数限制256 MiB采样负载，连续帧进清单，RF64未开放。失败/取消留成功项，未完成文件 `.wav.partial`。
-- 任务选用批量只含现清单启用且未跳过的关联条目，自由/移出任务可用当前或全部范围。全部历史遍历所有版本，忽略原始/当前下拉。
-
-采集与编辑/后台处理互斥。切页可继续采集并显示指示，空格仅试听。关闭等待请求、停止并提交，失败保持窗口和所有权。恢复只认已落盘且路径/尺寸/hash通过的连续前缀，不补零或删历史。普通网页无本地采集和隐式上传回退。
-
-## 方法、来源与许可
-
-| 来源 ID | 用途及登记 |
+| 导出范围 | 实际导出内容 |
 | --- | --- |
-| `PKG-SOUNDDEVICE` / PortAudio | sounddevice0.5.3，MIT；PortAudio原生许可另列。设备查询/格式检查见[官方硬件接口](https://python-sounddevice.readthedocs.io/en/0.5.3/api/checking-hardware.html) |
-| `SRC-PRAAT` | 真实Gaussian5 ms/50 dB相对灰度/6 dB每倍频程预加重。已记录Parselmouth0.4.7（GPL-3.0-or-later）和Praat6.1.38（GPL-2.0-or-later）；[Jadoul等2018](https://doi.org/10.1016/j.wocn.2018.07.001)，发行组合义务独立核查 |
-| `METHOD-M16-SPECTRAL-SUBTRACTION` | 自有`ptb-spectral-subtraction/1`，周期Hann1024/hop256、平均噪声功率、0.15下限及三频点平滑，调用SciPy；不等价AU/标准Wiener |
-| `PKG-NUMPY` / `PKG-SCIPY` | 既有M16环境记录2.2.6/1.16.3，BSD-3-Clause，实际wheel/原生组件另核查 |
-| `PKG-SOUNDFILE` / libsndfile | SoundFile0.13.1，BSD-3-Clause；WAV写入/回读，libsndfile许可另核查 |
-| `SRC-SHEETJS` | 复用本地[SheetJS CE0.20.3](../perception/vendor/README.md)，Apache-2.0，未联网导入 |
-| `SRC-M16-VOICEVISTA` | 只读参考作者已有录音器安全设计，v3独立工程实现，无动态旧路径/数据库依赖，不把自有设计当第三方库许可 |
+| 当前录音 | 当前选中录音的当前编辑版或原始采样版 |
+| 当前选区 | 当前选中版本的整数帧选区 `[start, end)`，空选区或越界时拒绝导出 |
+| 未跳过任务的选用录音 | 当前清单中已启用且未跳过的任务所关联的选用录音（不含自由录音） |
+| 全部录音的所选版本 | 工程中每条录音的当前编辑版或原始采样版 |
+| 全部录音的全部历史版本 | 遍历每条录音的原始版及所有编辑/处理版本 |
 
-文件与发行状态详见[来源登记](../../../../third_party/source-registry.json)、[来源增量](../../../../docs/references/m16-source-additions.json)、[录音ADR](../../../../docs/decisions/ADR-M16-local-recording.md)。章节审计记录源码 SHA，论文引用、代码许可和完整发行包审阅分别核对。
+导出编码支持 `FLOAT`（32-bit 浮点）、`PCM_24`（24-bit 整型）与 `PCM_16`（16-bit 整型）。若样本幅值超出整型 PCM 量化范围，系统将明确拒绝导出，要求先降低数字增益或改选 `FLOAT`，绝不静默削波。导出文件默认按 `filename_stem` 命名，重名时附加时间戳或版本区分，亦可勾选附加四位序号前缀。
 
-显示版本 `m16-praat-display/1`，实时最多128、录后640个中心时间单元，0至min(5000,Nyquist)Hz。长视窗可能漏短事件，需放大；Gaussian显示和Hann降噪参数分开。`linear-gain/1`只处理勾选音频道，EGG/其他/未勾选保持。噪声样本3072帧至60秒，统计提示不自动识别语音。
+## 核心参数与科学口径
 
-## 定向验证命令
+- **原始采样语义**：工程记录的原始版本为应用层从驱动或浏览器音频接口接收到的 PCM 数据，系统级前置处理状态标记为 `unknown`。浮点存储保留原始动态范围，不增加硬件 ADC 位深。界面上的 dBFS 刻度与语谱灰度均为数字相对标度，未校准声压级（SPL）。
+- **语谱显示与计算分离**：显示版本 `m16-praat-display/1` 实时预览最多绘制 128 个中心时间单元、录后预览最多绘制 640 个中心时间单元，长视窗按中心时间点抽样，放大后可观察短时事件细节。Gaussian 窗长（5 ms）仅用于语谱显示，与降噪 STFT 窗参数相互独立。
+- **传统谱减法（`ptb-spectral-subtraction/1`）**：采用周期 Hann 窗、`NFFT = 1024`、`hop = 256`、降噪强度可调（0.1–2.0，默认 1.0）、最小增益下限 0.15 及三频点最近邻均值平滑，分块处理时采用 131,072 帧核心块与 1,024 帧重叠边界（halo）。手动噪声样本需 3,072 帧至 60 秒，若第 90 与第 10 百分位帧能量比超过 6，会给出非定常噪声或含语音提示。自动谱减则从音频能量最低的 15% STFT 帧中估计平稳噪声谱。
+- **DPDFNet 降噪（`DPDFNet2-48k-HR`）**：在内部将所选麦克风通道重采样至 48 kHz（`scipy.signal.resample_poly`）执行离线完整流式推理与 1,920 样本（48 kHz 下 40 ms）前瞻延迟补偿，再重采样回原采样率并保持与原录音完全一致的帧长，适合非平稳背景噪声抑制。科研声学测量场景建议同时保留原始版本以便对照。
 
-在仓库根目录使用既有环境。以下为完整回归的复现入口，按实际影响选择并记录结果。
+## 基本操作流程
 
-```powershell
-npm --prefix frontend run typecheck
-npm --prefix frontend test
-npm --prefix frontend run build
-node --test frontend/tests/m16-recording.test.ts
-$recordingPreviousPath = $env:PYTHONPATH
-try {
-    $env:PYTHONPATH = 'packages/phonetic_core/src;desktop/src;scripts'
-    .\.venv\m09-ui\Scripts\python.exe -m pytest -o addopts='' desktop/tests/test_m16_r4.py desktop/tests/test_m16_r3.py desktop/tests/test_m16_recording.py desktop/tests/test_m16_job_publication.py desktop/tests/test_m16_host_integration.py packages/phonetic_core/tests/test_recording_core.py packages/phonetic_core/tests/test_recording_display.py packages/phonetic_core/tests/test_recording_praat_display.py packages/phonetic_core/tests/test_spectrogram.py -q
-} finally {
-    $env:PYTHONPATH = $recordingPreviousPath
-}
-node tests/e2e/m16-r4.cjs
-.\.venv\m09-ui\Scripts\python.exe -X utf8 scripts/verify_m16_r4_qt.py
-.\.venv\m09-ui\Scripts\python.exe -X utf8 scripts/manual/validate.py --project manual --strict --distribution software
-```
+1. **选择工作模式与准备设备**：直接点击左侧「自由录音」进行即兴采集，或在顶部工具栏「新建工程」/「打开工程」进入任务采集模式（桌面新建工程需选择空目录）。在「设备与通道」面板分别选择输入设备、输出设备、采样率、通道数与各通道角色。
+2. **录前检测**：点击「开始检测」观察各通道输入电平、直流偏置与削波警示，调整话筒增益后点击「停止检测」（检测过程不产生录音条目）。
+3. **录音与任务推进**：选择目标任务或自由录音模式，点击「开始录音」并等待停止保存完成。同一任务可多次重录，最新采集的条目自动设为该任务选用录音，亦可手动切换历史条目并「设为选用」。
+4. **剪辑、降噪与试听对照**：拖拽波形/语谱选区或输入起止帧号，在焦点位于波形区时可使用快捷键（`空格` 试听、`Ctrl/Cmd+A` 全选、`Ctrl/Cmd+X/C/V/Z/Y` 剪辑与撤销重做、`Delete` 删除）。按需要执行 DPDFNet 降噪、谱减降噪或数字增益，并在下方切换「当前」「原始」「差分」试听。
+5. **保存与导出**：任务模式下点击「保存清单」提交任务修改，自由录音点击顶部「保存自由录音」写出 WAV，任务工程点击「导出录音」将目标范围导出到工程之外的目录。
 
-E2E/Qt所需环境和启动服务以[R4报告](../../../../docs/testing/2026-10-04-m16-r4-report.md)及脚本为准，使用隔离合成设备/工程，截图/导出会产生测试产物。全书生成由主代理收口，不自动改 `project.json` 或其他章节。
+## 桌面端与网页端差异
 
-## 说明书操作取证
+| 对比维度 | 桌面端（Windows / macOS） | 网页端（浏览器） |
+| --- | --- | --- |
+| 采集架构 | 经 PyQt6 / QWebChannel 调用本机 PortAudio / `sounddevice` 直接采集 | 经同一前端页面的 [浏览器录音适配](../../platform/browser-recording.ts) 调用 `AudioWorklet`（`ptb-recorder`）采集 |
+| 采样率行为 | 严格按所选采样率打开输入流，试听时可自适应输出设备采样率重采样且不改原文件 | 浏览器可能按系统 `AudioContext` 采样率重采样，设备输入属性记录在版本元数据中 |
+| 工程与存储 | 本地授权目录持久化存储 `.f32` 分块与 `project.json`，单写者锁保护 | 工程快照与 WAV 资产受管保存于账号空间，支持跨页刷新恢复与 CAS 并发控制 |
+| 容量与传输上限 | 单段原始采集 16,000,000 帧 / 256 MiB，受本机磁盘空间约束 | 单段与本页未上传采样上限 100 MB（每 131,072 帧保存恢复片段），导入/备份/下载包上限 500 MB |
+| 跨端工程互通 | 可直接打开从网页端导出的完整备份 ZIP 解压目录 | 支持「打开工程」选择桌面工程目录导入当前临时项目，亦支持下载完整备份 ZIP 供桌面端打开 |
+| 降噪与处理执行 | 本地独立多进程子任务执行 DPDFNet、谱减与线性增益 | 优先使用浏览器本地计算，超出预算或需服务端能力时自动提交受管任务队列 |
 
-[capture_m16_states.py](../../../../scripts/manual/capture_m16_states.py)使用隔离的 Windows Qt 工作台、合成设备和独立工程，记录窗口、原图摘要、导出及恢复结果。它不打开实体麦克风或扬声器，不改用户录音或现存数据库。合成第二道不当作生理 EGG，界面及回读检查不代替自然录音效果、听辨或墙钟连续采集。
+## 源码结构与延伸阅读
 
-报告和必要截图保存在本机 `output/manual-work/m16-captures/`，测试工程、重复 WAV 和可再生长音频在结束后按根规则清理。新素材遵循当前作者规范，不照搬旧截图尺寸。
+### 源码结构
 
-## 已验范围与限度
+| 文件或目录 | 职责 |
+| --- | --- |
+| [RecordingPage.vue](RecordingPage.vue) | 录音主页面、自由/任务模式、工程操作、降噪与导出编排 |
+| [RecordingWave.vue](RecordingWave.vue) | 多声道包络波形、Praat 灰度语谱图、整数帧选区与缩放交互 |
+| [defaults.ts](defaults.ts)、[types.ts](types.ts)、[state.ts](state.ts) | 默认采样配置、单输入回退、协议类型与状态辅助 |
+| [task-import.ts](task-import.ts)、[use-task-lists.ts](use-task-lists.ts)、[shortcuts.ts](shortcuts.ts) | CSV/TSV/XLSX/JSON 任务表解析与多清单管理、波形快捷键 |
+| [recording.ts](../../platform/recording.ts)、[capture-lease.ts](../../platform/capture-lease.ts) | 跨端录音端口抽象与 M05/M16 采集设备互斥租约 |
+| [browser-recording.ts](../../platform/browser-recording.ts)、[browser-recording-project.ts](../../platform/browser-recording-project.ts) | 网页端 `AudioWorklet` 采集适配、分段检查点与受管工程管理 |
+| [m16_bridge.py](../../../../desktop/src/ptb_desktop/m16_bridge.py)、[recording/service.py](../../../../desktop/src/ptb_desktop/recording/service.py) | 桌面端 Qt 桥接与本地单写者录音服务 |
+| [storage.py](../../../../desktop/src/ptb_desktop/recording/storage.py)、[capture.py](../../../../desktop/src/ptb_desktop/recording/capture.py)、[devices.py](../../../../desktop/src/ptb_desktop/recording/devices.py)、[jobs.py](../../../../desktop/src/ptb_desktop/recording/jobs.py) | 原子清单、`.f32` 存储、设备枚举与子进程处理/导出 |
+| [recording_child.py](../../../../backend/src/ptb_worker/recording_child.py)、[recording_jobs.py](../../../../backend/src/ptb_worker/recording_jobs.py) | 受管服务端录音处理与任务调度 |
+| [phonetic_core/recording/](../../../../packages/phonetic_core/src/phonetic_core/recording/) | 纯科学 EDL 操作、计量、谱减、线性增益与 Praat 语谱核心 |
 
-[R4报告](../../../../docs/testing/2026-10-04-m16-r4-report.md)记录Windows源码、只读本机枚举、Chrome/实际Qt合成采集/播放、模板、多道图面、处理和WAV/恢复，WSL仅纯核心。[首版报告](../../../../docs/testing/m16-report.md)的受控加速60分钟是落盘/回读证据；[历史成品报告](../../../../docs/testing/2026-10-02-m16-m17-exe-report.md)不能代替后续源码EXE验收。
+### 本地开发与延伸阅读
 
-实体声卡/麦克风/EGG、热插拔、模拟削波/系统AGC、物理时延、墙钟长录音、自然气声/擦音处理听辨、实体DPI、Linux/macOS原生采集及近期EXE全流程须独立验收。dBFS/灰度未校准声压，float32不增加ADC位深。降噪可改变科研指标，应保留原始、方法和输入条件。每次修改仅声明实际重验范围，历史结果不自动扩大到当前源码和成品。
+- **统一源码启动入口**：仓库根目录运行 [Start-Research-Workbench.ps1](../../../../scripts/Start-Research-Workbench.ps1)。
+- **协议与设计决策**：[本地录音协议说明](../../../../contracts/recording/README.md)、[M16 架构决策记录](../../../../docs/decisions/ADR-M16-local-recording.md)。
+- **方法与第三方来源**：[统一来源登记](../../../../third_party/source-registry.json)、[M16 来源增量登记](../../../../docs/references/m16-source-additions.json)、[SheetJS 说明](../perception/vendor/README.md)。
+- **相关模块**：[M05 唇形提取](../lip-extraction/README.md)、[M01 参数估计](../parameter-estimation/README.md)、[M03 EGG 信号分析](../egg-analysis/README.md)。

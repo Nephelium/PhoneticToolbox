@@ -1,0 +1,8 @@
+.planar-viewer{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:hidden;touch-action:none;user-select:none;background:var(--panel);font-family:var(--font-figure,var(--sans));cursor:grab}
+.planar-viewer.panning{cursor:grabbing}
+.planar-viewer [data-organ]{cursor:pointer}
+.planar-viewer .planar-handle{cursor:move;outline:none}
+.planar-viewer .planar-handle:focus-visible>circle:nth-child(2){stroke:var(--accent);stroke-width:.075}
+.planar-viewer .planar-handle[aria-disabled=true]{cursor:default}
+.planar-viewer text{pointer-events:none}
+.export-viewport>.planar-viewer{position:absolute;inset:0;width:100%;height:100%}

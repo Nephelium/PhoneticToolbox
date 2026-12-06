@@ -22,7 +22,7 @@ ENTRIES={'m14':'ptb_worker.m14_child','m07':'ptb_worker.m07_child','m06':'ptb_wo
          'fonts':'ptb_worker.font_preflight','spectrogram':'ptb_worker.spectrogram_preview',
          'spec2wav':'ptb_worker.spec2wav_child','spec2wav_preview':'ptb_worker.spec2wav_preview',
          'egg_interactive':'ptb_worker.egg_interactive_child','parameter_preview':'ptb_worker.parameter_preview',
-         'lip':'ptb_worker.m05_child','lip_media':'ptb_worker.m05_media_export','vocal_mp4':'ptb_worker.vocal_mp4',
+         'lip':'ptb_worker.m05_child','lip_media':'ptb_worker.m05_media_export',
          'acoustic_stream':'ptb_worker.acoustic_stream_child','parameter_bundle':'ptb_worker.parameter_bundle_child',
          'egg_persistent':'ptb_worker.egg_interactive_child'}
 VERSIONS={'numpy':'2.2.6','scipy':'1.16.3','praat-parselmouth':'0.4.7','pandas':'2.3.3','matplotlib':'3.10.8'}
@@ -185,7 +185,7 @@ def _preview_uncached(entry,header,payload,*,timeout=40,output_bytes=64000000,pr
 class OwnedProcess:
     """File-protocol child using the same ownership boundary as pipe jobs."""
     def __init__(self,argv,cwd,memory_bytes):
-        mapping={'m05_child.py':'lip','m05_media_export.py':'lip_media','vocal_mp4.py':'vocal_mp4'}
+        mapping={'m05_child.py':'lip','m05_media_export.py':'lip_media'}
         modules={'ptb_worker.acoustic_stream_child':'acoustic_stream','ptb_worker.parameter_bundle_child':'parameter_bundle'}
         if len(argv)==5 and argv[1:3]==['-I','-B'] and Path(argv[3]).name in mapping:entry,request=mapping[Path(argv[3]).name],argv[4]
         elif len(argv)==5 and argv[1:3]==['-B','-m'] and argv[3] in modules:entry,request=modules[argv[3]],argv[4]

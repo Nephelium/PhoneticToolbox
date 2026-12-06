@@ -12,7 +12,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),assert=require('n
  const symbol=value=>catalog.entries.find(e=>e.system==='ipa'&&e.insertText===value&&!e.isExample).id;
  const button=value=>page.locator(`[data-symbol-id="${symbol(value)}"]`),panel=page.locator('.m17-hover-panel');
  page.on('pageerror',e=>errors.push(e.message));
- const closeDetail=async()=>{if(await page.getByRole('button',{name:'收起',exact:true}).count())await page.getByRole('button',{name:'收起',exact:true}).click();};
+ const closeDetail=async()=>{if(await page.locator('dialog[open]').count())await page.keyboard.press('Escape');if(await page.getByRole('button',{name:'收起',exact:true}).count())await page.getByRole('button',{name:'收起',exact:true}).click();};
  try{
   await page.goto(url+'#M17');await page.locator('.m17-body[data-loaded=true][data-font-ready=true]').waitFor();
   const editor=page.getByRole('textbox',{name:'国际音标文本',exact:true}),toggle=page.getByLabel('点击播放',{exact:true});
@@ -20,7 +20,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),assert=require('n
   assert(!await toggle.isChecked());await editor.fill('甲𝼆乙');await editor.evaluate(e=>{e.focus();e.setSelectionRange(1,3);e.dispatchEvent(new Event('select'));});
   await button('p').click();assert.equal(await editor.inputValue(),'甲p乙');await page.getByRole('button',{name:'撤销',exact:true}).click();assert.equal(await editor.inputValue(),'甲𝼆乙');
   await toggle.check();const before=await editor.evaluate(e=>({text:e.value,start:e.selectionStart,end:e.selectionEnd}));
-  await button('p').click();await page.getByText('此音标尚未添加演示内容。',{exact:true}).waitFor();assert.deepEqual(await editor.evaluate(e=>({text:e.value,start:e.selectionStart,end:e.selectionEnd})),before);assert.equal(await page.getByRole('button',{name:'重做',exact:true}).isEnabled(),true);
+  await button('p').click();await page.locator('dialog[open] .reference-playback').waitFor();assert.deepEqual(await editor.evaluate(e=>({text:e.value,start:e.selectionStart,end:e.selectionEnd})),before);await closeDetail();assert.equal(await page.getByRole('button',{name:'重做',exact:true}).isEnabled(),true);
   await button('p').focus();await page.keyboard.press('Enter');assert.deepEqual(await editor.evaluate(e=>({text:e.value,start:e.selectionStart,end:e.selectionEnd})),before);
   await closeDetail();await toggle.uncheck();await button('b').click();assert.equal(await editor.inputValue(),'甲b乙');checks.push('default insertion, replacement, undo; play-only pointer/Enter preserve text, selection and redo; missing material and return to input');
   for(const size of [{width:1366,height:768},{width:1920,height:1080},{width:1024,height:720}])for(const theme of ['light','dark'])for(const zoom of [1,1.5]){
@@ -61,11 +61,28 @@ const fs=require('node:fs/promises'),path=require('node:path'),assert=require('n
   const {execFileSync}=require('node:child_process'),ffmpeg=execFileSync('powershell.exe',['-NoProfile','-Command','(Get-Command ffmpeg -ErrorAction Stop).Source'],{encoding:'utf8',windowsHide:true}).trim();
   execFileSync(ffmpeg,['-hide_banner','-loglevel','error','-f','lavfi','-i','color=c=0x426b48:s=160x90:r=20','-t','0.7','-an','-c:v','libvpx',path.join(out,'demo.webm')],{windowsHide:true});const videoBytes=await fs.readFile(path.join(out,'demo.webm'));
   await page.route('**/m17-media/audio.wav',route=>route.fulfill({contentType:'audio/wav',body:wav}));await page.route('**/m17-media/video.webm',route=>route.fulfill({contentType:'video/webm',body:Buffer.from(videoBytes)}));await page.route('**/m17-media/missing.wav',route=>route.fulfill({status:404,body:''}));
-  await page.goto(mediaServer.resolvedUrls.local[0]+'#M17');await page.locator('.m17-body[data-loaded=true][data-font-ready=true]').waitFor();await editor.fill('甲𝼆乙');await page.getByLabel('点击播放',{exact:true}).check();const preserved=await editor.inputValue();
-  for(const value of ['p','b','t']){await closeDetail();await button(value).click();const selector=value==='p'?'audio':'video';await page.waitForFunction(selector=>{const e=document.querySelector('.m17-playback '+selector);return e?.currentTime>0&&e.readyState>=2;},selector);assert.equal(await editor.inputValue(),preserved);if(value==='t')assert(await page.locator('.m17-playback video').evaluate(e=>e.muted));}
-  await page.evaluate(async()=>{const {registerSymbolAnimation}=await import('/src/modules/ipa-plus/playback.ts');window.motionStop=0;window.motionAbort=0;registerSymbolAnimation('test-motion',({container,signal})=>{container.textContent='实时接口验证';signal.addEventListener('abort',()=>window.motionAbort++);return ()=>window.motionStop++;});});
-  await closeDetail();await button('d').click();await page.getByText('实时接口验证',{exact:true}).waitFor();await closeDetail();assert.equal(await page.evaluate(()=>window.motionStop),1);assert.equal(await page.evaluate(()=>window.motionAbort),1);
-  await button('k').click();await page.getByText('演示素材无法播放，请检查素材文件。',{exact:true}).waitFor();assert.equal(await editor.inputValue(),preserved);await closeDetail();
+  await page.goto(mediaServer.resolvedUrls.local[0]+'#M17');await page.locator('.m17-body[data-loaded=true]').waitFor();
+  await editor.fill('甲𝼆乙');await editor.click();const preserved=await editor.inputValue();
+  await page.evaluate(async()=>{
+   const {default:Playback}=await import('/src/modules/ipa-plus/SymbolPlayback.vue');
+   const {entries}=await import('/src/modules/ipa-plus/catalog.ts');
+   const vueUrl=performance.getEntriesByType('resource').map(r=>r.name).find(url=>url.includes('/deps/vue.js'));
+   const {createApp}=await import(vueUrl);
+   const container=document.body.appendChild(document.createElement('div'));let app;
+   window.mountMedia=(id)=>{app?.unmount();app=id?createApp(Playback,{entry:entries.get(id),request:1}):null;app?.mount(container);};
+   const {registerSymbolAnimation}=await import('/src/modules/ipa-plus/playback.ts');window.motionStop=0;window.motionAbort=0;
+   registerSymbolAnimation('test-motion',({container,signal})=>{container.textContent='实时接口验证';signal.addEventListener('abort',()=>window.motionAbort++);return ()=>window.motionStop++;});
+  });
+  const mount=value=>page.evaluate(id=>window.mountMedia(id),value?symbol(value):null);
+  for(const value of ['p','b','t']){
+   await mount(value);const selector=value==='p'?'audio':'video';
+   await page.waitForFunction(s=>{const el=document.querySelector('.m17-playback '+s);return el?.currentTime>0&&el.readyState>=2;},selector);
+   assert.equal(await editor.inputValue(),preserved);
+   if(value==='t')assert(await page.locator('.m17-playback video').evaluate(e=>e.muted));
+  }
+  await mount('d');await page.getByText('实时接口验证',{exact:true}).waitFor();await mount(null);
+  assert.equal(await page.evaluate(()=>window.motionStop),1);assert.equal(await page.evaluate(()=>window.motionAbort),1);
+  await mount('k');await page.getByText('演示素材无法播放，请检查素材文件。',{exact:true}).waitFor();assert.equal(await editor.inputValue(),preserved);
   checks.push('decoded WAV audio, decoded WebM video, combined audio/video, missing-file feedback, real renderer registration and cleanup; test fixtures only, no physical listening or scientific animation');
   assert.equal(await fs.readFile(path.join(root,'frontend/src/modules/ipa-plus/data/symbol-content.json'),'utf8'),original);assert.deepEqual(errors,[]);
   await fs.writeFile(path.join(out,'report.json'),JSON.stringify({passed:true,scope:'Windows headless Chrome, source runtime, synthetic media and isolated owner source',layouts,checks,errors},null,2));console.log(out);

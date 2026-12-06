@@ -10,7 +10,9 @@ import ModuleFrame from '../../components/ModuleFrame.vue';
 import ModuleToolbar from '../../components/ModuleToolbar.vue';
 import ModuleStatus from '../../components/ModuleStatus.vue';
 import {computed,ref,shallowRef,reactive,watch,onMounted,onUnmounted,markRaw,nextTick} from 'vue';
-import {audioPreview,type ResearchContext,type ResearchFile,type JobView,type Tier,type SpectrogramView} from '../../platform/research.ts';
+import {audioPreview,fileKind,type ResearchContext,type ResearchFile,type JobView,type Tier,type SpectrogramView} from '../../platform/research.ts';
+import {MEDIA_ACCEPT,stripMediaExtension} from '../../platform/media-formats.ts';
+import {importResearchFiles} from '../../platform/media-import.ts';
 import {host,workspace,type Workspace} from '../../state/workspace.ts';
 import {stop} from '../../state/audio.ts';import {decodeWav} from '../../platform/decode.ts';import {exportFontSnapshot} from '../../state/fonts.ts';
 import WaveformViewport from '../../components/WaveformViewport.vue';import AudioTransport from '../../components/AudioTransport.vue';import TaskPanel from '../../components/TaskPanel.vue';
@@ -56,11 +58,22 @@ async function refresh(){const ticket=++listEpoch;try{const list=await props.con
   if(grid.value){const next=list.find(f=>f.id===grid.value!.id);if(!next||next.size!==grid.value.size||(next.sha256&&next.sha256!==grid.value.sha256)){++gridEpoch;grid.value=null;tiers.value=[];tier.value='';gridLoading.value=false;notice.value=uiMessage('modules.lpc-spectrum.original_textgrid_was_removed_or_changed_link_it_again');}}
  }catch(e){if(!disposed&&ticket===listEpoch)error.value=errorText(e);}}
 async function choose(){try{const grant=await props.context.files.choose?.('input');if(grant&&!disposed){directory.value=grant.id;await refresh();}}catch(e){if(!disposed)error.value=errorText(e);}}
-function addFiles(event:Event){props.context.files.add?.([...((event.target as HTMLInputElement).files??[])]);void refresh();(event.target as HTMLInputElement).value='';}
+async function importIncoming(incoming:File[]){
+  const valid=incoming.filter(f=>!!fileKind(f.name));if(!valid.length)return;
+  loading.value=true;error.value='';
+  try{
+    const beforeIds=new Set(audioFiles.value.map(f=>f.id));
+    await importResearchFiles(props.context.files,valid);await refresh();
+    const added=audioFiles.value.find(f=>!beforeIds.has(f.id))??audioFiles.value[0];
+    if(!source.value&&added)await load(added.id);
+  }catch(e){error.value=errorText(e);}finally{loading.value=false;}
+}
+function addFiles(event:Event){const el=event.target as HTMLInputElement;const list=[...(el.files??[])];el.value='';void importIncoming(list);}
+function onDropFiles(event:DragEvent){const list=Array.from(event.dataTransfer?.files??[]);if(list.length)void importIncoming(list);}
 async function associate(id:string){const ticket=++gridEpoch,fileTicket=fileEpoch;grid.value=grids.value.find(f=>f.id===id)??null;tiers.value=[];tier.value='';error.value='';if(!grid.value){gridLoading.value=false;return;}const file=grid.value;gridLoading.value=true;
   try{const data=await props.context.files.textgrid(file);if(disposed||ticket!==gridEpoch||fileTicket!==fileEpoch)return;grid.value={...file,sha256:data.sha256};tiers.value=data.tiers;tier.value=data.tiers[0]?.name??'';if(!tier.value)throw uiError(uiMessage('modules.lpc-spectrum.textgrid_has_no_usable_tiers'));}catch(e){if(!disposed&&ticket===gridEpoch&&fileTicket===fileEpoch)error.value=errorText(e);}finally{if(ticket===gridEpoch)gridLoading.value=false;}}
 async function load(id:string){const file=audioFiles.value.find(f=>f.id===id);if(!file)return;const ticket=++fileEpoch;++gridEpoch;abort?.abort();abort=new AbortController();source.value=file;grid.value=null;tiers.value=[];tier.value='';gridLoading.value=false;clearResult();wave.asset=null;selected.value=false;loading.value=true;error.value='';notice.value='';
-  try{if(file.size>64_000_000)throw Error('lpc_input_budget');const data=await audioPreview(props.context.files,file,abort.signal);if(disposed||ticket!==fileEpoch)return;const a=data.asset;if(a.frames>8_000_000||a.channels.length>8)throw Error('lpc_input_budget');if(a.sampleRate<8000||a.sampleRate>96000)throw Error('lpc_sample_rate');source.value={...file,sha256:data.sha256};wave.asset=markRaw(a);wave.zoom=1;wave.offset=0;wave.channel=0;clearSelection();const same=grids.value.filter(f=>f.name.replace(/\.TextGrid$/i,'').toLowerCase()===file.name.replace(/\.wav$/i,'').toLowerCase());if(same.length===1)await associate(same[0].id);
+  try{if(file.size>64_000_000)throw Error('lpc_input_budget');const data=await audioPreview(props.context.files,file,abort.signal);if(disposed||ticket!==fileEpoch)return;const a=data.asset;if(a.frames>8_000_000||a.channels.length>8)throw Error('lpc_input_budget');if(a.sampleRate<8000||a.sampleRate>96000)throw Error('lpc_sample_rate');source.value={...file,sha256:data.sha256};wave.asset=markRaw(a);wave.zoom=1;wave.offset=0;wave.channel=0;clearSelection();const same=grids.value.filter(f=>stripMediaExtension(f.name).toLowerCase()===stripMediaExtension(file.name).toLowerCase());if(same.length===1)await associate(same[0].id);
   }catch(e){if(!disposed&&ticket===fileEpoch)error.value=errorText(e);}finally{if(ticket===fileEpoch)loading.value=false;}}
 async function show(job:JobView){if(job.state!=='succeeded'||job.result_manifest?.kind!=='managed_lpc_files'||!tasks.value?.result)return;current.value=job;const ticket=++resultEpoch;reading.value=true;error.value='';notice.value='';stop();
   try{const entries=job.result_manifest.files,json=entries.find(f=>f.name==='lpc.ptb.json')!;
@@ -109,8 +122,8 @@ onUnmounted(()=>{disposed=true;++fileEpoch;++gridEpoch;++resultEpoch;++listEpoch
 useWebSettings(props.stateKey,{draft,showSpectrum,...settingsFields(wave,['showBoth','showSpectrogram'])},undefined,()=>wave.dirty=false);
 </script>
 
-<template><ModuleFrame unified fit :label="tr('modules.lpc-spectrum.lpc_spectrum_workspace')" class="workspace-page lpc-page">
-<template #toolbar><ModuleToolbar><ResearchUpload :files="context.files" accept=".wav,.TextGrid" @uploaded="refresh"/><button class="primary" v-if="context.files.choose" @click="choose"><AppIcon name="folder"/>{{tr('modules.lpc-spectrum.open_audio_folder')}}</button><template v-if="context.files.add"><input ref="picker" type="file" accept=".wav,.TextGrid" multiple hidden @change="addFiles"/><button class="primary" @click="picker?.click()">{{tr('modules.lpc-spectrum.import_files')}}</button></template><button @click="refresh">{{tr('modules.lpc-spectrum.refresh_files')}}</button><template #actions><button @click="save">{{tr('modules.lpc-spectrum.save_parameter_draft')}}</button><button type="button" data-action="module-help" @click="emit('help')">{{tr('modules.lpc-spectrum.help')}}</button><button @click="emit('references')"><AppIcon name="book"/>{{tr('modules.lpc-spectrum.methods_and_references')}}</button></template></ModuleToolbar></template>
+<template><ModuleFrame unified fit :label="tr('modules.lpc-spectrum.lpc_spectrum_workspace')" class="workspace-page lpc-page" @dragover.prevent @drop.prevent="onDropFiles">
+<template #toolbar><ModuleToolbar><ResearchUpload :files="context.files" :accept="MEDIA_ACCEPT+',.TextGrid'" @uploaded="refresh"/><button class="primary" v-if="context.files.choose" @click="choose"><AppIcon name="folder"/>{{tr('modules.lpc-spectrum.open_audio_folder')}}</button><template v-if="context.files.add"><input ref="picker" type="file" :accept="MEDIA_ACCEPT+',.TextGrid'" multiple hidden @change="addFiles"/><button class="primary" @click="picker?.click()">{{tr('modules.lpc-spectrum.import_files')}}</button></template><button @click="refresh">{{tr('modules.lpc-spectrum.refresh_files')}}</button><template #actions><button @click="save">{{tr('modules.lpc-spectrum.save_parameter_draft')}}</button><button type="button" data-action="module-help" @click="emit('help')">{{tr('modules.lpc-spectrum.help')}}</button><button @click="emit('references')"><AppIcon name="book"/>{{tr('modules.lpc-spectrum.methods_and_references')}}</button></template></ModuleToolbar></template>
 <ModuleWorkbench unified :state-key="stateKey" :left-label="tr('modules.lpc-spectrum.files_and_playback')" :right-label="tr('modules.lpc-spectrum.tasks_and_records')"><template #left><div class="lpc-files workbench-card">
 
 <label class="field">{{tr('modules.lpc-spectrum.audio_files')}}<select :aria-label="tr('modules.lpc-spectrum.lpc_audio_files')" :value="source?.id??''" @change="load(($event.target as HTMLSelectElement).value)"><option disabled value="">{{tr('modules.lpc-spectrum.select_wav')}}</option><option v-for="file in audioFiles" :key="file.id" :value="file.id">{{file.name}}</option></select></label>

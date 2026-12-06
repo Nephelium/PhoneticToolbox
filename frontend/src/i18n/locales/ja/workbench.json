@@ -191,5 +191,14 @@
   "workbench.retrieve_papers_by_date_and_read_originals_alongside_chinese": "日付別に論文を取得し、原文と中国語訳を対照して読む",
   "workbench.language_maps": "言語地図",
   "workbench.language_features_county_level_dialect_distributions_and_editable_research": "言語特徴・県単位の方言分布・編集可能な研究地図",
-  "workbench.unsavedModuleDraft": "{title}には未保存のパラメーターまたは設定があります。保存すると現在のパラメーターの下書きが保持されます。"
+  "workbench.unsavedModuleDraft": "{title}には未保存のパラメーターまたは設定があります。保存すると現在のパラメーターの下書きが保持されます。",
+  "workbench.ai_assistant": "AI アシスタント",
+  "workbench.save_the_map_project": "地図プロジェクトを保存しますか？",
+  "workbench.save_the_keyframe_edits": "キーフレーム編集を保存しますか？",
+  "workbench.save_the_lip_tracking_results": "唇形追跡と結果を保存しますか？",
+  "workbench.save_the_mfa_settings": "MFA 設定を保存しますか？",
+  "workbench.save_the_phonological_analysis_draft": "音韻分析の下書きを保存しますか？",
+  "workbench.unknown_module_title": "モジュールを利用できません",
+  "workbench.unknown_module_notice": "このワークベンチにはモジュール「{id}」の専用ページが含まれていません。ホームに戻って利用可能な研究ツールを選択してください。",
+  "workbench.return_home": "ホームへ戻る"
 }

@@ -158,6 +158,7 @@ def save_copy(store,owner,body):
         now=tx.now()
         if item['expires_at'] is not None and item['expires_at']<=now+300:raise JobError('input_unavailable',410)
         if store.capacity_used(tx,owner)>=1000:raise JobError('job_limit_reached')
+        store.check_web_queue(tx,owner)
         job_id=str(uuid4()); key='m08-save-'+job_id
         src=dict(id=item['id'],sha256=item['sha256'],name=item['name'],size_bytes=item['size_bytes'],expires_at=item['expires_at'],role='audio')
         snapshot=dict(original,saved_copy=True,copy_name=name,copy_result=result,source_ref=source,source_name=stem+'.wav',

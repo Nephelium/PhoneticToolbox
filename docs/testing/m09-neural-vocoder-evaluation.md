@@ -212,3 +212,21 @@ Windows既有独立环境定向检查通过：10000次抽样落于3–50ms并覆
 在新项目执行scripts/Run-Python.ps1 scripts/check_environment.py及scripts/verify_migration.py通过。三核心算法字节不变，四个CLI入口、80/100带checkpoint严格加载与CPU/GPU FP32数值对照、几何checkpoint前向及照片增强确定性通过。首次默认TF32与CPU对照失败，关闭TF32后以原1e-4容差通过，未放宽检查。完整范围和逐文件摘要见新项目docs/validation/migration-report.md、migration-files.json、migration-checks.json。未重训、未生成新音频、未运行全部旧评估脚本，未验证应用UI/最终EXE或公开上传。GPU训练适配与KeSpeech清点在新项目继续。
 
 迁移收尾文档验证：validate_docs.py检查2041文件、435来源、110任务，errors为空；历史快照原有缺链未变化。新项目UTF-8/语法/JSON/本地文档链接检查通过，修复迁出方案对几何ADR的相对链接；相关Git差异空白检查通过。
+
+## 重建选择与预测提示修复（2026-11-16）
+
+本次仅修改公共 Vue 界面的选项、组件信息显示及预测入口提示。原“声码器（可选）”改为“重建算法”，中英日同步。GL 选择下不显示声码器组件状态、下载按钮及下载成功/失败通知。未安装 BigVGAN 时允许先选中，再下载组件，组件未就绪时保持禁止重建；Mel → NAFNet → BigVGAN 的原下载入口保留。下载过程中切回 GL，后续完成通知也保持隐藏。重建契约、默认参数、算法实现和模型保持原样。
+
+预测按钮仍按已有时长与频率校验禁用。外层容器提供原生 title 提示，禁用按钮不拦截鼠标命中，并将填写要求关联为无障碍描述。缺时长、频率起止点或对数轴起点为零时均可悬停查看要求，输入有效后移除该提示；尚未选图时提示先选择图片。
+
+Windows 本机已执行：
+
+- `npm run typecheck --prefix frontend`，通过。
+- 在 frontend 运行 `node --test tests/m09.test.ts tests/m09-result-config.test.ts tests/i18n.test.ts tests/module-b-i18n.test.ts tests/spectrogram-error-i18n.test.ts`，26 项通过。
+- `npm run contracts:check --prefix frontend`、`npm run ui-data:check --prefix frontend`、`npm run i18n:check --prefix frontend`，通过，三语待复核项为零。
+- `npm run build:workbench --prefix frontend`，通过，保留已打开源码窗口可能使用的旧哈希资源；已有较大分块提醒仍存在。
+- `node tests/e2e/m09-vocoder.cjs --headless`，真实 Vue 页面在独立 Chrome/隔离配置下通过浅深主题、1440/1280/800 宽度、三语动态切换、GL 隐藏状态、未安装 BigVGAN 可选、失败与下载中切回 GL、离线就绪快照、预测缺项悬停命中及无请求检查。原有手动覆盖、过期预测回包、Aoki、CPU/GPU、对数轴与绘图回归通过，页面无未捕获错误。任务端口使用受控内存响应，不下载真实模型或执行科学计算。
+
+`python -B -X utf8 scripts/validate_docs.py` 检查 2930 文件、482 来源、214 任务，errors 为空，旧快照断链另列。定向 `git diff --check` 与 E2E 脚本 `node --check` 通过。
+
+报告与已核对截图：`output/validation/m09-vocoder-ui/chrome-1794817810879/`。`cleanup.json` 确认自有 Chrome 配置 scratch 已删除。源码工作台需重开载入当前前端；实际 Qt 原生 tooltip、最终 EXE、线上及其他平台未复验，未重新打包、发布或部署。

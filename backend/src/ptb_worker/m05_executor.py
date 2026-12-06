@@ -65,6 +65,7 @@ def execute_claim(store,claim,worker_id,stop,*,evidence=None):
     snapshot=json.loads(claim['snapshot']);request=snapshot['request'];resource=evidence if evidence is not None else {}
     root=Path(files.scratch_root)/'m05-attempts'/f'{claim["id"]}-{claim["generation"]}-{uuid4().hex}'
     done=threading.Event();abort=threading.Event()
+    succeeded=False
     def cancelled():return stop.is_set() or abort.is_set()
     def pulse():
         while not done.is_set():
@@ -112,6 +113,7 @@ def execute_claim(store,claim,worker_id,stop,*,evidence=None):
             files.seal(identity,asset['id'])
         if cancelled():raise ValueError('cancelled')
         files.complete(identity)
+        succeeded=True
     except Exception as error:
         code=getattr(error,'code',str(error))
         if not (code.startswith('m05_') and len(code)<100) and code not in ('cancelled','quota_exceeded','output_budget_exceeded','input_unavailable'):code='m05_execution_failed'
@@ -122,3 +124,4 @@ def execute_claim(store,claim,worker_id,stop,*,evidence=None):
     finally:
         done.set()
         if heartbeat.ident is not None:heartbeat.join(timeout=6)
+        if succeeded and root.exists():shutil.rmtree(root,ignore_errors=True)

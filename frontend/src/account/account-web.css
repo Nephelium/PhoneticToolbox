@@ -14,7 +14,7 @@
 .account-page :deep(button.primary:hover:not(:disabled)){background:#ffec91;border-color:#5c472c}
 .account-page :deep(button:disabled){opacity:.5}
 .account-page :deep(input),.account-page :deep(select),.account-page :deep(textarea){padding:11px 13px;min-width:0;max-width:100%;box-sizing:border-box;min-height:44px}
-.account-page :deep(input:focus),.account-page :deep(textarea:focus),.account-page :deep(select:focus){outline:2px solid var(--accent);outline-offset:2px}
+.account-page :deep(input:focus),.account-page :deep(textarea:focus),.account-page :deep(select:focus){outline:none;border-color:var(--accent);background:var(--selected)}
 .account-page :deep(label){font-size:.9rem;gap:9px}.account-page :deep(.muted),.account-page :deep(.hint){color:var(--muted);line-height:1.8}
 .account-page :deep(.eyebrow){font-size:.72rem;font-weight:600;letter-spacing:.14em;color:var(--accent);margin:0 0 14px;overflow-wrap:anywhere}
 .entry-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(340px,.9fr);align-items:center;gap:76px;min-height:620px;max-width:1080px;margin:auto}

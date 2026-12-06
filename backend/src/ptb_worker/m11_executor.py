@@ -11,9 +11,8 @@ import threading
 from uuid import uuid4
 from .mfa.components import atomic_json,digest,no_links,safe_name
 from .mfa.runtime import run,select,registry_root,TEMP_BYTES
-from .store import canonical
 from ptb_api.quota import CHUNK_BYTES
-from phonetic_core.transcription.mfa_name_codec import encode_fs_name,decode_fs_name
+from phonetic_core.transcription.mfa_name_codec import encode_fs_name
 
 
 def textgrid_names(corpus):

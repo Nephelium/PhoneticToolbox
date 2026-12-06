@@ -3,7 +3,6 @@ from dataclasses import dataclass
 from typing import Callable, Protocol
 import numpy as np
 from ..models.audio import AudioInput
-from .errors import BackendAborted
 
 
 @dataclass(frozen=True)
@@ -38,3 +37,4 @@ def python_reaper(audio, frame_interval_sec, min_f0, max_f0, *, hilbert, no_high
 class AcousticBackends:
     reaper: ReaperBackend = unavailable_reaper
     wm_f0: Callable | None = None  # None uses migrated IRAPT with original Praat fallback
+    swift: Callable | None = None

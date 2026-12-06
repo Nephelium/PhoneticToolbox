@@ -82,6 +82,11 @@ PARAMETER_MAPPING = {
     "LipCirc": "唇圆度",
 }
 
+PARAMETER_MAPPING['sF0'] = 'F0 - SwiftF0'
+for _key, _label in tuple(PARAMETER_MAPPING.items()):
+    if _key.endswith('_pF0'):
+        PARAMETER_MAPPING[_key.replace('_pF0', '_sF0')] = _label.replace('(pF0)', '(sF0)')
+
 CORE_RESULT_FIELD_MAP = {
     "pF0": "f0_praat",
     "rF0": "f0_reaper",

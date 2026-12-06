@@ -143,3 +143,54 @@ test('actual multilevel outlines have no fills, retain one primary, export indep
   const held=map.m.boundaries.getFeatures();map.close();assert(held.every((f:any)=>!f.getListeners('change')));assert.equal(map.m.boundaries.disposed,true);
  }finally{map.close();}
 });
+
+test('actual place name layers track natural zoom, selected region and clean disposal without leaking hover labels',async()=>{
+ const raw={
+  territory:collection([]),
+  province:collection([feature('province:1',polygon(110),{name:'甲省',parent:'100000',province:'province:1',center:[110.5,20.5]}),feature('province:2',polygon(114),{name:'乙省',parent:'100000',province:'province:2',center:[114.5,20.5]})]),
+  city:collection([feature('city:1',polygon(110),{name:'甲市',parent:'province:1',province:'province:1',center:[110.5,20.5]}),feature('city:2',polygon(114),{name:'乙市',parent:'province:2',province:'province:2',center:[114.5,20.5]})]),
+  district:collection([feature('district:1',polygon(110),{name:'甲县',parent:'city:1',province:'province:1',center:[110.5,20.5]}),feature('district:2',polygon(114),{name:'乙县',parent:'city:2',province:'province:2',center:[114.5,20.5]})])
+ };
+ const adminIndex=new Map([
+  ['province:1',{id:'province:1',name:'甲省',level:'province',parent:'100000',province:'province:1',code:'1',center:[110.5,20.5],extent:[110,20,111,21],source:'test'}],
+  ['province:2',{id:'province:2',name:'乙省',level:'province',parent:'100000',province:'province:2',code:'2',center:[114.5,20.5],extent:[114,20,115,21],source:'test'}],
+  ['city:1',{id:'city:1',name:'甲市',level:'city',parent:'province:1',province:'province:1',code:'11',center:[110.5,20.5],extent:[110,20,111,21],source:'test'}],
+  ['city:2',{id:'city:2',name:'乙市',level:'city',parent:'province:2',province:'province:2',code:'21',center:[114.5,20.5],extent:[114,20,115,21],source:'test'}],
+  ['district:1',{id:'district:1',name:'甲县',level:'district',parent:'city:1',province:'province:1',code:'111',center:[110.5,20.5],extent:[110,20,111,21],source:'test'}],
+  ['district:2',{id:'district:2',name:'乙县',level:'district',parent:'city:2',province:'province:2',code:'211',center:[114.5,20.5],extent:[114,20,115,21],source:'test'}]
+ ] as any);
+ const map=mount({map:async(name:keyof typeof raw)=>raw[name]});
+ const pointStyle=(f:any)=>map.m.pointLayer.getStyleFunction()(f,1).getText()?.getText();
+ const labelIds=()=>map.m.adminLabels.getFeatures().map((f:any)=>String(f.getId())).sort();
+ try{
+  (map.props as any).level='auto';(map.props as any).labels=true;(map.props as any).adminIndex=adminIndex;
+  (map.props as any).points=[{id:'C1',name:'点甲很长名称',lon:110.5,lat:20.5,color:'#123456',admin:null},{id:'C2',name:'点乙很长名称',lon:114.5,lat:20.5,color:'#654321',admin:null}];
+  await map.start();
+  const host=map.m.map as FakeMap,move=host.events.get('pointermove')!,p1=map.m.points.getFeatures()[0],p2=map.m.points.getFeatures()[1];
+  const coord1=p1.getGeometry().getCoordinates(),res=host.view.getResolution()||10000;
+  // Province zoom (<6): show only province names, hide point labels and hover labels.
+  assert.equal(map.m.lastLevel,'province');assert.equal(map.m.adminLabelLayer.getVisible(),true);assert.deepEqual(labelIds(),['province:1','province:2']);
+  assert.equal(pointStyle(p1),undefined);assert.equal(pointStyle(p2),undefined);
+  move({coordinate:[coord1[0]+30*res,coord1[1]+13*res],dragging:false});map.tick();assert.notEqual(map.m.hover.value,'点甲很长名称');
+  // Overlay boundaries do not override primary label level.
+  (map.props as any).extraBoundaries=['city','district'];await vue.nextTick();await map.m.syncLevel();
+  assert.deepEqual(labelIds(),['province:1','province:2']);assert.equal(pointStyle(p1),undefined);
+  // Natural zoom to city level (6..8): show city names only.
+  host.view.setZoom(7);map.m.publishView();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(map.m.lastLevel,'city');assert.equal(map.m.adminLabelLayer.getVisible(),true);assert.deepEqual(labelIds(),['city:1','city:2']);
+  assert.equal(pointStyle(p1),undefined);assert.equal(pointStyle(p2),undefined);
+  // Select province:1 -> only city:1 label remains.
+  (map.props as any).region='province:1';await vue.nextTick();
+  assert.deepEqual(labelIds(),['city:1']);
+  // Natural zoom to district level (>=8): admin labels hide and only point labels in province:1 show.
+  host.view.setZoom(9);map.m.publishView();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(map.m.lastLevel,'district');assert.equal(map.m.adminLabelLayer.getVisible(),false);assert.deepEqual(labelIds(),[]);
+  assert.equal(pointStyle(p1),'点甲很长名称');assert.equal(pointStyle(p2),undefined);
+  const labelRes=host.view.getResolution()||1;
+  move({coordinate:[coord1[0]+20*labelRes,coord1[1]+13*labelRes],dragging:false});map.tick();assert.equal(map.m.hover.value,'点甲很长名称');
+  // Clearing region restores all point labels at district level.
+  (map.props as any).region='';await vue.nextTick();
+  assert.equal(pointStyle(p1),'点甲很长名称');assert.equal(pointStyle(p2),'点乙很长名称');
+  map.close();assert.equal(map.m.adminLabels.getFeatures().length,0);assert.equal(map.m.adminLabels.disposed,true);
+ }finally{map.close();}
+});

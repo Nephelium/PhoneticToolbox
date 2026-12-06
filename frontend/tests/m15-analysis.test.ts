@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {defaults,generate,copy,shuffle,validate,type Asset,type Attempt,type Session} from '../src/modules/perception/model.ts';
-import {summarizeSession,scoreAttempt,analysisRows,analysisScoringRows} from '../src/modules/perception/analysis.ts';
+import {summarizeSession,scoreAttempt,analysisRows,analysisScoringRows,RT_TIMING_NOTE,UNIT_INDEPENDENCE_NOTE} from '../src/modules/perception/analysis.ts';
 import {projectJSON,parseProject,sequenceRows,readSequence,workbook,resultRows,analysisBlob} from '../src/modules/perception/formats.ts';
 import * as XLSX from '../src/modules/perception/vendor/xlsx.mjs';
 
@@ -39,8 +39,27 @@ test('M15 questionnaire punctuation is content and blank/trimmed duplicate optio
  p.trials[0].correctKey='z';assert(validate(p).some(e=>e.includes('标准答案')));assert.throws(()=>parseProject(JSON.stringify({...p,config:{...p.config,showResponsePrompt:'yes'}})));
 });
 test('M15 result correctness columns append without moving old columns; analysis workbook includes scoring provenance',async()=>{
- const s=fixture(),rows=resultRows(s);assert.equal(rows[0][0],'Participant_ID');assert.deepEqual(rows[0].slice(-3),['Correct_Key','Is_Correct','Playback_Volume']);assert.deepEqual(rows[2].slice(-3),['j','FALSE',1]);
+ const s=fixture(),rows=resultRows(s);assert.equal(rows[0][0],'Participant_ID');assert.deepEqual(rows[0].slice(-4),['Correct_Key','Is_Correct','Playback_Volume','Play_Count']);assert.deepEqual(rows[2].slice(-4),['j','FALSE',1,1]);
  assert.equal(scoreAttempt(s,{...s.attempts[0],status:'interrupted'}).correct,null);
  const wb=XLSX.read(await analysisBlob([s],undefined,'xlsx').arrayBuffer(),{type:'array'});assert.deepEqual(wb.SheetNames,['Participants','Scoring']);assert.equal(XLSX.utils.sheet_to_json(wb.Sheets.Participants)[0].Mean_RT_ms,250);assert.equal(XLSX.utils.sheet_to_json(wb.Sheets.Scoring).length,4);
  const summary=analysisRows([s]);assert.equal(summary[0].length,summary[1].length);assert.equal((await analysisBlob([s],undefined,'csv').text()).includes('Analysis_Method'),true);
+});
+test('M15 summary and CSV/XLSX exports explicitly annotate client software RT timing and multi-trial non-independence',async()=>{
+ const s=fixture();
+ const summary=summarizeSession(s);
+ assert.equal(summary.rtTimingNote,RT_TIMING_NOTE);
+ assert.equal(summary.unitIndependenceNote,UNIT_INDEPENDENCE_NOTE);
+ assert.match(RT_TIMING_NOTE,/client-software-clock/i);
+ assert.match(UNIT_INDEPENDENCE_NOTE,/not independent units/i);
+ const rows=analysisRows([s]);
+ assert.deepEqual(rows[0].slice(-2),['RT_Timing_Note','Unit_Independence_Note']);
+ assert.deepEqual(rows[1].slice(-2),[RT_TIMING_NOTE,UNIT_INDEPENDENCE_NOTE]);
+ const csvText=await analysisBlob([s],undefined,'csv').text();
+ assert(csvText.includes('RT_Timing_Note'));
+ assert(csvText.includes('Unit_Independence_Note'));
+ assert(csvText.includes(RT_TIMING_NOTE));
+ const wb=XLSX.read(await analysisBlob([s],undefined,'xlsx').arrayBuffer(),{type:'array'});
+ const first=XLSX.utils.sheet_to_json(wb.Sheets.Participants)[0] as Record<string,unknown>;
+ assert.equal(first.RT_Timing_Note,RT_TIMING_NOTE);
+ assert.equal(first.Unit_Independence_Note,UNIT_INDEPENDENCE_NOTE);
 });

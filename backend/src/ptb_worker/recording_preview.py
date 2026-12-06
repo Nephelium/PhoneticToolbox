@@ -1,7 +1,6 @@
 """Bounded, read-only M16 Praat display using the desktop display core."""
 import base64
 import json
-import os
 from pathlib import Path
 import sys
 from .spectrogram_preview import PreviewError

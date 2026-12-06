@@ -33,14 +33,23 @@ class Pool:
                 self.condition.wait(remaining)
         reusable=False
         try:
-            if conn is None:
-                conn=psycopg.connect(self.dsn,autocommit=True,row_factory=dict_row,
-                    connect_timeout=5,options='-c statement_timeout=10000 -c lock_timeout=5000',prepare_threshold=None)
-                with self.condition:
-                    self.created+=1;self.peak=max(self.peak,self.count)
-            # Fail stale idle sockets before any mutating statement. No operation
-            # is retried automatically after an ambiguous connection failure.
-            conn.execute('SELECT 1')
+            for attempt in range(2):
+                from_idle=conn is not None
+                if conn is None:
+                    conn=psycopg.connect(self.dsn,autocommit=True,row_factory=dict_row,
+                        connect_timeout=5,options='-c statement_timeout=10000 -c lock_timeout=5000',prepare_threshold=None)
+                    with self.condition:
+                        self.created+=1;self.peak=max(self.peak,self.count)
+                # Fail stale idle sockets before any mutating statement. No operation
+                # is retried automatically after an ambiguous connection failure.
+                try:
+                    conn.execute('SELECT 1')
+                    break
+                except Exception:
+                    try:conn.close()
+                    except Exception:pass
+                    conn=None
+                    if not from_idle or attempt==1:raise
             yield conn
         finally:
             if conn is not None and not conn.closed:
@@ -52,14 +61,18 @@ class Pool:
             with self.condition:
                 if reusable and not self.closed:self.idle.append(conn)
                 else:
-                    if conn is not None:conn.close()
+                    if conn is not None:
+                        try:conn.close()
+                        except Exception:pass
                     self.count-=1
                 self.condition.notify()
 
     def close(self):
         with self.condition:
             self.closed=True
-            for conn in self.idle:conn.close()
+            for conn in self.idle:
+                try:conn.close()
+                except Exception:pass
             self.count-=len(self.idle);self.idle.clear();self.condition.notify_all()
 
 

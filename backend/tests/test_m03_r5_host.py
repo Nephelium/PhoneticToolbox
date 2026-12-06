@@ -32,7 +32,7 @@ def test_optional_f0_bounds_preserve_old_request_hashes_and_explicit_edits():
 
 def test_native_preview_caches_and_releases_owned_slot(monkeypatch):
     monkeypatch.setenv('PTB_EGG_PYTHON',str(ROOT/'.venv/m03-compatible/python.exe'))
-    manager=InteractivePreview(reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe')
+    manager=InteractivePreview(reaper_binary=ROOT/'resources/research/reaper.exe')
     try:
         token=manager.open('owned',SOURCE.read_bytes())['session_id'];scratch=manager.native_scratch.root;process=manager.process
         one=manager.update('owned',token,CONFIG)

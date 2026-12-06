@@ -1,5 +1,7 @@
 # 后端与 worker 架构
 
+模型运行环境与模型资产分别管理。`model_runtime.py`选择并验证共享PyTorch解释器，`model_archive.py`从固定声码器ZIP按Range读取模型成员并校验，已有环境不再重复下载。`neural_runtime.component`的新模型默认依赖共享PyTorch，参数预测和ONNX显式复用主程序/既有共享ONNX运行库。`cascade_components.py`安装无环境的幅度8000/NAFNet1300组件，M09/M18统一调用`paper_cascade`；应用拥有推理入口，模型包只保留权重和必要定义。MFA独立，旧声码器和历史方法快照保留。下载计划与公开错误码由原本机组件API返回。
+
 后端分为 HTTP/身份层和任务执行层，二者消费同版 phonetic_core 与协议。总体进程见[总架构](../ARCHITECTURE.md)，修改边界见 [AGENTS.md](AGENTS.md)。
 
 ## API 装配
@@ -106,6 +108,8 @@ remote_scheduler、remote_files 和 remote/1 协议已有源码，但 [ptb_node]
 backend/tests 负责接口、store 和模块任务边界，tests/contracts 与 tests/security 检查协议/隔离，tests/parity 检查科学一致性。修改数据库须另有授权；文档整理只核对源码，不执行迁移或实际研究任务。
 
 M09 GPU环境由原生文件选择器授予临时ID，m09_runtime只登记兼容性检查成功的解释器身份。运行前重新核对Python及模型摘要，显式CUDA选择失败不静默降级。配置保存在用户组件目录gpu-python.json，测试可用PTB_M09_PYTHON_CONFIG隔离，不接受请求中的路径。GL在主应用core计算，可选组件只提供模型与运行库。
+
+M18 的 `paper_reconstruction` 另提供本机可选 `amplitude_aoki_mel`：冻结幅度修复 → 青木初始化 GL → 原生 Mel → 匹配该前级的 NAFNet → BigVGAN。`paper_cascade` 校验本机绑定的研究推理源码、解释器与权重身份，使用已有研究环境隔离执行，宿主不导入 Torch。模型快照与绑定位于 `output/components/paper-cascade-local`，来源指向既有研究工程，不复制训练流程或读取训练语料。输入输出经内存 NPZ 传递，设时长/频带/输入字节/输出长度/超时预算。新路径显式选择与训练一致的 FP32 重采样和 Mel 时长约定，旧声码器默认处理不变；本机绑定不代表可公开分发或其他平台准入。
 
 ## 网页准入与管理桥接
 

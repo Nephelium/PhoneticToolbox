@@ -54,10 +54,9 @@ def resource_name(root,role,source,sha256):
 
 
 def register(runtime_path, model_path, dictionary_path, *, root=None, publish=True):
-    from .runtime import registry_root, run, fingerprint, resolve_runtime, load_registry
+    from .runtime import registry_root, run, fingerprint, resolve_runtime
     from .components import atomic_json, digest, no_links
     from uuid import uuid4
-    import json
     import shutil
     root = Path(root or registry_root())
     no_links(root)

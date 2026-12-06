@@ -3,7 +3,6 @@ import hmac
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Request,Response
 from .job_models import JobInput, FileJobInput, JobView, JobList, JobEvents, RetryInput
-from ptb_worker.store import JobError
 from .acoustic_batch_models import BatchRequest,BatchView,BatchList
 from .spec2wav_models import Spec2WavRequest,Spec2WavPreview
 from .egg_models import EggRequest

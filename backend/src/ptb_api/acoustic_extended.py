@@ -4,6 +4,7 @@ from pydantic import Field, model_validator
 from .models import WireModel,Identifier
 
 class JointEggSettings(WireModel):
+    f0_method:Literal['gci/1','praat/2']='gci/1'
     egg_channel:int=Field(default=0,ge=0,le=7)
     storage:Literal['aligned','cycles']='aligned'
     smooth_ms:float=Field(default=20.,ge=0,le=1000,allow_inf_nan=False)
@@ -23,6 +24,7 @@ class JointEggSettings(WireModel):
         return self
 
 class AcousticExtended(WireModel):
+    preprocessing:dict[str,dict]=Field(default_factory=dict,max_length=1000)
     revision:Literal['bounded/1']='bounded/1'
     max_duration_s:Literal[1800]=1800
     audio_channel:int|None=Field(default=None,ge=0,le=7)

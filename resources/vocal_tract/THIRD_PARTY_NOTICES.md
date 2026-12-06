@@ -8,7 +8,7 @@
 | 几何桥接与原生适配 | 本项目的 sources/geometry_bridge.cpp / packages/phonetic_core/src/phonetic_core/vocal_tract/engine.py | GPL-3.0-or-later；当前 M10/3 桥接公开器官表面、截面、鼻腔分支，支持手动舌根、前部实际侧通路拟合、唇宽、扩展舌位与独立声门高低，重新计算管道与传递函数。补丁及修改说明见 sources/M10-build.md。 |
 | Three.js / OrbitControls | 0.180.0，https://github.com/mrdoob/three.js/tree/r180 | MIT，全文随网页 vendor/THREE-LICENSE.txt 保留。 |
 | 外部头壳 | byzmod3d，3D Human Parts Pack，https://opengameart.org/content/3d-human-parts-pack | CC0；转换为 JSON 并作显示配准，不用于声学计算，也不是 JD2 个体扫描。 |
-| 平均鼻腔 | Brüning 等，2020，Healthy nasal cavities – averaged geometry，v4，https://doi.org/10.6084/m9.figshare.9585410.v4 | CC BY 4.0，https://creativecommons.org/licenses/by/4.0/ ；保留全部网格，坐标变换并与 JD2 作参考配准。鼻咽连接和软腭局部显示为本项目重建，未从同一个体 MRI 分割。 |
+| 平均鼻腔 | Brüning 等，2020，Healthy nasal cavities – averaged geometry，v4，https://doi.org/10.6084/m9.figshare.9585410.v4 | CC BY 4.0，https://creativecommons.org/licenses/by/4.0/ ；保留全部网格，坐标变换并与 JD2 作参考配准。二维快速模型使用配准网格旁正中 5 mm 切片，轮廓简化误差限为 0.1 mm，显示时沿前后轴固定平移约 1.72 mm，与 JD2 咽后壁对齐。鼻咽连接和软腭局部显示为本项目重建，未从同一个体 MRI 分割。 |
 
 M10-R11 引入的数据布局版本为 `m10/3`：增加 `sources/m10_r11_patch.py` 中可重建的舌尖/舌叶边界调整，独立下喉部高低和完整闭塞纠正。界面鼻咽连接采用连续位置插值，鼻腔原网格、speaker、原版 API 与 Analysis DLL 保留。新增自由度属于本项目的参数模型扩展，没有据此建立个体医学模型或新的生理测量标准。
 
@@ -34,3 +34,5 @@ R18 加入 `sources/m10_r18_patch.py`，在原生接触约束前施加平滑局�
 
 
 2026-10-18 当前几何更新为 R20。`m10_r19_patch.py` 与 `m10_r20_patch.py` 分别实现舌部材料站位/连接修正和上下唇独立偏移，`geometry_bridge.cpp` 在原生计算中处理唇齿接触和截面积。`m10_source_perturbation.py` 为声源加入可选种子化 jitter/shimmer，Windows、Wasm 与 Mac 使用相同源码。JD2/W02 原始解剖文件不变，界面新姿态 F0 按用户要求为 120/200 Hz。以上派生代码继续采用 GPL-3.0-or-later；Wasm 候选同时携带对应源码包。当前 Windows 两份 API DLL 字节一致，macOS 因独立 install_name/签名使用 native-pair 收据。可重建步骤与平台验收见 `sources/README.md` 和工程 `docs/testing/m10-shared-controls.md`。
+
+2026-11-10，男性二维快速模型的剖面参考数据由本项目使用 VTL 2.4 JD2 和 R21 几何离线生成。算面积的区域系数、侧通路估算、音标初始配方及显示由 PhoneticToolbox 实现。声学合成继续使用 VTL，JD2 派生参考与构建方法随对应源码提供，适用 GPL-3.0-or-later。可复建步骤见工程 scripts/build_m10_starters.py 和 scripts/build_m10_planar_reference.py。

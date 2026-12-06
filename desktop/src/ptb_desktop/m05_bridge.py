@@ -22,7 +22,24 @@ def _scratch_directory(prefix):
 class M05Bridge:
     def __init__(self,bridge):
         from .m05_replay import ReplayReader
-        self.bridge=bridge;self.writes={};self.replay=ReplayReader();self.recordings={};self.exports={};self.metadata={};self.playbacks={}
+        self.bridge=bridge
+        self.writes={}
+        self.replay=ReplayReader()
+        self.recordings={}
+        self.exports={}
+        self.metadata={}
+        self.playbacks={}
+        self.denoised={}
+    def close(self):
+        for store in (self.writes, self.denoised, self.exports, self.playbacks):
+            for item in list(store.values()):
+                scratch = item.get('scratch') if isinstance(item, dict) else None
+                if scratch is not None:
+                    try:
+                        scratch.cleanup()
+                    except OSError:
+                        pass
+            store.clear()
     def invoke(self,body):
         from urllib.error import HTTPError
         try:return self._invoke(body)
@@ -38,6 +55,64 @@ class M05Bridge:
             scratch=_scratch_directory('ptb-m05-preview-');source=Path(scratch.name)/'source.media';source.open('xb').close()
             key=uuid4().hex;self.writes[key]=dict(path=source,size=size,written=0,hash=hashlib.sha256(),scratch=scratch,inspect=True)
             return dict(id=key)
+        if op=='m05_denoise_begin':
+            size=body.get('size')
+            ext=str(body.get('ext') or '.webm').lower()
+            method=str(body.get('method') or 'spectral')
+            strength=float(body.get('strength',1.0))
+            if ext not in ('.webm','.mp4') or method not in ('spectral','dpdfnet') or type(size) is not int or not 0<size<=128_000_000 or len(self.writes)>=8:
+                raise FileAccessError('录制降噪参数不正确。')
+            scratch=_scratch_directory('ptb-m05-denoise-')
+            source=Path(scratch.name)/('source'+ext)
+            source.open('xb').close()
+            key=uuid4().hex
+            self.writes[key]=dict(path=source,size=size,written=0,hash=hashlib.sha256(),scratch=scratch,denoise=dict(method=method,strength=strength,ext=ext))
+            return dict(id=key)
+        if op=='m05_denoise_finish':
+            from .media_bridge import denoise_wav_file,run_media_worker
+            item=self.writes.get(body.get('id'))
+            if item is None or 'denoise' not in item or item['written']!=item['size']:
+                raise FileAccessError('录制降噪传输未完成。')
+            if self.file_hash(item['path'])!=item['hash'].hexdigest():
+                raise FileAccessError('录制降噪校验失败。')
+            cfg=item['denoise']
+            scratch=item['scratch']
+            work=Path(scratch.name)
+            raw_wav=work/'raw.wav'
+            clean_wav=work/'clean.wav'
+            clean_media=work/('denoised'+cfg['ext'])
+            try:
+                run_media_worker({'operation':'to_wav','source':str(item['path']),'target':str(raw_wav),'subtype':'FLOAT','preserve_bounds':False})
+                denoise_wav_file(raw_wav,clean_wav,method=cfg['method'],strength=cfg['strength'])
+                run_media_worker({'operation':'remux_denoised_audio','source':str(item['path']),'audio_wav':str(clean_wav),'target':str(clean_media)})
+                inspection=self.export_recording(clean_media,action='inspect')
+            except Exception:
+                scratch.cleanup()
+                self.writes.pop(body.get('id'),None)
+                raise
+            self.writes.pop(body.get('id'),None)
+            while len(self.denoised)>=4:
+                _,old=self.denoised.popitem()
+                old['scratch'].cleanup()
+            out_id=uuid4().hex
+            out_size=clean_media.stat().st_size
+            out_sha=self.file_hash(clean_media)
+            self.denoised[out_id]=dict(path=clean_media,size=out_size,sha256=out_sha,scratch=scratch)
+            return dict(id=out_id,size=out_size,sha256=out_sha,mime='video/mp4' if cfg['ext']=='.mp4' else 'video/webm',inspection=inspection)
+        if op=='m05_denoised_block':
+            item=self.denoised.get(body.get('id'))
+            offset=body.get('offset')
+            size=body.get('size')
+            if item is None or type(offset) is not int or type(size) is not int or offset<0 or not 0<size<=262144 or offset+size>item['size']:
+                raise FileAccessError('降噪录制分块参数不正确。')
+            with item['path'].open('rb') as stream:
+                stream.seek(offset)
+                chunk=stream.read(size)
+            return dict(base64=base64.b64encode(chunk).decode('ascii'))
+        if op=='m05_denoised_release':
+            item=self.denoised.pop(body.get('id'),None)
+            if item:item['scratch'].cleanup()
+            return dict(released=item is not None)
         if op=='m05_audio_preview':
             job=service.get('/api/v1/jobs/'+str(UUID(body['job'])))
             if job['state']!='succeeded' or job['operation']!='lip_analysis':raise FileAccessError('唇形结果尚不可用。')
@@ -184,12 +259,22 @@ class M05Bridge:
                 self.writes[metadata_id]=dict(path=meta,size=metadata_size,written=0,hash=hashlib.sha256())
                 target=target/'.pending-media'
             target.open('xb').close();self.writes[key]=dict(path=target,size=size,written=0,hash=hashlib.sha256())
-            if metadata_id:self.writes[key].update(metadata=self.writes[metadata_id],scratch=scratch,destination=destination)
+            if metadata_id:
+                self.writes[key].update(
+                    metadata=self.writes[metadata_id],
+                    metadata_id=metadata_id,
+                    scratch=scratch,
+                    destination=destination,
+                )
             return dict(id=key,metadata_id=metadata_id)
         if op=='m05_save_abort':
             # Keep published partial output; release only this operation-owned scratch.
             item=self.writes.pop(body['id'],None)
-            if item and 'scratch' in item:item['scratch'].cleanup()
+            if item:
+                if 'metadata_id' in item:
+                    self.writes.pop(item['metadata_id'], None)
+                if 'scratch' in item:
+                    item['scratch'].cleanup()
             return dict(aborted=True)
         if op=='m05_save_block':
             item=self.writes.get(body['id'])
@@ -220,6 +305,8 @@ class M05Bridge:
                 media=item['destination']/'raw_recording.mp4'
                 if media.is_file():self.recordings[body['id']]=(media,self.file_hash(media));info['token']=body['id']
                 item['scratch'].cleanup()
+                if 'metadata_id' in item:
+                    self.writes.pop(item['metadata_id'], None)
                 del self.writes[body['id']]
                 return dict(saved=True,recording=info)
             del self.writes[body['id']];return dict(saved=True)

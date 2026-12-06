@@ -2,6 +2,7 @@ import {uiError as displayError,uiMessage as displayMessage} from '../module-loc
 import {tr} from '../../i18n/index.ts';
 import type {Grid,AnnotationTier,Interval} from './editor.mjs';
 import type {AudioAsset} from '../../platform/types.ts';
+import {stripMediaExtension} from '../../platform/media-formats.ts';
 
 // SRC-PRAAT: labelled and short text formats, doubled quotes and multiline labels.
 // Point tiers remain intact even though the two active editing rows are intervals.
@@ -83,10 +84,11 @@ export function validateEditingAudio(asset:AudioAsset){
   return asset;
 }
 export function preferredGrid<T extends {name:string}>(audio:T,files:T[]):T|undefined {
-  const stem=audio.name.replace(/\.wav$/i,'');
+  const stem=stripMediaExtension(audio.name);
   for(const suffix of ['','_自动保存','_webedit','_post','_auto']){const matches=files.filter(f=>f.name.toLowerCase()===(stem+suffix+'.textgrid').toLowerCase());if(matches.length>1)throw displayError(displayMessage('modules.annotation.text.ddfa99de6015'));if(matches[0])return matches[0];}
   const candidates=files.filter(f=>f.name.toLowerCase().startsWith(stem.toLowerCase()+'_')&&f.name.toLowerCase().endsWith('.textgrid'));
   if(candidates.length===1)return candidates[0];
   if(candidates.length>1)throw displayError(displayMessage('modules.annotation.text.ce3003aed705'));
 }
 export function selectedInterval(grid:Grid|null,selection:{tier:string;index:number}|null):Interval|undefined{return selection?grid?.tiers.find(t=>t.name===selection.tier)?.intervals?.[selection.index]:undefined;}
+export function associatedGrids<T extends {name:string;kind:string}>(audio:T,files:T[]):T[]{const stem=stripMediaExtension(audio.name).toLowerCase();return files.filter(f=>f.kind==='textgrid'&&(f.name.toLowerCase()===stem+'.textgrid'||f.name.toLowerCase().startsWith(stem+'_')));}

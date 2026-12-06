@@ -3,18 +3,18 @@ from __future__ import annotations
 import copy
 import multiprocessing
 import shutil
+import tempfile
 import threading
 import time
 import sys
 from pathlib import Path
 import numpy as np
-from phonetic_core.recording import meter
 from phonetic_core.recording.praat_display import PraatDisplaySpectrum as DisplaySpectrum
 from phonetic_core.recording.edits import frames,select,remove,insert
-from .storage import Project,uid,now,read_range,iter_audio,atomic_json,read_json,safe_name,safe_path,validate_span
+from .storage import Project,uid,now,read_range,iter_audio,read_json,safe_name,safe_path,validate_span
 from .capture import Capture
 from .devices import devices,validate_config,Playback,PlaybackStartError
-from .jobs import process_audio,export_audio,export_items
+from .jobs import process_audio,export_audio,export_items,save_free_wave
 from ..native_i18n import native_error
 
 MAX_PREVIEW_CACHE_BYTES=4_000_000
@@ -40,6 +40,8 @@ def unpack_preview(packed):
 class RecordingService:
     def __init__(self,*,backend=None):
         self.backend=backend;self.project=None;self.capture=None;self.player=None;self.job=None;self.clipboard=None;self.grants={};self.noise=None
+        self.free_directory = None
+        self.saved_free_version = None
         self.lock=threading.RLock()
         self.preview_cache=None
 
@@ -82,6 +84,9 @@ class RecordingService:
         for take in data['takes']:
             for version in take['versions']:
                 version['frames']=frames(version['spans']);version.pop('spans',None)
+        if self.free_directory:
+            data['free_session'] = True
+            data['saved_free_version'] = self.saved_free_version
         data['label']=self.project.root.name;data['recoveries']=[{'id':r['id'],'frames':frames(r['spans']),'error':r['error']} for r in self.project.recoveries]
         return data
 
@@ -92,6 +97,21 @@ class RecordingService:
         # All abandoned redo heads remain in history; navigation is a separate stack.
         take['versions'].append(version);take['undo']=take.get('undo',[])+[take['head']];take['redo']=[];take['head']=len(take['versions'])-1
         p.commit(data);return self.view()
+
+    def free_unsaved(self):
+        if not self.free_directory or not self.project.data['takes']:
+            return False
+        last = self.project.data['takes'][-1]
+        return last['versions'][last['head']]['id'] != self.saved_free_version
+
+    def release_project(self):
+        if self.project:
+            self.project.close()
+            self.project = None
+        if self.free_directory:
+            self.free_directory.cleanup()
+            self.free_directory = None
+        self.saved_free_version = self.preview_cache = self.clipboard = self.noise = None
 
     def dispatch(self,body):
         with self.lock:return self._dispatch(body)
@@ -107,30 +127,58 @@ class RecordingService:
         if op=='devices':
             if self.capture:raise ValueError('请先停止录音或录前检测，再刷新设备')
             return devices(self.backend)
+        if op == 'free_session':
+            if self.project is None:
+                directory = tempfile.TemporaryDirectory(prefix='ptb-free-recording-')
+                try:
+                    self.project = Project(directory.name, create=True)
+                except BaseException:
+                    directory.cleanup()
+                    raise
+                self.free_directory = directory
+            return self.view()
+        if op == 'save_free_wave':
+            project = self.require(idle=True)
+            last = next((t for t in reversed(project.data['takes']) if t.get('task_snapshot') is None), None)
+            if last is None:
+                raise ValueError('请先选择一段录音')
+            target = self.granted(b['grant'], ('wave',))
+            save_free_wave(project.root, last, target)
+            self.grants.pop(b['grant'])
+            if self.free_directory:
+                self.saved_free_version = last['versions'][last['head']]['id']
+            return self.view()
         if op=='open':
             if self.capture or self.job:raise ValueError('请先停止采集和后台处理')
             self.stop_play();root=self.granted(b['grant'],('new','open'))
             if self.project and self.project.root==root:return self.view()
+            if self.free_unsaved():raise ValueError('请先保存最后一条自由录音')
             new=Project(root,bool(b.get('create')))
-            if self.project:self.project.close()
+            self.release_project()
             self.project=new;self.noise=None;self.clipboard=None;return self.view()
         if op=='project':return self.view()
         if op=='save':
             p=self.require();p.commit(p.data);return self.view()
         if op=='tasks':
+            if self.free_directory:raise ValueError('请先新建或打开本地录音工程')
             p=self.require(idle=True);tasks=b['tasks']
-            if not isinstance(tasks,list) or len(tasks)>10000:raise ValueError('任务清单超过 10000 条')
-            seen=set();stems=set()
-            for task in tasks:
-                if not isinstance(task,dict) or not isinstance(task.get('id'),str) or not task['id'] or task['id'] in seen:raise ValueError('任务编号为空或重复')
-                seen.add(task['id'])
-                for field in ('prompt','title','filename_stem','group','note'):
-                    if not isinstance(task.get(field,''),str) or len(task.get(field,''))>20000:raise ValueError('任务文本无效或过长')
-                stem=task.get('filename_stem','')
-                if stem and (safe_name(stem)!=stem or stem.casefold() in stems):raise ValueError('文件名不安全或重复')
-                if stem:stems.add(stem.casefold())
-                if not isinstance(task.get('enabled',True),bool) or not isinstance(task.get('skipped',False),bool):raise ValueError('任务状态无效')
-            data=copy.deepcopy(p.data);data['tasks']=copy.deepcopy(tasks);p.commit(data);return self.view()
+            self._validate_tasks(tasks)
+            data=copy.deepcopy(p.data);data['tasks']=copy.deepcopy(tasks)
+            if 'task_lists' in b:
+                lists=b['task_lists']
+                if not isinstance(lists,list) or len(lists)>50:raise ValueError('任务列表数量无效或超过 50 个')
+                seen_lists=set()
+                for entry in lists:
+                    if not isinstance(entry,dict) or not isinstance(entry.get('id'),str) or not entry['id'] or entry['id'] in seen_lists:raise ValueError('任务列表编号无效或重复')
+                    seen_lists.add(entry['id'])
+                    if not isinstance(entry.get('name',''),str) or not entry.get('name','').strip() or len(entry['name'])>200:raise ValueError('任务列表名称无效')
+                    self._validate_tasks(entry.get('tasks'))
+                data['task_lists']=copy.deepcopy(lists)
+                active=b.get('active_task_list','')
+                if active and active in seen_lists:data['active_task_list']=active
+                elif lists:data['active_task_list']=lists[0]['id']
+                else:data['active_task_list']=''
+            p.commit(data);return self.view()
         if op in ('start','probe_start'):
             if sys.platform not in ('win32','darwin') and self.backend is None:raise ValueError('当前平台尚未开放原生录音能力')
             p=self.require(idle=True);self.stop_play();config=validate_config(b['config'],self.backend)
@@ -225,10 +273,13 @@ class RecordingService:
         if op=='process_start':
             p=self.require(idle=True);self.stop_play();take=self.take(b['id']);kind=b['kind']
             if kind not in ('denoise','gain'):raise ValueError('不支持的处理')
-            if kind=='denoise' and (not self.noise or self.noise['sample_rate']!=take['config']['sample_rate']):raise ValueError('请先设置相同采样率的噪声样本')
+            if b.get('method','spectral') not in ('spectral','dpdfnet'):raise ValueError('降噪方法无效')
+            auto_noise=bool(b.get('auto_noise'))
+            if kind=='denoise' and b.get('method')!='dpdfnet' and not auto_noise and (not self.noise or self.noise['sample_rate']!=take['config']['sample_rate']):raise ValueError('请先设置相同采样率的噪声样本')
             eligible=[i for i,r in enumerate(take['config']['roles']) if r=='microphone'];channels=b.get('channels',eligible)
             if not isinstance(channels,list) or not channels or any(i not in eligible for i in channels) or len(set(channels))!=len(channels):raise ValueError('请选择音频通道，EGG 通道不参与处理')
-            request={'id':uid(),'kind':kind,'spans':take['versions'][take['head']]['spans'],'config':take['config'],'channels':channels,'noise':self.noise,'strength':float(b.get('strength',1)),'gain_db':float(b.get('gain_db',0))}
+            request={'id':uid(),'kind':kind,'spans':take['versions'][take['head']]['spans'],'config':take['config'],'channels':channels,'noise':None if auto_noise else self.noise,'auto_noise':auto_noise,'strength':float(b.get('strength',1)),'gain_db':float(b.get('gain_db',0))}
+            request['method']=b.get('method','spectral')
             folder=p.root/'recovery'/request['id'];folder.mkdir(parents=True);result=folder/'process.json';cancel=folder/'cancel'
             proc=multiprocessing.get_context('spawn').Process(target=process_audio,args=(str(p.root),request,str(result),str(cancel)),daemon=True)
             proc.start();self.job={'kind':kind,'owner':proc,'result':result,'cancel':cancel,'take_id':take['id'],'source_version':take['versions'][take['head']]['id'],'started':time.monotonic(),'cancelled':False};return {'state':'running'}
@@ -264,6 +315,19 @@ class RecordingService:
             elif not item['error']:item['error']='未采集到有效音频，未创建空录音条目'
         self.capture=None;return {'project':self.view(),'error':item['error'],'frames':item['frames'],'probe':capture.probe,'quality':item['quality']}
 
+    def _validate_tasks(self,tasks):
+        if not isinstance(tasks,list) or len(tasks)>10000:raise ValueError('任务清单超过 10000 条')
+        seen=set();stems=set()
+        for task in tasks:
+            if not isinstance(task,dict) or not isinstance(task.get('id'),str) or not task['id'] or task['id'] in seen:raise ValueError('任务编号为空或重复')
+            seen.add(task['id'])
+            for field in ('prompt','title','filename_stem','group','note'):
+                if not isinstance(task.get(field,''),str) or len(task.get(field,''))>20000:raise ValueError('任务文本无效或过长')
+            stem=task.get('filename_stem','')
+            if stem and (safe_name(stem)!=stem or stem.casefold() in stems):raise ValueError('文件名不安全或重复')
+            if stem:stems.add(stem.casefold())
+            if not isinstance(task.get('enabled',True),bool) or not isinstance(task.get('skipped',False),bool):raise ValueError('任务状态无效')
+
     def stop_play(self):
         if self.player:self.player.stop();self.player=None
 
@@ -273,7 +337,7 @@ class RecordingService:
         items=export_items(p.data,b)
         folder=p.root/'recovery'/uid();folder.mkdir(parents=True);result=folder/'export.json';cancel=folder/'cancel'
         summary=[{'id':t['id'],'prompt':t.get('prompt',''),'status':'disabled' if not t.get('enabled',True) else 'skipped' if t.get('skipped') else 'selected' if t['id'] in p.data['selected'] else 'missing'} for t in p.data['tasks']]
-        worker=threading.Thread(target=export_audio,args=(p.root,items,target,b.get('subtype','FLOAT'),result,cancel),kwargs={'task_summary':summary},daemon=True,name='ptb-m16-export');worker.start()
+        worker=threading.Thread(target=export_audio,args=(p.root,items,target,b.get('subtype','FLOAT'),result,cancel),kwargs={'task_summary':summary,'include_index':bool(b.get('include_index',True))},daemon=True,name='ptb-m16-export');worker.start()
         self.job={'kind':'export','owner':worker,'result':result,'cancel':cancel,'started':time.monotonic(),'cancelled':False};return {'state':'running','total':len(items)}
 
     def poll_job(self):
@@ -293,16 +357,18 @@ class RecordingService:
             # project commit has completed. Keep UI and native busy gates aligned.
             value={**value,'state':'cancelling' if job['cancelled'] or value['state'] in ('cancelled','cancelling') else 'running'}
         if not alive:
-            if value['state']=='running':value={'state':'failed','error':'后台处理异常退出，未提交新版本'}
-            if value['state']=='complete' and job['kind']!='export':
-                take=self.take(job['take_id'])
-                if job['cancelled']:value={'state':'cancelled','error':'处理已取消，原始和当前版本保留'}
-                elif take['versions'][take['head']]['id']!=job['source_version']:value={'state':'failed','error':'处理期间源版本变化，未提交派生结果'}
-                else:
-                    expected=frames(take['versions'][take['head']]['spans'])
-                    if value['frames']!=expected:raise ValueError('派生处理帧数不一致')
-                    self.append_version(take['id'],value['spans'],'denoised' if job['kind']=='denoise' else 'gain',value['metadata']);value={'state':'complete','project':self.view()}
-            self.job=None
+            try:
+                if value['state']=='running':value={'state':'failed','error':'后台处理异常退出，未提交新版本'}
+                if value['state']=='complete' and job['kind']!='export':
+                    take=self.take(job['take_id'])
+                    if job['cancelled']:value={'state':'cancelled','error':'处理已取消，原始和当前版本保留'}
+                    elif take['versions'][take['head']]['id']!=job['source_version']:value={'state':'failed','error':'处理期间源版本变化，未提交派生结果'}
+                    else:
+                        expected=frames(take['versions'][take['head']]['spans'])
+                        if value['frames']!=expected:raise ValueError('派生处理帧数不一致')
+                        self.append_version(take['id'],value['spans'],'denoised' if job['kind']=='denoise' else 'gain',value['metadata']);value={'state':'complete','project':self.view()}
+            finally:
+                self.job=None
         return {k:v for k,v in value.items() if k not in ('spans','metadata')}
 
     def close(self):
@@ -311,7 +377,7 @@ class RecordingService:
             try:
                 self.stop_play()
                 if self.capture:
-                    result=self.stop_capture()
+                    self.stop_capture()
                     # Partial raw is durable and visible; close only fails if finalization failed.
                 if self.job:
                     self.job['cancel'].touch(exist_ok=True);self.job['cancelled']=True;owner=self.job['owner'];owner.join(3)
@@ -319,6 +385,7 @@ class RecordingService:
                         if hasattr(owner,'terminate'):owner.terminate();owner.join(2)
                         else:return False
                     self.poll_job()
-                if self.project:self.project.close();self.project=None
+                if self.free_unsaved():return False
+                self.release_project()
                 return True
             except Exception:return False

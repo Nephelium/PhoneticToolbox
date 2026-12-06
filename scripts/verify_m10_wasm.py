@@ -24,6 +24,7 @@ def main():
     parser.add_argument('--stop-timing', action='store_true')
     parser.add_argument('--review-fixes', action='store_true')
     parser.add_argument('--audio-gain', action='store_true')
+    parser.add_argument('--planar', action='store_true')
     parser.add_argument('--vocal-runtime', type=Path)
     args = parser.parse_args()
     work, science = args.work.resolve(), args.science.resolve()
@@ -39,7 +40,7 @@ def main():
     origin = f'http://127.0.0.1:{args.port}'
     app = create_app(account_store=store, auth_settings=AuthSettings(
         origin=origin, signing_key='owned-m10-wasm-loopback-' * 4, allow_insecure_loopback=True),
-        vocal_resources=work / 'native')
+        vocal_resources=ROOT/'resources/vocal_tract/native' if args.planar else work/'native')
     app.mount('/app/vocal-wasm', StaticFiles(directory=args.vocal_runtime.resolve() if args.vocal_runtime else work / 'build/vocal-wasm'))
     app.mount('/app/browser-science', StaticFiles(directory=science))
     app.mount('/app/wasm-qa', StaticFiles(directory=ROOT / 'tests/support'))
@@ -61,15 +62,23 @@ def main():
                 raise RuntimeError('Owned HTTP server did not start')
             from ptb_api.preferences import FIELDS
             write_json(scratch / 'preference-fields.json', FIELDS)
-            if not args.fallback_only and not args.shared_controls and not args.libraries and not args.stop_timing and not args.review_fixes and not args.audio_gain:
+            if not args.fallback_only and not args.shared_controls and not args.libraries and not args.stop_timing and not args.review_fixes and not args.audio_gain and not args.planar:
                 from vocal_wasm_cases import run as native_oracle
                 write_json(scratch / 'native.json', native_oracle(work / 'native'))
             env = {**os.environ, 'PTB_VOCAL_WASM': '1', 'PTB_VOCAL_QA_FIELDS': str(scratch / 'preference-fields.json')}
-            script = 'vocal-audio-gain.cjs' if args.audio_gain else 'vocal-review-fixes.cjs' if args.review_fixes else 'vocal-stop-timing.cjs' if args.stop_timing else 'vocal-libraries.cjs' if args.libraries else 'vocal-shared-controls.cjs' if args.shared_controls else 'vocal-wasm-fallback.cjs' if args.fallback_only else 'vocal-browser-controls.cjs' if args.controls else 'web-vocal.cjs'
+            if args.planar and env.get('PTB_M10_INVERSION_CLIP'):
+                from verify_m10_inverse_vowels import nasal_fixture
+                fixture=scratch/'nasal-a.wav'
+                fixture.write_bytes(nasal_fixture())
+                env['PTB_M10_NASAL_FIXTURE']=str(fixture)
+            script = 'vocal-planar.cjs' if args.planar else 'vocal-audio-gain.cjs' if args.audio_gain else 'vocal-review-fixes.cjs' if args.review_fixes else 'vocal-stop-timing.cjs' if args.stop_timing else 'vocal-libraries.cjs' if args.libraries else 'vocal-shared-controls.cjs' if args.shared_controls else 'vocal-wasm-fallback.cjs' if args.fallback_only else 'vocal-browser-controls.cjs' if args.controls else 'web-vocal.cjs'
             result = subprocess.run(['node', str(ROOT / 'tests/e2e' / script), origin, str(out), str(scratch)], cwd=ROOT, env=env)
             if result.returncode:
                 raise RuntimeError('Browser Wasm acceptance failed; see retained report')
-            if not args.fallback_only and not args.shared_controls and not args.libraries and not args.stop_timing and not args.review_fixes and not args.audio_gain:
+            if args.planar and env.get('PTB_M10_INVERSION_CLIP'):
+                from verify_m10_inverse_video import verify
+                verify(out,Path(env['PTB_M10_INVERSION_CLIP']))
+            if not args.fallback_only and not args.shared_controls and not args.libraries and not args.stop_timing and not args.review_fixes and not args.audio_gain and not args.planar:
                 from compare_m10_wasm import compare
                 import json
                 comparison = compare(

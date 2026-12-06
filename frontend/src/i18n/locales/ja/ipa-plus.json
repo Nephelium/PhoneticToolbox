@@ -78,7 +78,7 @@
   "modules.ipa-plus.text.730f371bdc16": "補助記号は画面幅に合わせて複数列に並び、名前と記号を表示します。名前のホバーは簡単な説明、記号のホバーは詳しい説明です。IPA と extIPA は既定ですべて表示し、区分も選べます。表はスクロールでき、編集欄は表示を維持します。上部のサイズは 3 種の表と編集欄の音標を 18～54 に調整し、名前や説明のサイズは変えません。",
   "modules.ipa-plus.text.f15d5bc7f5cd": "範囲ツールは選択部分を囲みます。連結線と移行矢印は選択した 2 書記素をつなぎます。Ctrl/⌘＋Z で元に戻し、Ctrl/⌘＋Shift＋Z でやり直します。中国語入力の変換は先に確定してください。",
   "modules.ipa-plus.text.f50455d33d7c": "記号を右クリックするか Alt＋Enter で詳しい説明を開きます。ホバー説明を無効にすると自動ポップアップを止めますが、名前の簡単なツールチップは残ります。説明は記号の近くでポインターを避けて表示し、内部で閲覧・スクロールできます。",
-  "modules.ipa-plus.text.ac3b6cca7894": "クリック再生は準備中です。デモは今後の更新で公開します。現在、記号のクリックは入力に使用します。",
+  "modules.ipa-plus.text.ac3b6cca7894": "クリック再生では原録音を聴き、波形・スペクトログラムと収録済みの声門開閉モデルを確認できます。",
   "modules.ipa-plus.text.c468f01851c1": "下書きは端末に自動保存します。他のウィンドウとの競合時は書き込みを止め、現在のテキストと元の記録を保持します。テキスト保存では UTF-8 のダウンロードを開始するのでファイルを確認してください。コピーは文字のみを渡すため、外部ソフトにも適切なフォントが必要です。",
   "modules.ipa-plus.text.f6a4989f3e63": "PTB IPA Plus 1.000 は Doulos SIL 7.000 の元の字形を保持し、結合括弧と囲み位置の機能を追加して OFL 1.1 で同梱します。複数文字の囲みには明示的な ⟅…⟆ の代替テキストを使用します。違いは各項目の説明で確認できます。",
   "modules.ipa-plus.text.ce2f539f3077": "Web リソースの読込後は通信を切って編集できます。ブラウザー終了後のオフライン再起動には PWA キャッシュの保証はありません。入力はサーバーへ送信せず、出典リンクは明示的に開いたときだけアクセスします。",
@@ -107,5 +107,18 @@
   "modules.ipa-plus.text.c36986f8ee50": "この記号のリアルタイムアニメーションは未対応です。調音の説明をご覧ください。",
   "modules.ipa-plus.text.56ddae9d56e4": "この音標にはデモがまだありません。",
   "modules.ipa-plus.text.9f70c72e4df8": "リアルタイム調音デモ",
-  "modules.ipa-plus.vowels.heading": "前舌　　　中舌　　　後舌"
+  "modules.ipa-plus.vowels.heading": "前舌　　　中舌　　　後舌",
+  "modules.ipa-plus.media.example": "例を選択",
+  "modules.ipa-plus.media.recording": "原録音",
+  "modules.ipa-plus.media.wave": "波形 · 線形振幅",
+  "modules.ipa-plus.media.tract": "声道形状 · 音声からの推定",
+  "modules.ipa-plus.media.noTrack": "この録音の声道形状は収録されていません。",
+  "modules.ipa-plus.media.visualError": "図の読み込みに失敗しました。音声は再生できます。",
+  "modules.ipa-plus.media.loading": "参照ライブラリを読み込み中…",
+  "modules.ipa-plus.media.noLibrary": "オフライン参照ライブラリを読み込めませんでした。",
+  "modules.ipa-plus.media.noExample": "この記号の再生例はまだありません。",
+  "modules.ipa-plus.media.audioError": "この録音を再生できませんでした。",
+  "modules.ipa-plus.media.playManually": "再生ボタンを押して試聴してください。",
+  "modules.ipa-plus.media.spectrogram": "スペクトログラム",
+  "modules.ipa-plus.media.phones": "注釈区間"
 }

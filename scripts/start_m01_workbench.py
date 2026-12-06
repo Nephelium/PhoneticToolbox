@@ -31,7 +31,7 @@ def main(argv=None):
     value=json.loads(config.read_text('utf-8'));name=value['cache']
     if value['version']!=1 or not isinstance(name,str) or not name.startswith('workbench-cache-') or Path(name).name!=name:raise ValueError('Invalid local cache config')
     cache=base/name;no_links(cache)
-    reaper=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe'
+    reaper=ROOT/'resources/research/reaper.exe'
     files=LocalAcousticFiles(jobs,cache,reaper_binary=reaper);AcousticBatches(jobs,files)
     if args.prepare_only:print(json.dumps({'ready':True,'cache':str(cache)}));return
     from ptb_desktop.host import run

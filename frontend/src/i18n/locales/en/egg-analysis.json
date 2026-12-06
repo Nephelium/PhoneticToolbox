@@ -161,7 +161,7 @@
   "modules.egg-analysis.automatic_enabled_silent_intervals_retain_current_scale": "Automatic enabled · Silent intervals retain current scale",
   "modules.egg-analysis.automatic_enabled_updates_with_visible_interval": "Automatic enabled · Updates with visible interval",
   "modules.egg-analysis.automatic_disabled_manual_scale": "Automatic disabled · Manual scale",
-  "modules.egg-analysis.praat_ac_and_reaper_share_the_search_range_gci": "Praat AC and REAPER share the search range. GCI F0 is unaffected.",
+  "modules.egg-analysis.praat_ac_and_reaper_share_the_search_range_gci": "These bounds apply to Praat AC, REAPER, SwiftF0 and EGG Praat. SwiftF0 has a 46.875 Hz floor and native 16 ms hop.",
   "modules.egg-analysis.minimum_f0_hz": "Minimum F0 Hz",
   "modules.egg-analysis.egg_minimum_f0_hz": "EGG minimum F0 Hz",
   "modules.egg-analysis.maximum_f0_hz": "Maximum F0 Hz",
@@ -244,5 +244,6 @@
   "modules.egg-analysis.signalStyle": "{signal} ({style})",
   "modules.egg-analysis.spectrumTitle": "{signals} spectrum",
   "modules.egg-analysis.waveTitle": "{signals} waveform (central 50 ms)",
-  "modules.egg-analysis.normalizedWaveTitle": "{signals} waveforms (each peak-normalized)"
+  "modules.egg-analysis.normalizedWaveTitle": "{signals} waveforms (each peak-normalized)",
+  "modules.egg-analysis.egg_pitch_extraction_failed": "EGG fundamental frequency extraction failed. Check channel polarity, filter settings, or switch the F0 method."
 }

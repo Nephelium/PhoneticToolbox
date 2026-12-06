@@ -92,7 +92,7 @@ def main():
     register_scheme();app=QApplication(['M01-R3-owned-offscreen-QA'])
     w=Workbench(ROOT/'frontend/dist',test=True,jobs_path=db,
         local_files_root=ROOT/'output/validation/m01'/config['cache'],
-        reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe',vocal_profile=out/'vocal')
+        reaper_binary=ROOT/'resources/research/reaper.exe',vocal_profile=out/'vocal')
     w.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen,True);w.resize(1800,1000);w.show()
     chosen=[inputs];QFileDialog.getExistingDirectory=lambda *a,**k:str(chosen[0]) if chosen[0] else ''
     report={'success':False,'checks':[],'layouts':[],'schema_applied':[],

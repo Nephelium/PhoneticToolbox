@@ -233,5 +233,8 @@
   "modules.mandarin-ipa.text.1f77bb400af9": "调类超过 128 种，请检查音标列及声调表示方式。",
   "modules.mandarin-ipa.text.035c4d5b6de6": "第 {v0} 条记录：{v1}",
   "modules.mandarin-ipa.reading.select": "选择 {character} 的读音",
-  "modules.mandarin-ipa.standard.beijing": "Standard Chinese (Beijing)"
+  "modules.mandarin-ipa.standard.beijing": "Standard Chinese (Beijing)",
+  "modules.mandarin-ipa.copy.action": "复制结果",
+  "modules.mandarin-ipa.copy.copied": "已复制",
+  "modules.mandarin-ipa.copy.copiedStatus": "已复制转换结果"
 }

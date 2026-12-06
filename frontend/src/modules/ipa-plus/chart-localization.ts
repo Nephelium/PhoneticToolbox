@@ -12,6 +12,7 @@ export function localizedChartSections(system:ChartSystem,sections:ChartSection[
  const result=sections.map(section=>{
   const prefix=`modules.ipa-plus.chart.${system}.${section.id}`;
   return {...section,title:tr(prefix+'.title'),subtitle:section.subtitle?tr(prefix+'.subtitle'):section.subtitle,
+   columnGroups:section.columnGroups?.map((group,i)=>({...group,label:tr(`${prefix}.columnGroups.${i}.label`)})),
    columns:section.columns?.map((_,i)=>tr(`${prefix}.columns.${i}`)),
    rows:section.rows?.map((row,i)=>({...row,label:tr(`${prefix}.rows.${i}.label`)})),
    groups:section.groups?.map((group,i)=>({...group,label:tr(`${prefix}.groups.${i}.label`),hint:group.hint?tr(`${prefix}.groups.${i}.hint`):group.hint})),

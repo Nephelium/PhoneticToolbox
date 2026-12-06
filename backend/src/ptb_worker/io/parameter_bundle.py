@@ -16,6 +16,9 @@ MAX_BYTES=4_000_000_000
 MAX_CELLS=180_000_000
 
 def label(key):
+    if key=='eF0':return 'F0 - EGG Praat'
+    if key.endswith('_eF0'):
+        return PARAMETER_MAPPING.get(key[:-4]+'_pF0',key).replace('(pF0)','(eF0)')
     if key=='gF0':return 'F0 - GCI'
     if key.endswith('_gF0'):
         return PARAMETER_MAPPING.get(key[:-4]+'_pF0',key).replace('(pF0)','(gF0)')
@@ -148,15 +151,17 @@ def window(path,sha,view=None):
         if not math.isfinite(start+end) or not 0<=start<end<=max(1800.,meta['duration_s']):raise ValueError('invalid_parameter_range')
         catalog=[c for c in meta['tables']['params']['columns'] if c!='Time_s']
         native=meta.get('egg') and meta['egg']['storage']=='cycles'
-        if native:catalog += ['CQ','SQ','F0 - GCI']
+        egg_name='F0 - EGG Praat' if (meta.get('egg') or {}).get('f0_method')=='praat/2' else 'F0 - GCI'
+        egg_key='eF0' if egg_name=='F0 - EGG Praat' else 'gF0'
+        if native:catalog += [c for c in ('CQ','SQ',egg_name) if c not in catalog]
         names=view.get('parameters',[])
         if not isinstance(names,list) or len(names)>128 or any(n not in catalog for n in names):raise ValueError('invalid_parameter_columns')
         tracks={};stats={}
         for name in names:
-            check_name='gF0' if name=='F0 - GCI' else name
-            table='egg_cycles' if native and name in ('CQ','SQ','F0 - GCI') else 'params'
+            check_name=egg_key if name==egg_name else name
+            table='egg_cycles' if native and name in ('CQ','SQ',egg_name) else 'params'
             column=check_name if table=='egg_cycles' else name
-            time_column='F0_Time_s' if table=='egg_cycles' and name=='F0 - GCI' else 'Time_s'
+            time_column='F0_Time_s' if table=='egg_cycles' and name==egg_name else 'Time_s'
             bucket=[];last_pixel=None;points=[];count=0;total=0.;lo=None;hi=None
             def flush():
                 if not bucket:return

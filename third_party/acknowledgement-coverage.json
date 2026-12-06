@@ -1,6 +1,6 @@
 {
   "schema_version": "acknowledgement-coverage/1",
-  "checked_on": "2026-10-24",
+  "checked_on": "2026-11-30",
   "scope": "19 registered modules and their displayed shared/supplementary sources; shared language-map implementation",
   "modules": [
     {
@@ -53,7 +53,10 @@
         "M01-PY-ET-XMLFILE",
         "M01-WIN32",
         "M01-WAVE",
-        "M01-PICKLE"
+        "M01-PICKLE",
+        "SRC-SWIFTF0",
+        "SRC-DPDFNET",
+        "SRC-ONNXRUNTIME"
       ]
     },
     {
@@ -86,7 +89,9 @@
         "REF-FONT-RENDERING",
         "REF-YIN-EGG-THESIS",
         "REF-HENRICH-2004-DEGG",
-        "REF-DRUGMAN-GLOTTAL-COMPARISON"
+        "REF-DRUGMAN-GLOTTAL-COMPARISON",
+        "SRC-SWIFTF0",
+        "SRC-ONNXRUNTIME"
       ]
     },
     {
@@ -118,7 +123,9 @@
         "SRC-TDKLATT",
         "REF-KLATT",
         "REF-VOCODER-COMPARISON-2018",
-        "REF-GLOTTDNN-2016"
+        "REF-GLOTTDNN-2016",
+        "SRC-SWIFTF0",
+        "SRC-ONNXRUNTIME"
       ]
     },
     {
@@ -127,13 +134,17 @@
         "SRC-PRAAT",
         "SRC-REAPER",
         "SRC-ZAIWA",
-        "REF-ZAIWA"
+        "REF-ZAIWA",
+        "SRC-SWIFTF0",
+        "SRC-ONNXRUNTIME"
       ]
     },
     {
       "id": "M08",
       "source_ids": [
-        "SRC-PRAAT"
+        "SRC-PRAAT",
+        "SRC-SWIFTF0",
+        "SRC-ONNXRUNTIME"
       ]
     },
     {
@@ -152,12 +163,19 @@
         "PKG-SOUNDFILE",
         "PKG-OPENCV-CONTRIB-PYTHON",
         "M01-PY-NUMPY",
-        "M01-PY-SCIPY"
+        "M01-PY-SCIPY",
+        "MODEL-PAPER-AMPLITUDE-8000",
+        "MODEL-PAPER-AOKI-MEL"
       ]
     },
     {
       "id": "M10",
       "source_ids": [
+        "REF-M10-YIN",
+        "REF-M10-FORNEY",
+        "REF-M10-XU-2021",
+        "REF-M10-TENSORTRACT3",
+        "DATA-CMUDICT",
         "PTB-BROWSER-SCIENCE-RUNTIME",
         "SRC-VTL",
         "DOC-VTL24",
@@ -178,9 +196,22 @@
         "REF-M10-JORDAN-2017-MRI",
         "REF-M10-OLIVEIRA-2012-MRI",
         "PKG-PYAV",
+        "REF-M13-LEE-ZEE-2003",
+        "REF-M13-HU-1995",
+        "REF-M13-HUANG-LIAO-2012",
+        "REF-M13-QIAN-1990",
+        "REF-M13-WU-1992",
+        "REF-M13-CHAO-1979",
+        "REF-M13-FANGYIN-2003",
+        "REF-M13-UNTPHESOCA-2019",
         "REF-M10-MILLS-2019",
         "REF-M10-MILLS-2020",
-        "SRC-PINK-TROMBONE"
+        "REF-M13-READING-REPAIRS-2021",
+        "SRC-PINK-TROMBONE",
+        "M10-MEDIABUNNY",
+        "M10-TYPES-DOM-WEBCODECS",
+        "M10-TYPES-DOM-MEDIACAPTURE-TRANSFORM",
+        "DATA-M10-JAPANESE-MFA"
       ]
     },
     {
@@ -251,7 +282,9 @@
         "PKG-NUMPY",
         "PKG-SCIPY",
         "PKG-SOUNDDEVICE",
-        "PKG-SOUNDFILE"
+        "PKG-SOUNDFILE",
+        "SRC-DPDFNET",
+        "SRC-ONNXRUNTIME"
       ]
     },
     {
@@ -272,18 +305,26 @@
         "M17-VOICE-QUALITY-ESLING-2019",
         "M17-EXTIPA-BALL-2018",
         "M17-EXTIPA-BALL-2024",
-        "M17-EXTIPA-BALL-2025-REPLY"
+        "M17-EXTIPA-BALL-2025-REPLY",
+        "VOXFIGURA-IPA-RECORDINGS"
       ]
     },
     {
       "id": "M18",
       "source_ids": [
+        "MODEL-M18-NSPP",
+        "WEBSITE-AOKI-SHORT-WINDOWS",
+        "MODEL-M09-PARAMETERS",
+        "REF-NAFNET",
+        "PKG-BIGVGAN-BASE",
         "P02-PY-PYQT6",
         "P02-PY-PYQT6-QT6",
         "P02-PY-PYQT6-SIP",
         "SRC-M18-ARTICULATORY-TTS-2610",
         "SRC-M18-COARTICULATION-2408",
-        "SRC-M18-PYPDF"
+        "SRC-M18-PYPDF",
+        "MODEL-PAPER-AMPLITUDE-8000",
+        "MODEL-PAPER-AOKI-MEL"
       ]
     },
     {
@@ -306,6 +347,60 @@
     }
   ],
   "supplementary_links": [
+    {
+      "module": "M10",
+      "file": "frontend/public/vocal-tract/index.html",
+      "source_id": "PTB-M10-RECORDING-INVERSION",
+      "url": "https://github.com/Nephelium/PhoneticToolbox"
+    },
+    {
+      "module": "M10",
+      "file": "frontend/public/vocal-tract/index.html",
+      "source_id": "PTB-M10-RECORDING-INVERSION",
+      "url": "https://www.phonetictoolbox.com/voxfigura/"
+    },
+    {
+      "module": "M10",
+      "file": "frontend/public/vocal-tract/index.html",
+      "source_id": "SRC-VTL",
+      "url": "https://github.com/TUD-STKS/VocalTractLabBackend-dev"
+    },
+    {
+      "module": "M10",
+      "file": "frontend/public/vocal-tract/index.html",
+      "source_id": "REF-VTL2006",
+      "url": "https://www.vocaltractlab.de/publications/birkholz-2006-icassp.pdf"
+    },
+    {
+      "module": "M10",
+      "file": "frontend/public/vocal-tract/index.html",
+      "source_id": "REF-M10-YIN",
+      "url": "https://doi.org/10.1121/1.1458024"
+    },
+    {
+      "module": "M10",
+      "file": "frontend/public/vocal-tract/index.html",
+      "source_id": "REF-M10-FORNEY",
+      "url": "https://doi.org/10.1109/PROC.1973.9030"
+    },
+    {
+      "module": "M10",
+      "file": "frontend/public/vocal-tract/index.html",
+      "source_id": "REF-M10-XU-2021",
+      "url": "https://www.isca-archive.org/interspeech_2021/xu21j_interspeech.html"
+    },
+    {
+      "module": "M10",
+      "file": "frontend/public/vocal-tract/index.html",
+      "source_id": "REF-M10-TENSORTRACT3",
+      "url": "https://www.essv.de/pdf/2026_112_119.pdf"
+    },
+    {
+      "module": "M10",
+      "file": "frontend/public/vocal-tract/index.html",
+      "source_id": "REF-M10-TENSORTRACT3",
+      "url": "https://github.com/TensorTract3/TensorTract3.github.io"
+    },
     {
       "module": "M17",
       "file": "frontend/src/modules/ipa-plus/data/sources.json",

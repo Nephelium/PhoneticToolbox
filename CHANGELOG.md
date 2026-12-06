@@ -2,7 +2,548 @@
 
 本文件记录每次实际修改，供后续 Release 说明和应用自动更新日志整理使用。未发布条目对应当前源码或混合任务中尚未纳入成品的范围，发布时按冻结成品的实际内容归入版本。用户可见更新说明与开发修改记录分别列出。
 
+> 历史版本（3.1.2 及以前）已归档至 [docs/archive/CHANGELOG-pre-3.1.3.md](docs/archive/CHANGELOG-pre-3.1.3.md)。
+
 ## 未发布
+
+（暂无）
+
+## 3.2.0 · 2026-12-06
+
+> 用户可见完整更新说明已定稿于 [release/notes/3.2.0.md](release/notes/3.2.0.md)（含三语 `.en.md` / `.ja.md`），Windows x64 成品及上线验收见 [3.2.0 发布验收记录](docs/testing/release-3.2.0.md)。本节同时归档自 `3.1.3` 以来纳入 `3.2.0` 冻结成品与官网同步的全部开发与发布记录。
+
+### 2026-12-06 · 3.2.0 Windows 正式上线、三语官网 3.2.0 切换与 VoxFigura 全四指标曲线对齐（`r64aaeefaf6b07368`）
+
+- **用户可见更新**：
+  - **PhoneticToolbox 3.2.0 Windows x64 正式上线**：官网下载入口、自动更新清单（`stable`/`preview`，附中/英/日三语 `notesByLocale`）与 GitHub Release `v3.2.0` 切换至 `3.2.0` 稳定版，移除首页更新日志「敬请期待」预览提示。
+  - **「工具箱的日常」四卡全面纳入 VoxFigura 数据并补齐 Star 真实历史曲线**：新增 VoxFigura 网页版使用（`/voxfigura/app/`）与 GitHub Star 实时及历史双曲线展示；使用 GitHub Stargazers API 真实 `starred_at` 时间戳一次回填 VoxFigura 全部 53 条历史 Star 记录，消除曲线右侧单点叠加问题；同时将 VoxFigura 累计下载曲线起点对齐至接入 GitHub Releases 观测时刻（`2026-12-05 07:14`），消除局部直链跳变与无下载时段的锯齿断续。
+- **开发修改记录**：
+  - 使用 `release/localize_update_manifest.py` 生成 3.2.0 更新清单与 `SHA256SUMS`，经 `deployment/publish_release.py --derive-stored-zips` 上传并实测校验 7 个公网 URL（`HTTP 200`）。
+  - 在 `deployment/temporary-site/collect_stats.py` 扩展 `VF_STAR_REPO`、`/voxfigura/app/` 增量访问日志采集、`align_voxfigura_history()`、`backfill_vf_stars()`（支持 `--backfill-vf-stars-file` 一次性精确导入）与 `combined_voxfigura_history()` 空值/起点边界守护，并在 `deployment/temporary-site/test_stats.py` 新增回归测试（20/20 通过）；更新线上收集器至 `collector_sha256: 742ee69dc16e4a0abf02133110bef7dbfed0c8475aa91938b25319336505ee64` 并完成 53 条 Star 回填（2,879 点，0 负跳变，近 48h 0 断档）。
+  - 切换 `temporary-site/{assets/downloads.json,content/home.zh-CN.html,locales/en.json,locales/ja.json,site.css,site.js}` 至 `3.2.0` 稳定版与四卡 9 曲线（`site.js` 压缩缩进至 `44,953` B ≤ `45,000` B，`site.css` `85,305` B ≤ `85,917` B，0 死 CSS），更新 `scripts/{verify_website.cjs,verify_website_languages.cjs}` 并原子上线 `r64aaeefaf6b07368`；补齐 `.gitignore` 5 条非源码官网媒体排除规则。
+  - 涉及文件：`deployment/temporary-site/{collect_stats.py,test_stats.py}`、`temporary-site/{assets/downloads.json,content/home.zh-CN.html,locales/{en,ja}.json,site.css,site.js,index.html,en/,ja/}`、`scripts/{verify_website.cjs,verify_website_languages.cjs}`、`.gitignore`、`CHANGELOG.md`、`docs/{project-status.md,plans/task-ledger.json,testing/release-3.2.0.md}`。
+- **验证与未完成项**：`test_stats.py` 20/20 通过，官网 `WEBSITE_ORIGIN` 三语公网验证与无头 Chromium 中文首页 24h / 7d / 全部记录实拍复核通过，全范围统一门禁 `scripts/run_quality_gate.py --scope all --mode full` 通过，Git 提交推送至 `origin/main` 并创建 GitHub Release `v3.2.0`。未验证项：`/app/` 线上版仍维持 `3.1.3` 待后续单独升级；井井明确豁免本次 3.2.0 `PACKAGING_RULES.md` 第 6 节长路径安装卸载/换版/可见 GPU 对照测试。
+
+### 2026-12-06 · 官网实时统计曲线竞态修复、VoxFigura/合平台统计恢复与首页按钮视觉统一（`r918bb9f76c0653dc`）
+
+- **用户可见更新**：
+  - **修复官网「工具箱的日常」四张统计曲线卡在“等待真实统计记录”的问题**：当访问者在初始 `/site-stats.json` 请求尚未完成前即滚动、悬停或聚焦统计区块时，历史采样请求会先记入待执行队列并在主请求结束后自动续发，同时放宽跨分钟更新瞬间的时间戳重试策略，确保进入统计区即可实时绘制曲线。
+  - **恢复 VoxFigura 浏览与下载统计及 PhoneticToolbox Win/macOS 合并展示**：恢复从 `/site-stats.json` 与 `/voxfigura-stats-history.json` 读取 VoxFigura 页面浏览和下载曲线；「页面浏览」区分统计 PhoneticToolbox 与 VoxFigura 两条曲线，「下载发起」将 PhoneticToolbox 的 Windows（便携/安装版）与 macOS 下载量合并后与国际音标输入法、VoxFigura 同图三条曲线展示。
+  - **统一首页首屏入口按钮样式并移除“公开测试”标签**：删去「进入网页版」右侧的「公开测试」角标，统一网页版、免安装版、安装版、macOS 与国际音标输入法五枚按钮的圆角（`16px`）、高度比例、立体底边阴影、悬停抬升与垂直间距，消除生硬黑框与层次割裂。
+- **开发修改记录**：
+  - 修改 `temporary-site/content/home.zh-CN.html`、三语词表 `temporary-site/locales/{en,ja}.json` 并经 `scripts/build_website_i18n.py` 重建 `temporary-site/{index.html,en/,ja/}`。
+  - 修改 `temporary-site/site.css` 与 `temporary-site/ime-downloads.css` 统一首屏按钮组与统计图例/曲线配色，并移除旧版 `.legend-windows`/`.legend-macos` 无用选择器保持零死 CSS；在 `temporary-site/site.js` 修复 `needH` 队列及 `q` 空值安全（`r?.querySelector(s)`）并维持 `44,904` 字节在 `45,000` 字节硬预算内。
+  - 更新 `scripts/{verify_website.cjs,verify_website_languages.cjs}` 增加慢网竞态滚屏回归与合并统计断言；使用 `deployment/temporary-site/publish.py` 将 `r918bb9f76c0653dc`（`247` 文件，`index_sha256: 338beed5f9c1a6a4bfb623bf5a4d52fc85c48a6be7484a68c400b4971843d7b4`，回执 `output/validation/website/website-d6f27d4a00324ebcaaa6e01da9675507/deployment.json`）原子发布至 `8.134.196.183`，未改动 Nginx、公告或反馈服务。
+  - 涉及文件：`temporary-site/{content/home.zh-CN.html,site.css,ime-downloads.css,site.js,locales/en.json,locales/ja.json,index.html,en/index.html,en/site.js,ja/index.html,ja/site.js}`、`scripts/{verify_website.cjs,verify_website_languages.cjs}`、`CHANGELOG.md`、`docs/{project-status.md,plans/task-ledger.json}`。
+- **验证与未完成项**：`scripts/build_website_i18n.py --check`、`scripts/check_website_architecture.py`（0 违规、0 死 CSS、JS/CSS 在预算内）、`WEBSITE_MOTION_ONLY=1 node scripts/verify_website.cjs`、公网只读 `WEBSITE_ORIGIN=https://www.phonetictoolbox.com/ node scripts/verify_website_languages.cjs`、`https://www.phonetictoolbox.com/announcements/v1.json` 校验（SHA-256 `ba78fe990a4227f16f4320a29b33c3bdeba03180744f11c22c885eaed43e1b7e`）以及真机无头 Chromium 对公网首页立刻滚屏至 `.site-stats`（7 条曲线与 4 卡片全部渲染，页面浏览 `10,987` = PTB `10,831` + VoxFigura `156`，下载 `1,930` = PTB `1,157` + 输入法 `575` + VoxFigura `198`，截图已人工核查）全部通过；定稿后执行 `scripts/run_quality_gate.py --scope all --mode full` **15/15 全部通过**。未完成项：桌面端 3.2.0 实机试测与 `git commit`/`git push`。
+
+### 2026-12-06 · Windows x64 3.2.0 本地打包修复、M17 快照压缩、M16 工程导出与 M10 按钮排版修复
+
+- **用户可见更新**：
+  - **优化 M10「前往 VoxFigura ↗」入口位置与外观**：将该外链从声道视图工具栏移至右侧「参数控制」顶栏与「帮助」「方法与引用」同组，取消高亮实心主按钮样式，统一为与周边一致的克制描边样式（同步适配浅深主题、毛玻璃材质与悬停效果），不再挤占声道画布垂直高度。
+  - **修复 M16 正式录音工程无任务时隐藏「保存 / 批量导出」按钮的问题**：显式新建或打开本地录音工程（非临时自由会话）后，即使尚未创建任务清单、直接录制自由录音，顶部工具栏也保留「保存 / 批量导出」按钮，支持导出 FLOAT/24-bit/16-bit WAV、选区与清单；纯自由会话（`free_session`）仍保持精简，仅展示「保存最后一条自由录音」。
+  - **在 500 MB 上限内保留 M17 全部 261 条离线 IPA 原音参考库**：在仅限打包快照内将 M17 参考录音编码为 MP3（`-q:a 2`）、语谱图编码为逐像素无损 WebP，并将说明书大图（> 32 KB）WebP 质量调整为 85（小图维持无损），不改动源码与原始素材，使 3.2.0 免安装 EXE、安装版 EXE 与更新 ZIP 全部控制在 491.74 MB 以内。
+- **开发修改记录**：
+  - 移除 `scripts/build_v3_local_preview.py` 中已随 M10 迁往 VoxFigura 退役的 `desktop/src/ptb_desktop/vocal_tract/mp4.py` 打包项；在 `scripts/manual/pack_media.py` 新增 `pack_ipa_reference_media()`（并行缓存至 `output/cache/ipa-media/`、FFmpeg `libmp3lame -q:a 2` 与 Pillow `WEBP lossless=True, method=6, exact=True` 像素回读校验）并将大于 32 KB 的说明书截图改为 `quality=85` WebP；在 `frontend/src/modules/ipa-plus/reference-media.ts` 放行 `.mp3`/`.webp` 散列资源名，在 `desktop/src/ptb_desktop/web_assets.py` 显式补充 `.mp3: audio/mpeg` MIME 映射，并在 `tests/test_frontend_freeze_manual_languages.py` 新增 M17 快照打包回归测试。
+  - 修复 `frontend/src/modules/recording/RecordingPage.vue` 中「保存 / 批量导出」按钮条件为 `v-if="taskProject"`（由 3.2.0 隔离启动验收 `--verify-distribution` 首次捕获）。
+  - 调整 `frontend/public/vocal-tract/{index.html,v3.css}` 将 `#voxfiguraLink` 移入 `.inspector-title > div` 并与 `#sharedHelp`、`#aboutButton` 共用 30 px 高度、圆角边框、字重及毛玻璃样式；更新 `frontend/tests/audit-fixes-20261205.test.ts` 回归断言，并运行 `scripts/register_m10_resources.py` 刷新 `contracts/resource-manifest.json`、`resources/vocal_tract/bundle-manifest.json` 与 `docs/modules/evidence/M10-migration.json`。
+  - 生成本地 3.2.0 成品并执行 `release/cleanup_old_builds.ps1` 清理旧版已完成构建与暂存目录（保留 3 个失败构建诊断目录未自动删除，回执 `dist/PhoneticToolbox-320-20261206-205444-e3463d/cleanup-report.json`）：
+    - 免安装 EXE：`dist/PhoneticToolbox-320-20261206-205444-e3463d/PhoneticToolbox-windows-x64.exe`（`491,735,732` 字节 / 491.74 MB，SHA-256 `72385cff07f60d1cbf3a852d619aa0b990a9960687ae9aa69493a62a1b5fedf2`，源码快照 SHA-256 `8b229e3502d9e7eb97a43956862b324f847dbc32b4d483549d7921eaefb25641`）。
+    - 安装版 EXE：`output/release-staging/installer-20261206-210754/artifacts/PhoneticToolbox-3.2.0-windows-x64-setup.exe`（`491,477,978` 字节 / 491.48 MB，SHA-256 `295464031524b47477cf828717135f68fae7bf65bbd809b11425db1f163f2344`）。
+    - 更新 ZIP：`output/release-staging/installer-20261206-210754/artifacts/PhoneticToolbox-3.2.0-windows-x64-portable.zip`（`491,736,298` 字节 / 491.74 MB，SHA-256 `e2cc754fa18f5804bd44e117c4a4eb41a8b9d7af5e62bb922bb96ae6116b895f`）。
+  - 涉及文件：`scripts/build_v3_local_preview.py`、`scripts/manual/pack_media.py`、`frontend/src/modules/ipa-plus/reference-media.ts`、`frontend/src/modules/recording/RecordingPage.vue`、`frontend/public/vocal-tract/{index.html,v3.css}`、`frontend/tests/audit-fixes-20261205.test.ts`、`desktop/src/ptb_desktop/web_assets.py`、`contracts/resource-manifest.json`、`resources/vocal_tract/bundle-manifest.json`、`docs/modules/evidence/M10-migration.json`、`tests/test_frontend_freeze_manual_languages.py`、`docs/decisions/ADR-M17-voxfigura-reference-media.md`、`docs/project-status.md`、`docs/plans/task-ledger.json`、`CHANGELOG.md`。
+- **验证与未完成项**：`pytest tests/test_frontend_freeze_manual_languages.py` 4/4 通过；Qt WebEngine 深浅主题 1600×920 实拍确认 M10 左侧视图栏收为单行（53 px）、右侧「前往 VoxFigura ↗」「帮助」「方法与引用」齐平同高（30 px，零溢出）；全量应用质量门禁 `scripts/run_quality_gate.py --scope app --mode full` 11/11 全部通过；`package_local.py` 静态验包与 `package_compact.py` 三包体积与 CRC 全部通过；最终字节工程外隔离启动验收 `release/verify_compact_launch.py`（`D:\PTB-Compact-QA-20261006\verify-320-20261206-2110`，清除开发环境变量且仅保留 Windows PATH）退出码 0（138.4 s，11 项托管科学任务、19 个模块与说明书、科学探针、MediaPipe、M10 声道合成、M16 录音编辑降噪与 FLOAT32 导出回读、M17 全表字体、M13、M15 全部通过，零 `_MEI*` 残留）；Qt WebEngine 经 `ptbapp://` 实测 M17 MP3 原音解码播放（`canPlayMp3: probably`、`readyState: 4`、零报错）与无损 WebP 透明掩码语谱图（`481×140`、`alpha 0..176`）通过。未完成项：井井人工交互实机试测、完整 `PACKAGING_RULES.md` 第 6 节安装/卸载长路径与换版/可见 GPU 渲染/新旧启动对照、macOS/Linux、以及 GitHub 提交/推送与 Release 发布（待试测确认）。
+
+### 2026-12-06 · 版本升级至 3.2.0、生理参数合成 VoxFigura 入口、官网首次访问弹窗及应用内公告小图支持
+
+- **用户与研究者可见改进**：
+  - **版本升级至 3.2.0 与 M17 最新声道轨迹确认**：应用、核心、前端与根工作区配置统一升级至 `3.2.0`（API 维持 `1.1.0`），并更新主页与 12 个研究模块 `README.md`；确认国际音标表 Plus（M17）当前离线快照（`contracts/ipa-reference-snapshot.json`，`revision: 2a2079ff...`）已全量同步 VoxFigura `2026-12-05` 最新调优后的 145 条声道动态轨迹（261 条原音、198 条动画与上游 `prepare_materials` 零差异）。
+  - **完善生理参数合成与官网的 VoxFigura 跳转入口**：将 M10 顶栏跳转控件升级为语义化外链 `<a id="voxfiguraLink" ... target="_blank" rel="noopener noreferrer">` 以稳定适配 Qt WebEngine 与浏览器打开，在网页受限模式提示卡片（`WebModuleSeal` / `VocalTractPage` `#actions` 插槽）新增 `前往 VoxFigura ↗` / `Open VoxFigura ↗` 快捷入口，并在三语官网工具巡游 `#vocal` 卡片增设 **前往 VoxFigura ↗** 按钮。
+  - **按井韶子个人写作文风修订 3.2.0 三语更新说明并同步官网**：新增 `release/notes/3.2.0{,.en,.ja}.md`（保留 `3.1.4` / `3.1.5` 历史文件），单设 `VoxFigura` 专题重点介绍其独立演进并嵌入可点击的[知乎黑客松项目页](https://www.zhihu.com/hackathon/project/159?activity_code=zhihu_hackathon_2026_p3)与“点击产品链接就能跳转网页版~”指引（删去直接 `/voxfigura/` 外链表述），同时整合自 3.1.3 以来全部能力演进与稳定性修复，并同步官网三语 `#release-tab-320` / `#release-panel-320`。
+  - **官网 VoxFigura 每用户单次引导弹窗与全量公告正式上线**：在三语官网主页新增 `<dialog id="voxfigura-popup">`（含井井定稿标题、详细 4 项核心能力卡片、`voxfigura-synthesis-thumb.webp`/`voxfigura-reconstruct-thumb.webp`/`voxfigura-arranger-thumb.webp` 三张 `640×400` 预览小图、知乎黑客松直达按钮、B 站宣传视频按钮 `https://b23.tv/4boLpJ7` 与「产品链接」在线试用及下载指引），采用每用户/浏览器仅自动弹出一次的持久化标记（`ptb-voxfigura-popup-seen-v1`，写入前校验存储可用性，无 JS 或存储不可写时不骚扰，`#voxfigura` 锚点可按需重开）；同步为 `3.2.0` 应用内公告面板及发布校验器新增向后兼容的 `images` 附图支持，并按井井明确授权将新版三语官网（`rf49c2050ffca880b`）与含 `voxfigura-1-0-0-launched` 的正式公告清单 `public.json`（保留 `ipa-ime-0-1-5-launched`）原子发布至 `8.134.196.183`。
+  - **涉及主要文件**：`release/version.json`、`pyproject.toml`、`contracts/versions.md`、`packages/phonetic_core/pyproject.toml`、`backend/{pyproject.toml,src/ptb_api/protocol_version.py}`、`desktop/pyproject.toml`、`frontend/{package.json,package-lock.json,src/version.json,src/platform/announcements.ts,src/components/AnnouncementsPanel.vue,tests/announcements.test.ts,tests/audit-fixes-20261205.test.ts}`、`deployment/announcements/{public.json,publish.py}`、`tests/test_announcements_publication.py`、`README.md` 与 12 个模块 `README.md`、`frontend/public/vocal-tract/{index.html,app.js,v3.css}`、`frontend/src/{components/WebModuleSeal.vue,modules/vocal-tract/VocalTractPage.vue}`、`release/notes/3.2.0{,.en,.ja}.md`、`temporary-site/{content/home.zh-CN.html,site.css,site-languages.js,locales/en.json,locales/ja.json,assets/voxfigura-*-thumb.webp,assets/provenance.json,index.html,en/index.html,ja/index.html}`、`scripts/{verify_website.cjs,verify_website_languages.cjs}`、`CHANGELOG.md`、`docs/{project-status.md,plans/task-ledger.json}`。
+- **验证情况与未完成项**：`scripts/sync_versions.py --check`（`version_drift: []`）、`scripts/build_website_i18n.py --check`（`en: 1161`、`ja: 1159`，`complete: true`）、定向测试 `pytest tests/test_announcements_publication.py tests/test_website_i18n.py` 与 `node --test frontend/tests/announcements.test.ts frontend/tests/audit-fixes-20261205.test.ts frontend/tests/release-notes.test.ts` 通过，以及全范围统一门禁 `scripts/run_quality_gate.py --scope all --mode full` **15/15 全部通过**。公网发布后实测：官网 `rf49c2050ffca880b` 三个页面与 3 张小图 HTTPS 字节及 SHA-256 与清单一致；`https://www.phonetictoolbox.com/announcements/v1.json` 返回 200、`Access-Control-Allow-Origin: *`、`Cache-Control: no-cache`、`sha256: ba78fe990a4227f16f4320a29b33c3bdeba03180744f11c22c885eaed43e1b7e`（回执 `output/validation/announcements/publish-voxfigura-20261206.json`）且 `parseAnnouncements()` 解析通过；`WEBSITE_ORIGIN=https://www.phonetictoolbox.com/ node scripts/verify_website_languages.cjs` 只读复核三语公网全面通过（`languages-1796552548133`）。仍待执行：重新打包 3.2.0 EXE/安装版、Qt 桌面交互实机复核及 `git commit`/`git push`。
+
+### 2026-12-06 · M09 语谱图转音频错误透传、参数预测首下超时与完整级联运行时恢复修复
+
+- **用户可见更新**：
+  - **准确展示语谱图参数预测与重建失败原因**：修复桌面端把参数预测模型下载失败、预览服务异常、图片格式错误等后端错误码一律误报为“频谱参数或输入无效，请检查范围后重试。”的问题；首次按需下载 16 MB 参数预测权重时预览超时由 40 秒放宽至 120 秒，避免网络较慢时中途断开。
+  - **外置 GPU 环境失效时自动回退托管 CPU 运行时**：当用户早先绑定的外置 CUDA Python 环境被移除或移动，而本机已安装托管 CPU PyTorch 与完整级联模型权重时，切换「幅度修复 → GL → Mel → NAFNet」算法不再误判为“未下载”并禁用开始重建，可直接回退托管 CPU 推理且点击下载不再重复拉取 23 MB 级联包。
+  - **语谱图预览与手动参数校验加固**：点击「预测窗长与 dB 范围」或「应用校正并绘图」时仅提交当前预览所需标定字段，不再受无关空字段或算法上限约束导致 422 误报；同步补齐提交前的手动 dB/种子边界检查。
+- **开发修改记录**：
+  - 在 `desktop/src/ptb_desktop/m09_bridge.py` 抽离 `RECONSTRUCTION_ERRORS` 与 `reconstruction_http_error()`（兼容非 JSON 响应体），扩展 9 组 `errors.reconstruction.*` 三语原生消息并由 `task_bridge.py` 调用，同步重新生成 `desktop/src/ptb_desktop/native_messages_data.py` 与 `frontend/src/i18n/generated/native.*.ts`；在 `backend/src/ptb_worker/spec2wav_preview.py` 按本地缓存存在性放宽首次下载超时。
+  - 在 `backend/src/ptb_worker/paper_cascade.py`、`vocoder_components.py`、`cascade_components.py` 中允许在已校验托管 CPU `env/python.exe` 可用时跳过失效的旧外部 `python` 路径校验，同时保持权重、脚本与托管解释器的 SHA-256 校验以及显式 `cuda` 请求的 `m09_gpu_unavailable` 拦截。
+  - 在 `frontend/src/modules/spectrogram-to-audio/{spec2wav-helpers.ts,Spec2WavPage.vue}` 新增 `predictionPreviewConfig()` / `canvasPreviewConfig()`、补齐 `isValidCalibration()`（`freq_end >= 1`）与 `canSubmitSpec2Wav()` 有限数值/范围校验，并统一 `prepareCanvas()` / `submit()` 错误渲染；补充 `third_party/{source-registry.json,acknowledgement-coverage.json}` 中 M10 VoxFigura 链接登记并运行 `scripts/register_m10_resources.py` 刷新 `contracts/resource-manifest.json`。
+  - 涉及文件：`desktop/src/ptb_desktop/{m09_bridge.py,task_bridge.py,native_messages_data.py,locales/{zh-CN,en,ja,reviews}.json}`、`backend/src/ptb_worker/{paper_cascade.py,vocoder_components.py,cascade_components.py,spec2wav_preview.py}`、`frontend/src/modules/spectrogram-to-audio/{spec2wav-helpers.ts,Spec2WavPage.vue}`、`frontend/src/i18n/{generated/,reviews.json}`、`frontend/public/vocal-tract/locales/`、`contracts/resource-manifest.json`、`resources/vocal_tract/bundle-manifest.json`、`docs/modules/evidence/M10-migration.json`、`third_party/{source-registry.json,acknowledgement-coverage.json}`、`desktop/tests/test_native_bridge_errors.py`、`backend/tests/test_shared_model_runtime.py`、`frontend/tests/m09.test.ts`、`CHANGELOG.md`、`docs/plans/task-ledger.json`。
+- **验证与未完成项**：Windows 源码环境定向 pytest 回归 180/180 通过（桌面/后端 M09 与桥接 141 项 + 边界/V2 parity 39 项），`scripts/generate_native_i18n.py --check` 通过，统一门禁 `scripts/run_quality_gate.py --scope app --mode full` 11/11 全部通过（含前端 908/908 单测、类型、三语 i18n、架构、文档与生产构建）。未验收项：交互式 Qt 桌面实机界面、重打冻结版 EXE、macOS/Linux 与官网范围门禁；Git 未提交、未推送。
+
+### 2026-12-05 · 全仓审查修复、五项科研修订、历史遗留清理与 3.1.5 文案及官网同步
+
+- **用户与研究者可见改进**：
+  - **M10 VoxFigura 联动与 3.1.5 完整更新说明**：在生理参数合成顶栏新增显眼的 **VoxFigura** 跳转按钮（链接 `https://www.phonetictoolbox.com/voxfigura/`），便于一键前往独立网站使用录音反演、配谱演唱与双声部剪辑；保留 3.0.0–3.1.4* 历史文档不变，补全并同步更新 `release/notes/3.1.5{,.en,.ja}.md`（填实 `## VoxFigura` 专节并汇总自 3.1.3 以来全部能力演进与本次修复），同步 `temporary-site/content/home.zh-CN.html` `#release-panel-315`、`temporary-site/locales/{en,ja}.json` 与三语官网构建；完整重写根目录 `README.md` 与全部 20 个模块（M01–M19 与独立音视频格式转换）公开中文 `README.md`，并在 `docs/assets/readme/` 补充 3.1.5 首页、语言地图单图/对照图与深色自定义背景 4 张截图及 SHA-256 来源校验。
+  - **五项科研语义与口径修订（[ADR-20261205](docs/decisions/ADR-20261205-scientific-semantics-revisions.md)）**：① M14 音系归纳先识别连音弧塞擦音并将 `龈腭`、`卷舌`、`龈后` 优先于 `舌尖中` 匹配；② M01 HNR 采用严格共轭对称实倒谱并保证谐波带互斥不重叠；③ M03 EGG `slope` GOI 取峰值右侧负向最陡斜率，旧版 `min_f0` 下限同步截断极低假基频；④ M01 Praat 共振峰分槽阈值按 `max_formant / 6000.0` 比例缩放，Jitter/Shimmer 窗心对齐到 `k * frameshift_ms` 主时间网格；⑤ M06 Klatt 移除 `SHR >= 0.2` 倍频跳变，Cycle-synchronous Shimmer 改为固定种子确定性序列且上限修订为 `20.0%`。
+  - **核心、桌面与后端稳定性修复**：修复 `.venv/m05/pyvenv.cfg` 宿主机路径并安装 `cryptography` 补齐加签能力；修复 `parabolic_interpolation` 伪极值、`reaper_python` 频谱归一化、Klatt 单样本分母、HNR 自相关、DPDFNet 重叠拼尾、`lip/alignment` 立体声混音与有效重叠标准化、`soe` 去趋势、`f0_irapt` / `bounded` / `lip/stabilizer` / `spec2wav/editing` / `lpc/_legacy` 边界异常；加固桌面关闭竞态、`file_provider` 并发锁、`update_apply` 流式校验与单文件/目录根布局兼容、`paper_locator` 受管作业句柄、`m05_executor` 成功后即时清暂存、QtWebEngine 日语语言包保留、多资产越权校验、`postgres_pool` 坏连接重连、`SpeechSynthesisPage` 保存修订号保留、`GeoMap` 深浅主题令牌、`ScientificPlot` 等宽数字与焦点对比，以及 M10 网页三维模型 ACES 色调映射与深浅主题光照对比。
+  - **退役历史代码与冗余资产清理**：冻结 V2 对比基线（`tests/fixtures/m09/spec2wav_v2_parity.npz` 与 `frontend/tests/fixtures/v2-annotation-parity.json`），将 `m03_probe_child.py` 移入 `scripts/bundle_hooks/`、`reaper.exe` 基线指向 `resources/research/reaper.exe`，完全清除旧 `phonetic_toolbox/`、`Phonetic_Export/`、`requirements.txt`、`desktop/experiments/`、`scripts/archive/`、M10 已迁往 VoxFigura 的反演/多轨歌唱/双声部/视频冗余模块（127 个文件及 `ja-mfa-v3/`）以及 M09 旧 `parameters-v5` 灰度模型、M17 旧 `SymbolPlayback.vue`/`playback.ts` 和 `docs/assets/readme/` 11 张冗余旧图，并同步清理 `docs/` 与 `packages/phonetic_core/ARCHITECTURE.md` 中的历史断链。
+- **涉及主要文件**：`release/notes/3.1.5{,.en,.ja}.md`、`temporary-site/`、`scripts/{build_website_i18n.py,verify_website_languages.cjs,register_m10_resources.py,stage_m03_runtime.py,bundle_hooks/}`、`docs/decisions/{ADR.md,ADR-20261205-scientific-semantics-revisions.md}`、`contracts/{versions.md,scripts-root-allowlist.json,file-budget-allowlist.json,resource-manifest.json}`、`packages/phonetic_core/`、`desktop/`、`backend/`、`frontend/`、`tests/`、`README.md`、`CHANGELOG.md`、`docs/{project-status.md,plans/task-ledger.json}` 与 20 个模块 `README.md`。
+- **验证情况**：定向回归测试全部通过（`.venv/m14` 科学核心 16 项、桌面 97 项含 M05 媒体转换与 M16/更新/论文定位、后端安全 9 项，`.venv/m05` 27 项，`.venv/m03-compatible` EGG 缓存 4 项，合计 153/153）；并在定稿后执行全范围统一门禁 `scripts/run_quality_gate.py --scope all --mode full`（覆盖架构、2694+ 文件文档校验、`generate_contracts`、前端契约/数据/三语 i18n/TS、架构与契约 pytest、前端单测与 Vite 构建、EGG 科学不变量、官网架构与单测及独立 Chromium 响应式与三语一致性脚本）。交互式 Qt 界面、实体采集设备、发行 EXE 打包、macOS/Linux 与公网部署未执行，Git 提交与推送亦保持未执行状态，等待审阅 `3.1.5` 完整更新文案后决定。
+
+### 2026-12-01 · 生理参数合成的默认 IPA 构型
+
+- **用户可见更新**：男性声道的 28 个元音和 5 个边音参照 VoxFigura 重新校准。二维和三维共享本次构型，已有套装可在构型包面板按音标选用新版。
+- **构型下载**：两份官方 JD2 IPA 包已同步。修复 Windows 桌面下载器完整收到构型包后仍可能报连接错误的问题。
+- **开发记录**：修订工作台 `default-presets.json`、`presets.js` 的 IPA 别名匹配、两份 JD2 随包文件及 M10 资源与来源登记。`build_m10_starters.py --catalog` 支持按历史图表复算底层起点，`desktop/src/ptb_desktop/vocal_tract/factory.py` 按当前响应更新超时。详见[声学校准](docs/testing/m10-vowel-calibration.md)与[构型决定](docs/decisions/ADR-M10-voxfigura-ipa-defaults.md)。
+- **验收范围**：Windows 源码应用全量门禁 11/11，构型及桌面定向回归 59/59，198 组原生合成、Qt 套装回读和两份公开包下载通过。软腭边音 [ʟ] 保留旧起点，人工听辨、其他平台和新版 EXE 尚未验收。
+
+### 2026-12-01 · 首页工具导航与 M01 数字零窗测量
+
+首页按可用宽度分四、双、单列，修正格式转换入口的长文案溢出。窄窗可临时展开搜索，唯一结果可用 Enter 打开，多结果可按 ↓ 定位，Esc 清空输入。更新 AppShell、导航分组和公共样式。M01 按[井井确认的缺失值规则](docs/decisions/ADR-M01-zero-spectrum.md)处理全零窗，谐波计算复用相同 FFT 长度的频轴。更新科学核心、分块元数据、后端结果模型、派生协议及回归用例。
+
+Windows 源码应用全量门禁 11/11，定向回归 85/85。独立 Chrome 实测浅深色、中英日布局和键盘导航，Qt 实测宽窄工作台、搜索与焦点。400 Hz 双谐波信号中置 15 ms 数字静音，中心帧保留 Praat F0，H1、H1−H2 与谱斜率在 JSON、SQLite 和 Excel 中均为缺失。详见任务台账 `WORKBENCH-M01-20261201`。最终安装包、macOS 与研究录音尚未验收。
+
+### 2026-11-30 · 重写 3.1.5 三语更新说明
+
+按 3.1.3 正式版、3.1.4 本地版与当前工作树重写 `release/notes/3.1.5{,.en,.ja}.md`，覆盖音标试听、单构型合成、自由录音与格式转换、科研数值修正、论文语谱图重建、知觉实验、标注转写与地图、助手和官网。三语均预留空的 VoxFigura 节。同步版本[验收记录](docs/testing/release-3.1.5.md)、当前状态与任务台账。14 项更新协议与 Markdown 测试、45 项三语弹窗检查通过，含 1920×1080 浅深主题。当前文案待专节补写、最终成品范围核对和作者确认。此次未发布。
+
+### 2026-11-30 · 工作树科研与界面审查、自由录音、生理合成精简、国际音标原音播放
+
+- M10 生理合成保留单构形工作台，移除录音反演、序列帧、钢琴定音、多轨与编曲的操作入口。修订嵌入工作台、模块页及中文说明书。
+- M16 自由录音可直接开始。点击自由录音或开始录音收起设备检验，保存时只写出最后一条自由录音的当前版本。更新录音页、桌面录音服务、文件对话框和浏览器交互。
+- M17 增加 VoxFigura 参考库的构建时同步。点击可离线试听原始录音，波形、语谱图与录音反演的正中矢状面声道构型共用原音时间。更新音标页、三语文案、手册与来源登记。
+- M06 修正频域滤波的整体延迟、尾音裁切及逆变换归一；谱倾斜提取与合成使用同一谐波峰 dB/kHz 定义。参数表标注单位，兼容旧版完整快照；调整了科学核心、参数目录、浏览器计算包及 M06 参数页。
+- M15 修复 E-Prime 同名素材的精确路径匹配，调整空素材组的导入与预览。M16 修复任务与清单持久化失败后的状态，按录音状态突出主要操作。M17 增大辅音点击区域；标注页与录音设备代码整理。
+- [审查、修改意见与复核记录](docs/testing/code-review-20261130.md)。261 条原音逐条对照，198 条有声道轮廓。Windows Qt／独立 Chrome 1920×1080 播放与跳播、合成采样对齐与斜率、M15 与 M16 失败回归已验证。全量应用门禁 11/11、前端测试 974/974 通过。实体设备、跨平台及最终 EXE 尚未验收。
+
+### 2026-11-30 · 官网旧版下载包与退役回滚备份清理
+
+清理服务器 releases/windows-x64 下五个旧版的 13 个 EXE 和 ZIP，释放 6.47 GB，保留 3.1.2 和 3.1.3。三语首页及当前三个下载包均返回 HTTP 200，两个更新渠道均指向 3.1.3。未做整包下载或安装测试。详细范围见 docs/plans/task-ledger.json 的 SERVER-OLD-PACKAGES-20261016。
+
+同日追加清理经确认退役的官网安装包、输入法上传包、断点残片、官网历史快照与旧回滚备份。此次增加 10.65 GB 可用空间，清理后余量 33.39 GB。公网 22 项检查通过，覆盖官网、当期下载、更新清单、API 及抽查的旧链接。
+
+### 2026-11-27 · M15 感知实验灵活重复次数、试次内多遍播放与 E-Prime 双向表格交换
+
+- **用户可见更新**：
+  - **刺激重复出现支持统一与逐条配置（出现一遍作答一遍）**：在 [感知实验序列面板](frontend/src/modules/perception/SequencePanel.vue) 新增刺激重复次数设置，支持统一设置每条刺激出现次数（1–100）并一键应用，也支持展开逐条覆盖不同次数（例如某条 1 次、另一条 2 次）。提供**按轮次排布**、**连续紧邻排布**与**按种子随机打散**三种展开方式，并可勾选尽量避免同一刺激紧邻重复（同时作用于随机生成与手动洗牌）。
+  - **单试次内多遍播放支持全局与逐行配置（播满 N 遍再作答一次）**：在参数页与序列页新增**默认播放遍数**（1–20，默认 1）和**遍间重复间隔（ms）**（默认 500 ms，可设 0），并在序列表格新增**播放遍数**列允许逐行单独改写。多音范式（AX / ABX / AXB）按整组顺序完整重复，全部播完后开放作答窗口并起算 RT，播放中显示当前遍数进度；静态图文刺激保持单次呈现。结果 JSON/XLSX/CSV/E-Prime 表格均记录 `Play_Count` 与每遍调度时戳。
+  - **支持 E-Prime 刺激表双向导入导出与 E-DataAid 风格结果导出**：在资源与恢复页新增**导出 E-Prime 刺激表 (.txt)**与**导入 E-Prime 刺激表**（支持 E-Studio List 制表符 `.txt`/`.tsv`/`.csv`/`.xlsx`、UTF-8 与 UTF-16LE 编码、`Weight` 重复权重含 `Weight=0` 跳过、`CorrectResp`/`{SPACE}`、`Instruction`、`PlayCount` 及可选 `SHA256_*`）；结果导出格式新增 **E-Prime / E-DataAid（.txt 制表符表）**，输出兼容 E-Prime 常用字段（`ExperimentName`、`Subject`、`Trial`、`Stimulus.CRESP`、`Stimulus.RESP`、`Stimulus.ACC`、`Stimulus.RT` 等）。专有二进制 `.es2`/`.es3`/`.edat2`/`.edat3` 文件不支持直接读写，界面与说明已明确标注。
+- **开发修改记录与涉及文件**：
+  - 领域模型、运行器与表格交换：[model.ts](frontend/src/modules/perception/model.ts)（新增 `RepeatLayout`、`Asset.repeatCount`、`Trial.playCount`、`Config.{defaultPlayCount,repeatPlayGapMs,defaultRepeatCount,repeatLayout,avoidAdjacentRepeat}`、`effectivePlayCount`/`effectiveRepeatCount`/`effectiveRepeatPlayGapMs`、`arrangeNonAdjacent`/`expandWithLayout`/`buildSequence` 与 `shuffle(..., avoidAdjacent)`）、[runner.ts](frontend/src/modules/perception/runner.ts)（多遍整组 WebAudio 调度、`pass` 时戳、`activePass`/`totalPasses` 与 `Attempt.playCount`）、[eprime.ts](frontend/src/modules/perception/eprime.ts)（UTF-8/UTF-16LE 制表符/CSV 解析、`eprimeListRows`/`eprimeListBlob`/`rowsToEPrimeImport` 与 `eprimeResultRows`/`eprimeResultsBlob`）、[formats.ts](frontend/src/modules/perception/formats.ts)（接入 `readEPrimeList`/`resultsBlob('eprime')`、XLSX 序列 `Play_Count`/`Weight` 与结果表末尾追加 `Play_Count`）。
+  - 界面、三语与契约：[SequencePanel.vue](frontend/src/modules/perception/SequencePanel.vue)（拆分序列管理面板并降低 [PerceptionPage.vue](frontend/src/modules/perception/PerceptionPage.vue) 体积）、[PerceptionPage.vue](frontend/src/modules/perception/PerceptionPage.vue)、[ResultExport.vue](frontend/src/modules/perception/ResultExport.vue)、三语 `frontend/src/i18n/locales/{zh-CN,en,ja}/perception.json` 与生成索引、[preferences.py](backend/src/ptb_api/preferences.py) 与 [module-preference-fields.json](contracts/module-preference-fields.json)、[README.md](frontend/src/modules/perception/README.md)。
+  - 测试与台账：[m15.test.ts](frontend/tests/m15.test.ts)、[m15-runner.test.ts](frontend/tests/m15-runner.test.ts)、[m15-analysis.test.ts](frontend/tests/m15-analysis.test.ts)、[test_perception_preferences.py](backend/tests/test_perception_preferences.py)、[台账](docs/plans/task-ledger.json)（`M15-REPEAT-MULTIPLAY-EPRIME-20261127`）。
+- **验证情况与未测范围**：三语 `generate-i18n.mjs --review perception` 与 `--check`（`pendingReviews: 0`）、`generate_contracts.py`（`schema_drift: []`）、`contracts:check`、`vue-tsc --noEmit`、M15 定向 47 项前端单测与 8 项后端偏好单测全部通过；统一门禁 `run_quality_gate.py --scope app --mode full` 通过 10/11 项（含全量 `frontend_test`、`frontend_build`、`validate_docs`、`pytest_architecture_and_contracts` 与 `pytest_egg_invariants_m03_runtime`），仅 `check_architecture` 报工作区同期未提交的 M17/M12/M16 既有 8 项错误，本次 M15 所有改动文件零错误零警告。真实 Qt 桌面交互页面、E-Studio 实机软件互导与最终 EXE 打包未在本轮执行。
+
+### 2026-11-27 · M13 汉字转国际音标新增转换结果一键复制按钮
+
+- **用户可见更新**：
+  - **转换结果支持一键复制**：在 [汉字转国际音标](frontend/src/modules/mandarin-ipa/MandarinIpaPage.vue) 的**转换结果**标题右侧新增**复制结果**按钮，可将当前转换标准、逐位置多音字选择、儿化组合与声调开关下的结果文本直接复制到剪贴板；相邻音节之间自动以空格分隔，同时保留原有标点、空白与换行，点击后给出「已复制」状态提示，空文本时自动禁用。
+- **开发修改记录与涉及文件**：
+  - [state.ts](frontend/src/modules/mandarin-ipa/state.ts)（保留既有 `plainOutput`，新增 `copyOutput` 格式化相邻映射单元及字母数字边界空格）、[MandarinIpaPage.vue](frontend/src/modules/mandarin-ipa/MandarinIpaPage.vue)（通过公共 [clipboard.ts](frontend/src/platform/clipboard.ts) 的 `copyText` 接入桌面 Qt 宿主与浏览器剪贴板，增加定时反馈重置与卸载清理，并统一输入/结果标题栏最小高度保持顶底边对齐）、三语 `frontend/src/i18n/locales/{zh-CN,en,ja}/mandarin-ipa.json` 及自动生成产物、[README.md](frontend/src/modules/mandarin-ipa/README.md)、[m13.test.ts](frontend/tests/m13.test.ts)、[台账](docs/plans/task-ledger.json)（`M13-COPY-RESULT-20261127`）。
+- **验证情况与未测范围**：`node frontend/scripts/generate-i18n.mjs`、`--review mandarin-ipa` 与 `--check`（在同期 `perception` 改动前为 `pendingReviews: 0`）、`npm --prefix frontend run typecheck`、`node --test frontend/tests/m13.test.ts frontend/tests/m13-custom-tables.test.ts frontend/tests/m13-unt.test.ts frontend/tests/wave2c-ui-lifecycle.test.ts`（36/36 通过）、`npm --prefix frontend run build` 均通过；`run_quality_gate.py --scope app` 中 `validate_docs`、`frontend_contracts_check`、`frontend_ui_data_check`、`frontend_typecheck`、`pytest_architecture_and_contracts` 通过且 `check_architecture` 对 `MandarinIpaPage.vue` 零错误，其余 3 项失败均为工作区既有/同期无关改动（M17 手册与 M12/M16 文件预算、`contracts/module-preference-fields.json`、`modules.perception.*` 未审阅词条）。真实桌面 Qt 窗口与浏览器剪贴板交互、最终 EXE 打包未在本轮验证。
+
+### 2026-11-23 · M16 录音任务列表高度约束与试听采样率自动适配修复
+
+- **用户可见更新**：
+  - **修复导入大量录音任务时界面纵向无限延伸问题**：修正 [录音模块](frontend/src/modules/recording/RecordingPage.vue) 布局弹性与网格行高约束，使任务列表在侧边栏内部滚动，不再撑高整页与右侧波形/语谱图画布。
+  - **试听播放自动适配输出设备采样率**：当扬声器/耳机不支持当前录音采样率（如 44100 Hz 录音配 48000 Hz WASAPI 默认输出触发 `PaErrorCode -9997`）时，[Playback](desktop/src/ptb_desktop/recording/devices.py) 会自动回退到输出设备默认采样率并实时连续相位重采样播放，且进度帧数保持按原采样率映射，不改变原始录音文件。
+  - **波形按可见窗口峰值自适应缩放并显示 Y 轴幅度**：[RecordingWave.vue](frontend/src/modules/recording/RecordingWave.vue) 参照 Praat 视图方式按当前窗口声道峰值（大于 `-80 dBFS` 底噪门限时）自动归一化波形高度，并在每个声道右侧显示当前上下限幅度与 dBFS 数值（不改变水平宽度，保持与语谱图时间刻度对齐），同时继续叠加工具栏倍率设置。
+  - **导出保留原始文件名并可选序号后缀**：在 [RecordingPage.vue](frontend/src/modules/recording/RecordingPage.vue) 导出弹窗中新增“文件名添加序号与版本后缀”选项（默认不勾选），取消勾选时 [jobs.py](desktop/src/ptb_desktop/recording/jobs.py) 与 [browser-recording-project.ts](frontend/src/platform/browser-recording-project.ts) 直接保留任务原始文件名，仅在多版本或同批重名时附加可读时间戳与版本类型（不再拼接随机 ID 字符串）。
+  - **支持同工程多任务列表切换**：在 [RecordingPage.vue](frontend/src/modules/recording/RecordingPage.vue)、[service.py](desktop/src/ptb_desktop/recording/service.py) 与 [browser-recording.ts](frontend/src/platform/browser-recording.ts) 中新增 `task_lists` 与 `active_task_list` 支持；导入新任务表时可默认作为新列表加入并保留原有清单，左侧任务栏顶部支持直接下拉切换或移除列表（兼容已有单列表工程）。
+  - **M12 TextGrid 标注随改随自动保存至目标文件且免确认**：[AnnotationPage.vue](frontend/src/modules/annotation/AnnotationPage.vue) 的自动保存改用用户当前设置的保存后缀（留空时直接覆盖 WAV 同名原始 TextGrid），取消桌面端空后缀保存时的弹窗确认，并新增编辑后 1.2 秒防抖自动保存（保持 `Ctrl+Z` 撤回栈不受影响）。
+- **开发修改记录与涉及文件**：
+  - [RecordingPage.vue](frontend/src/modules/recording/RecordingPage.vue)（`.recording-layout` 由 `flex:1 0 auto` 改为 `flex:1 1 0` 并补充 `grid-template-rows:minmax(0,1fr)`；`.recording-main` 补充 `min-height:0;overflow-y:auto`；导出弹窗新增 `includeIndex` 选项）、[RecordingWave.vue](frontend/src/modules/recording/RecordingWave.vue)（`waveGain()`、`points()` 按可见包络峰值自适应缩放并显示 Y 轴上下限与 dBFS）、[devices.py](desktop/src/ptb_desktop/recording/devices.py)（新增 `_StreamResampler`、`Playback` 输出采样率回退与重采样进度映射）、[jobs.py](desktop/src/ptb_desktop/recording/jobs.py) / [service.py](desktop/src/ptb_desktop/recording/service.py)（新增 `_readable_timestamp()`、`_unique_export_name()` 与 `include_index` 支持）、[browser-recording-project.ts](frontend/src/platform/browser-recording-project.ts)、三语 `recording.json` / `keys.ts`、[test_m16_recording.py](desktop/tests/test_m16_recording.py)、[test_m16_workflow.py](desktop/tests/test_m16_workflow.py)、[台账](docs/plans/task-ledger.json)（`M16-TASK-LIST-OVERFLOW-20261123`）。
+- **验证情况与未测范围**：`vue-tsc --noEmit`、`npm --prefix frontend run build`、`m16-integration.test.ts`、`wave2c-ui-lifecycle.test.ts`、`test_m16_recording.py` 与 `test_m16_r4.py` 通过；`run_quality_gate.py --scope app` 结果见本次交付说明。真实桌面 Qt 窗口大列表滚动与实机跨采样率声卡试听待井井点验。
+
+### 2026-11-21 · M19 语言地图地名按边界层级与选定地区显示
+
+- **用户可见更新**：
+  - **地名跟随主边界层级显示**：开启 [语言地图](frontend/src/modules/geolinguistics/GeoMap.vue) **地名**后，显示或自然缩放至省边界时仅显示省名，市边界时仅显示市名并避让重叠文字，进入县边界时才显示点级地名（方言分布显示县名，语言现象与方言相似性显示调查点名，我的研究地图显示自建点名），勾选**叠加边界**只画轮廓线，不额外叠出多层地名。
+  - **地名按已选地区范围过滤**：选定某个省、市或县级地区后开启**地名**，地图与鼠标悬停仅保留该地区范围内的地名，不再显示周边其他行政区的名称（我的研究地图自建点同样按所选地区空间范围过滤）。
+  - **SVG / PNG 导出同步规则**：导出时选择**全部显示点**将同步按当前主边界层级与已选地区输出对应地名，选择**仅已选点**仍只标注已选地点名称。
+- **开发修改记录与涉及文件**：
+  - 领域与选项辅助：[model.ts](frontend/src/modules/geolinguistics/model.ts)（`MapPoint.admin`、放宽 `inRegion` 只读映射类型、新增 `adminNodeInRegion` 与抽离 `classificationMarkers`）、[map-options.ts](frontend/src/modules/geolinguistics/map-options.ts)（`showsAdminLabels`、`showsPointLabels`、`selectVisibleAdminLabels`）、[map-hover.ts](frontend/src/modules/geolinguistics/map-hover.ts)（支持 `pointLabeled` 过滤隐藏标签命中）。
+  - 地图与页面组件：[GeoMap.vue](frontend/src/modules/geolinguistics/GeoMap.vue)（新增独立 `adminLabelLayer` 避让图层、`region` 与 `adminIndex` 属性及对应 SVG 导出与清理释放）、[GeolinguisticsPage.vue](frontend/src/modules/geolinguistics/GeolinguisticsPage.vue)（复用 `classificationMarkers` 控制组件体积并传入 `regionState.effective`、`adminIndex`）、[README.md](frontend/src/modules/geolinguistics/README.md)。
+  - 测试与台账：[geolinguistics.test.ts](frontend/tests/geolinguistics.test.ts)、[geolinguistics-workflow.test.ts](frontend/tests/geolinguistics-workflow.test.ts)、[geolinguistics-map-lifecycle.test.ts](frontend/tests/geolinguistics-map-lifecycle.test.ts)、[geolinguistics-region-sfc.test.ts](frontend/tests/geolinguistics-region-sfc.test.ts)、[台账](docs/plans/task-ledger.json)（`M19-PLACE-NAME-LAYERS-20261121`）。
+- **验证情况与未测范围**：M19 定向 122 项前端测试、`vue-tsc --noEmit`、`npm --prefix frontend run build` 与独立 Chrome 实图交互检查（省/市/县自然缩放、选定广东省切换模式及我的研究地图自建点空间过滤，8 张实图无 `pageerror`）通过，`run_quality_gate.py --scope app --mode full` 通过 10/11 项（含 `validate_docs`、`frontend_test`、`frontend_typecheck`、`frontend_build` 与全部契约测试），仅 `check_architecture` 因工作区未提交 M17 手册既有的 3 项 `ARCH-ASSETS` 漂移失败。真实 Qt 桌面窗口、最终 EXE 打包、macOS 实机及浏览器内点击导出 PNG 下载文件未在本轮验证。
+
+### 2026-11-21 · 全模块录音降噪、主页格式转换与多格式音视频静默导入
+
+- **用户可见更新**：
+  - **录音模块统一降噪**：在保留 [M16 录音工具](frontend/src/modules/recording/RecordingPage.vue) 降噪能力的基础上新增“一键自动谱降噪”；为 [M05 唇形提取](frontend/src/modules/lip-extraction/LipExtractionPage.vue) 的音视频录制与 [M10 声道反演对话](frontend/src/modules/vocal-tract/InversionDialog.vue) 补充录制后降噪、原声还原及可选自动降噪设置（支持经典谱减法与 DPDFNet）。
+  - **主页音视频格式转换入口**：在 [主工作台](frontend/src/app/AppShell.vue) 首页横幅与侧边栏新增独立模块 [音视频格式转换](frontend/src/modules/media-converter/MediaConverterPage.vue)，基于已内置的 PyAV / FFmpeg 运行时库提供**音频转音频**、**视频提取音频**、**音频生成视频**（波形图、语谱图、封面图或纯色画面）及**视频转码**，并支持转换前可选自动降噪与目录批量输出。
+  - **各音频模块多格式拖入静默转码**：`M01` 参数估计、`M02` 参数显示、`M03` 嗓音 EGG、`M04` LPC 频谱、`M06` 语音合成、`M07` 发声类型合成、`M08` 音高调整、`M09` 语谱图转音频、`M10` 合唱与语音反演、`M11` MFA 对齐、`M12` 标注与 [M15 感知实验](frontend/src/modules/perception/PerceptionPage.vue) 现均支持直接拖入或选取主流音频（MP3/FLAC/M4A/AAC/OGG/OPUS/WMA/AIFF/AMR 等）与视频格式（MP4/MKV/MOV/AVI/WebM/WMV/FLV/M4V/TS 等）并静默转为标准 WAV 进入处理流程。
+- **FFmpeg 打包体积评估结论**：当前分发包未额外附带独立 `ffmpeg.exe` 可执行文件，仅复用 `.venv/m05` 既有的 PyAV（`av==16.1.0`，含 `av` 与 `av.libs` 约 80.72 MB 未压缩 C 库）。实测直接复用 PyAV 使打包新增体积为 **0 字节**；若另行打入独立 `ffmpeg.exe`（通常 30–60 MB 压缩后），将突破当前单包 500,000,000 字节上限（现 495,822,607 字节），故明确不引入独立 `ffmpeg.exe`。
+- **开发修改记录与涉及文件**：
+  - 核心信号与转换引擎：`packages/phonetic_core/src/phonetic_core/recording/signal.py`（新增 `auto_noise_profile` / `auto_denoise`）、`packages/phonetic_core/src/phonetic_core/recording/__init__.py`、`backend/src/ptb_worker/media_convert.py`（PyAV 媒体探测、转码、`audio_to_video` 可视化与 `remux_denoised_audio`）、`backend/src/ptb_api/preferences.py`、`backend/src/ptb_api/recording_models.py`、`backend/src/ptb_worker/recording_child.py`、`contracts/{openapi.json,module-preference-fields.json,generated/api.ts}`。
+  - 桌面宿主与各桥接：`desktop/src/ptb_desktop/media_formats.py`、`desktop/src/ptb_desktop/media_bridge.py`、`desktop/src/ptb_desktop/file_provider.py`、`desktop/src/ptb_desktop/task_bridge.py`、`desktop/src/ptb_desktop/annotation.py`、`desktop/src/ptb_desktop/host.py`、`desktop/src/ptb_desktop/{m05,m06,m07,m08,m11}_bridge.py`、`desktop/src/ptb_desktop/recording/{jobs,service}.py`、`desktop/src/ptb_desktop/vocal_tract/{recording_decode,client}.py`。
+  - 共同前端、主页转换器与三语本地化：`frontend/src/platform/{media-formats,media-import,denoise,browser-recording-project,research,desktop,m05,m11}.ts`、`frontend/src/app/{AppShell.vue,AppIcon.vue}`、`frontend/src/components/ResearchUpload.vue`、`frontend/src/modules/media-converter/{types.ts,MediaConverterPage.vue}`、`frontend/src/modules/{recording,lip-extraction,vocal-tract,parameter-estimation,parameter-display,egg-analysis,lpc-spectrum,speech-synthesis,phonation-synthesis,pitch-manipulation,spectrogram-to-audio,mfa,annotation,perception}/` 对应页面与辅助模块、`frontend/src/i18n/locales/{zh-CN,en,ja}/{media-converter,recording,lip-extraction,vocal-tract}.json` 及生成文件。
+  - 自动化测试与台账：`packages/phonetic_core/tests/test_recording_core.py`、`desktop/tests/test_media_conversion.py`、`frontend/tests/media-denoise.test.ts`、[台账](docs/plans/task-ledger.json)（`MEDIA-DENOISE-CONV-20261121`）。
+- **验证情况与未测范围**：待随后的全套复验与 `run_quality_gate.py --scope app --mode full` 执行完毕后在本机确认并由最终答复报告实测结果；依井井本次要求暂不执行最终 EXE 打包，真实桌面 Qt 窗口界面交互与实机麦克风/摄像头录制流程尚未上机点验。
+
+### 2026-11-21 · M17 国际音标表 Plus 按图 1 重排为 15×13 矩阵并完成 Hydrogen 语音学审校修订
+
+- **矩阵排布与符号完整对齐**：依图 1 扩展辅音表重构 M17 IPA `extended` 辅音矩阵为 15 列 × 13 行，新增 `columnGroups` 二级表头（`口腔构音` 12 列与 `喉部构音` 3 列：喉(开)/喉(闭)/上喉(咽)），支持单元格子行堆叠（`rows`）、左/右对齐（`align`）及声门闭锁/咽爆发分割栏（`split`）。
+- **扩展字母与无连音线塞擦音体例**：按图 1 补全并对齐全部 137 个组合/扩展输入条目（总目录由 625 增至 655，IPA 381 / extIPA 209 / VoQS 65；`extended` 含 220 唯一入口与 223 处放置，其中 `ʍ w ɥ` 在近音行各横跨唇-软腭与唇-硬腭两栏；`ǂ` 置硬腭栏，`ʜ ʢ` 置颤音栏），依井井确认移除塞擦音及喷音塞擦音的连音线，龈-腭塞擦音采用 `ȶɕ / ȡʑ / ȶɕʼ`，舌唇塞擦音 `t̼θ̼ / d̼ð̼` 置于下子行，无声内爆音统一采用下置清化圈（`ɓ̥ ɗ̥ ᶑ̥ ʄ̥ ɠ̥ ʛ̥`）。
+- **Hydrogen 语音学审校与三语本地化同步**：修正高、中、低优先级术语与说明问题（含 `ʔ` 去清声命名与喉(闭)说明、`V͈` 紧声与喷音区分、卷舌动词表述、`ʜ/ʢ/ʍ/ɧ/ʡ/ǃ/ǂ` 体例说明、非肺部气流喷音逐条描述与英文来源定位、`extipa` 上咽/腭咽/软腭背向构音说明、日文 `voqs-lingual-012` 与 `extipa-voicing-025` 及 `extipa-consonants-015` 英文译名等），并完整同步 `zh-CN` / `en` / `ja` 三语 `ipa-plus-catalog.json`、`ipa-plus-sources.json` 与 `ipa-plus-content.json`。
+- **M10 声道与 M12 标注键盘联动兼容**：[presets.js](frontend/public/vocal-tract/presets.js) 新增 `canonicalIpa` 规范化回退匹配以保持既有 M10 出厂包免改写兼容，并重新运行 `scripts/register_m10_resources.py` 同步资源清单；[IpaKeyboardChart.vue](frontend/src/modules/annotation/IpaKeyboardChart.vue) 与 [generate-ipa-keyboard.mjs](frontend/scripts/generate-ipa-keyboard.mjs) 同步支持二级表头与压缩字段（`keyboard.json` 86,730 字节 < 90,000 上限）。
+- **涉及文件**：[scripts/verify_m17_catalog.py](scripts/verify_m17_catalog.py)、[scripts/m17_catalog_r2.py](scripts/m17_catalog_r2.py)、[scripts/verify_m16_m17_frozen.py](scripts/verify_m16_m17_frozen.py)、[scripts/verify_m17_r3_qt.py](scripts/verify_m17_r3_qt.py)、[frontend/src/modules/ipa-plus/](frontend/src/modules/ipa-plus/README.md)（`types.ts`、`chart-localization.ts`、`ChartView.vue`、`catalog.json`、`symbol-content.json`、`keyboard.json`、`README.md`）、[frontend/src/modules/annotation/IpaKeyboardChart.vue](frontend/src/modules/annotation/IpaKeyboardChart.vue)、[frontend/scripts/generate-ipa-keyboard.mjs](frontend/scripts/generate-ipa-keyboard.mjs)、[frontend/public/vocal-tract/presets.js](frontend/public/vocal-tract/presets.js) 及资源清单、`frontend/src/i18n/locales/{zh-CN,en,ja}/ipa-plus-{catalog,sources,content}.json` 与 `reviews.json` / `generated/keys.ts`、`docs/references/m17-symbol-coverage.csv`、定向单测 [m17-ipa-plus.test.ts](frontend/tests/m17-ipa-plus.test.ts)、[m17-r2-sources.test.ts](frontend/tests/m17-r2-sources.test.ts)、[m17-r3.test.ts](frontend/tests/m17-r3.test.ts)、[m10.test.ts](frontend/tests/m10.test.ts)、历史 E2E [geolinguistics-native-options.cjs](tests/e2e/geolinguistics-native-options.cjs)、说明书 [m17.json](manual/chapters/m17.json) / [project.json](manual/project.json) 检索索引与[台账](docs/plans/task-ledger.json)。
+- **验证与未完成项**：
+  - 隐藏 Qt WebEngine 实屏与交互验证通过：[verify_m17_r3_qt.py](scripts/verify_m17_r3_qt.py) 核验 12 组 `1366×768` / `1920×1080`、浅深主题、1x / 1.5x 缩放布局、15×13 矩阵 DOM（2 个二级表头组 / 2 个分割格 / 13 行）、禁用态 `点击播放` 保护、鼠标点选输入与撤销、`Alt+Enter` 无损详情检查均通过，报告与截图见 `output/validation/m17-r3/qt-7379e2a1a14841ea8d4a063e189cd33e`（前一轮因旧版启用态 `点击播放` 假定失败的记录保留于 `qt-e00da4f2d47348c6a4993dc4a8452840`）；人工目检 `1920-light-1.png`、`1920-light-1.5.png`、`1920-dark-1.png`、`1366-light-1.png`、`1366-light-1.5.png`、`1366-dark-1.png` 确认二级表头、分割格、子行堆叠与行标 `喷音` / `啧音` 显示准确。
+  - `manual/validate.py --project manual --strict` 零错误零警告（22 章 / 1,128 资源 / 2,484 检索条目）；`verify_m17_fonts.py` 全量复现构建仍缺离线缓存 `NotoSansMath-Regular.ttf`，已直接核验 `PTBIPAPlus-Regular.ttf` 全部 269 码位零缺失；说明书章节配图重拍与最终 EXE / macOS 打包本轮未执行。
+
+### 2026-11-20 · M10 声源预设统一、抖动重接与二维/三维模型外观重做（进行中）
+
+井井授权两类改动，分开记账。声源部分（预设、基频抖动）已在源码实现并做了源码级验证，浏览器 Wasm 运行包未重建；二维、三维外观、舌部联动与独立嵌入入口已在源码实现并经独立 Chrome 截图与交互实测，Qt 宿主与最终 EXE 未验。
+
+- **科研语义变更**（`M10-VTL-SOURCE-20261120`）：新增 [ADR](docs/decisions/ADR-M10-vtl-source-presets.md)。声源预设将全部改读 speaker 文件的声门形状，移除自定义 `voiced`、`voiceless`、`whisper`；基频抖动改接 VTL `flutter`，停用现有 jitter 路径；振幅抖动先测量再修改。[旧 ADR](docs/decisions/ADR-M10-pressure-perturbation.md) 原位加了替代说明，[索引](docs/decisions/ADR.md)加了链接。
+- **外观与操作方式（`M10-MODEL-VISUAL-20261120`，源码与独立 Chrome 已验）**：只改显示、网格、材质、灯光、交互和拖拽映射，VTL 参数名、范围、单位、面积计算与原生声道几何不动。
+  - **显示与交互重做**：二维矢状面重画软组织由表面向内渐淡着色、器官层次、圆环控制点与避让标注，并修正舌体左下裁剪缺块与底部图例底色遮挡颈部两处问题；三维模型改用 `head-model.mjs` 细分头颈网格并与唇网格缝合，`face-model.mjs` 驱动侧面唇颌轮廓随 JA/LP/LD 形变，默认半剖面采用模板缓冲封盖与轮廓线（可通过工具栏 `#fullModelToggle` 切换完整模型），鼻腔改同色系内衬，控制点改面向镜头的绿色圆环贴图（`THREE.Sprite`），支持直接按住舌/唇/软腭本体拖动（头部与空白处旋转）；头壳配准集中到 `anatomy.mjs` 的 `registerHead`（下颌前移约 0.7 cm 包住下切牙与下唇）。
+  - **追加能力**：`controls.mjs` 新增 `TONGUE_FOLLOW` 舌部拖拽联动（按住 Alt 退回单点）；实测原有 Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z 一步撤销与重做正常；新增独立嵌入入口 `embed.mjs`、`embed.css`、[嵌入用法说明](docs/development/m10-vocal-tract-view-embed.md)与可运行示例 [docs/examples/m10-vocal-tract-view/index.html](docs/examples/m10-vocal-tract-view/index.html)（含 `sample-JD2.json`）。
+  - **涉及文件**：`frontend/public/vocal-tract/` 下 `scene.js`、`geometry.mjs`、`anatomy.mjs`、`controls.mjs`、`app.js`、`styles.css`、`v3.css`、`jd2-jaw.mjs`、`stage-reference.mjs`、`inverse-player.mjs` 及新增 `face-model.mjs`、`head-model.mjs`、`embed.mjs`、`embed.css`；`frontend/tests/m10.test.ts`、`scripts/verify_m10_r11_geometry.mjs`；文档与示例 [验收报告](docs/testing/m10-model-visual-20261120.md)、[嵌入说明](docs/development/m10-vocal-tract-view-embed.md)、`docs/examples/m10-vocal-tract-view/`、`docs/README.md`、`docs/ARCHITECTURE.md`、`frontend/ARCHITECTURE.md`、`frontend/src/modules/vocal-tract/README.md`、`docs/project-status.md`、`docs/plans/task-ledger.json`。
+  - **验证与清理（Windows 11，独立无头 Chrome 软件渲染）**：改前、改后同机位截图各 30 张与 7 张并排对比图（位于 `output/validation/m10-model-visual-20261120/`），已人工复核最终重截图确认舌体填充与图例底色修复生效；27 次 0.8–1 cm 拖拽实测舌正中矢状截面积变化联动平均 4.8 % / 最大 13.8 %（单点平均 5.6 % / 最大 14.7 %，近似压低极值而非严格守恒），220 次调参与 27×2 次复测及真实鼠标拖拽的 Ctrl+Z/Y 均通过且无页错；嵌入示例页只读切换与浅深主题显示正常；代码完稿时 `vue-tsc --noEmit`、`frontend` `npm test`（957 通过）、`register_m10_resources.py --check`（136 项无差异）与统一门禁 8/8 通过。2026-11-22 收尾复验：`register_m10_resources.py --check` 136 项无差异、`npm --prefix frontend test` 965/965 通过（含 `m10.test.ts` 16/16）、`run_quality_gate.py --scope app`（quick）通过 7/8（`validate_docs`、三项契约/UI 数据检查、`frontend_i18n_check`、`frontend_typecheck`、`pytest_architecture_and_contracts` 全通过，仅 `check_architecture` 因工作区未提交 M17 手册既有的 3 项 `ARCH-ASSETS` 漂移失败，M10 零错误）。清理：`drag-report.json` 已移至 `output/validation/m10-model-visual-20261120/` 保留，已删除该目录下 `scratch/`、`view/`、`before/before-failure.png` 与 `HANDOFF.md`，并结束 18791/18792 两个临时 Python 服务进程。
+  - **未验项与已知边界**：Qt 桌面宿主、最终 EXE、真实显卡、触屏与 macOS 未验；`tests/e2e/` M10 脚本与 `scripts/verify_m10_*qt.py` 未运行（三维控制点已由小球改为 `THREE.Sprite`，相关断言需运行时确认）；`verify_m10_r11/r12` 三个几何脚本因历史输入已清理未跑；W02、同步视频、剪辑舞台、反演回放未逐页截图；嵌入入口带 `pose` 回调的可编辑模式未另接引擎做端到端测试；已知视觉边界含 `/i/` 前推 1 cm 极端拖拽时舌尖在切牙间挤窄、三维剖面喉下颈柱与咽腔交界台阶切面、隐藏头壳时 `/u/` 唇缘飞边及深色完整模型颈部叠色环。
+- [计划](docs/plans/2026-11-20-m10-source-and-model-visuals.md)列出四块改动各自涉及的文件和验证方式；[台账](docs/plans/task-ledger.json)新增两条 `in_progress` 条目。
+- ADR 中 flutter 公式和“声门形状不控制 F0 与肺压”两处已对照构建所用的 `VTL2.4-API-source.zip` 核实并注明源文件行号。
+- 井井已确认 flutter 默认取 25 %（用滑块调整）、耳语选项随旧预设移除。
+- **声源预设（已实现）**：所有说话人的预设都从 speaker 文件的声门形状读取，JD2 和 W02 走同一条路径；`source_models.py` 不再保存预设数值；声源模式下拉按当前说话人的形状列出，没有 `voiced`、`voiceless`、`whisper`。旧模式名仍可读并映射到 `modal`、`voiceless-fricative`、`h`；数值齐全的旧声源原样保留，界面显示“旧版数值”。塞音清声段改用 `voiceless-plosive`，静音帧改用 `voiceless-fricative`。
+- 随包数据：`default-presets.json` 的 t / l / n 和 `mandarin-pinyin.json` 的 52 条浊声改存 `modal` 引用，25 条逐音校准数值保留并标 `custom`（SHA-256 `a9c00959…` → `f5b410e4c7cceef1ea1bb5839f9332663c1f615e202a7550759984352a506210`）；起点脚本、`jd2_starters.py`、8 个出厂包和资源清单按生成入口重新生成。W02 拼音包的 52 条浊声原来带的是 JD2 式旧值，现在是 W02 的 `modal`。`presentation-metadata.json` 只更新了声源相关的键。`register_m10_resources.py` 有同期改动，重新登记时 `behavior_revision` 文案随之变化，不是本任务的决定。
+- 测试：新增 `packages/phonetic_core/tests/test_vocal_source_presets.py` 和 `frontend/tests/vocal-source-presets.test.ts`，期望值由测试自己解析 speaker XML 得到；parity、e2e 和验证脚本里的旧模式名改为形状名并传入当前说话人的预设，没有放宽容差。清声段断言由 `== 0` 改为 `<= 0`，因为 `voiceless-plosive` 的相对振幅是 −1。
+- 验证（Windows 11，`.venv\m14`，源码级）：声道 parity 270 通过、3 失败；核心 `-k vocal` 126 通过、2 失败；前端 `vue-tsc` 通过、`node --test` 956 通过；i18n、资源登记、出厂包和起点的 `--check` 通过；固定显式声源下 24 个姿态的面积函数和音频摘要与改前 0 差异。5 个失败与声源无关，清单见[计划](docs/plans/2026-11-20-m10-source-and-model-visuals.md)的“分工与进度”。
+- 训练工程 `F:\TensorTract3_Train\src\tt3` 已只读核对：训练数据的常态浊声以 JD2 `modal` 为中心，flutter、jitter、shimmer 都是 0。
+- 预设收尾：`session.py` 删除两行残留的 `live.source` 初始化（曾使 backend 声道测试回归）；删除三份临时基线副本，保留 `baseline-before.json`。
+- **基频抖动改接 flutter（科研默认值变更，已授权）**：声源面板的“基频抖动”滑块、全局调整和区段特征改为驱动 VTL `flutter`（0–100 %），默认取说话人 `modal` 形状的 25 %，实际 F0 因此有最大约 ±26 音分的慢速漂移，需要精确音高时调到 0。Schoentgen 随机 jitter 在所有合成路径置 0，旧文件和偏好里的 `jitter` 值保留但不参与合成，声源面板提示已停用。抖动方法号 `m10/source-2`，`m10/source-1` 可读。反演重合成与句子反演显式使用 flutter 0，行为不变。
+- **振幅抖动**：实测 shimmer 与强度成线性，强度 100 对应局部 shimmer 约 13.5 %（JD2）/ 9.3 %（W02）。补丁未改（不重编原生库、无来源变化），界面提示写明换算。
+- 涉及文件（抖动）：核心 `perturbation.py`、`engine.py`、`sequence_controls.py`、`suprasegmentals.py`、`animation.py`、`coarticulation.py`、`document.py`、`inversion_audio.py`、`sentence_inversion.py`；`backend/src/ptb_worker/sentence_inversion_child.py`、`backend/src/ptb_api/preferences.py`；前端 `app.js`、`index.html`、`articulation.mjs`、`inversion.ts`、`InversionParameters.vue`、三语 `vocal-tract-frame.json` / `vocal-tract.json`（新增 5 键、删 4 键、改 1 键）、`reviews.json` 与生成的文案文件；测试 `test_vocal_source_perturbation.py`（新增）、`test_vocal_smoothing_features.py`、`test_vocal_browser_controls.py`、5 个 `tests/e2e/vocal-*.cjs`、`scripts/verify_m10_shared_qt.py`；测量脚本 `tests/support/measure_m10_source_perturbation.py`（新增）与 `measure_m10_source_baseline.py`；文档 ADR、计划、模块说明、`packages/phonetic_core/ARCHITECTURE.md`、[验收报告](docs/testing/m10-vtl-source-perturbation.md)。
+- 验证（抖动之后，Windows 11、`.venv\m14`，源码级）：flutter 实测偏移与上游公式相符，设置路径与直写原生向量结果相同；固定显式声源、flutter 0 时 24 个姿态的几何与无扰动音频 0 差异，差异只在带种子的 jitter 组；核心 `-k vocal` 137 通过 2 失败、声道 parity 273 通过 3 失败、backend `-k vocal` 35 通过 1 失败、desktop `-k vocal` 11 通过，失败均为计划中已知的无关项（MP4 编码环境、桌面桥 `vocal_slots`、同期协同发音测试）；前端 `node --test` 956 通过、`vue-tsc` 通过；i18n、资源登记、出厂包、起点 `--check` 通过。统一门禁结果见下条。
+- 统一门禁 `run_quality_gate.py --scope app`（quick）8/8 通过。第一次运行 `validate_docs` 因同期改动的 `scripts/validate_docs.py` 报 `SRC-OPENSAUCE` 链接失败，复跑时已消失；第二次 `check_architecture` 报模型对话的 `geometry.mjs`、`jd2-jaw.mjs` 资源哈希不符，重跑 `register_m10_resources.py` 登记后通过，两处都没有改对方文件。
+- 服务器回退子进程修复：`ptb_worker.vocal_child` 以 `live=None` 构造会话，上面那两行曾使其启动即崩溃（网页端 `/api/v1/vocal/sessions` 返回 503）；删除后可启动，`BrowserAudio` 的 `source=None` 由 `Engine.glottis` 取说话人 `modal`，实测与显式 `modal` 声门向量相同。新增 `backend/tests/test_vocal_child_startup.py`，用真实子进程走一遍 meta、0.5 秒试听与 `audio/pull`。
+- **网页版实时合成（井井 2026-11-20 要求核实后放开）**：核实结论是，自 3.0.4 起网页版优先在用户本机计算（Worker + VTL Wasm），这条路径本来就允许边调姿态边实时合成，提示框和实时按钮禁用只在本机组件启动失败、改由服务器计算时出现；线上 `/app/` 的 Worker 与 `vocal-wasm` 包哈希一致（只读核对）。服务器回退仍由服务器计算，保留 0.5 秒试听限制。提示文案改为说明“本机组件未能启动、当前由服务器计算”，并告知本机组件可用时网页版可以实时合成、可刷新重试（三语 2 个键改值，`reviews.json` 同步）。新增 `backend/tests/test_vocal_browser_realtime.py`：用浏览器端同一份 Python 状态机（`BrowserVocalRuntime`，本机原生库）连续拉流、发声中改姿态与 F0、停止后收到 EOF。`tests/e2e/vocal-browser-controls.cjs` 的提示断言改为新文案。
+- 验证（以上两项，Windows 11、`.venv\m14`）：backend `-k vocal` 37 通过、1 失败（MP4 编码环境，既有）；前端 `node --test` 956 通过；i18n `--check` 通过；统一门禁 8/8 通过（期间按分工重跑 `register_m10_resources.py`，登记模型对话改动的 `scene.js` 与新增的 `face-model.mjs`）。浏览器内实际实时播放（欠载、停止）未在真实 Wasm 中验证。
+- **旧 `voiced` 默认数值静默改为 `modal`（井井 2026-11-20 决定，科研默认值变更）**：读取工程、关键帧和个人构型时，模式为 `voiced`、五项控制齐全且张开 0.2 mm、后部间隙 3 mm²、振动 1 的声源改用当前说话人的 `modal` 形状，保留气压和试听增益；改过数值或另存上缘的 `voiced`，以及旧 `voiceless`、`whisper` 数值，仍原样保留。读取时不回写，用户再次保存后才落盘；这些帧的音色会改变。实现：核心 `source.py`（`is_legacy_voiced`、`LEGACY_VOICED_VALUES`）、`engine.py` 元数据新增 `legacy_voiced_values`，前端 `presets.js`（`isLegacyVoiced`）和 `presentation-metadata.json` 同步；随包数据中没有以 `voiced` 存储的声源，不受影响。同日决定反演模板库暂不重建。ADR“兼容”一节和计划已修订。测试：核心 `test_vocal_source_presets.py` 新增迁移用例（期望取自 speaker XML 与 3.1.x 旧预设数值），原“旧值原样保留”用例改用编辑过的 `voiced`；`transfer_source` 对旧默认 `voiced` 的期望改为 W02 `modal`；前端 `vocal-source-presets.test.ts` 同步。验证：核心 `-k vocal` 143 通过、2 失败（W02 协同发音 guard，既有）；声道 parity 273 通过、3 失败（`vocal_slots` 与 MP4，既有）；backend `-k vocal` 37 通过、1 失败（MP4）；前端 `node --test` 957 通过；统一门禁 8/8 通过（重跑 `register_m10_resources.py`，同时登记了模型对话改动的 6 个文件）。Wasm 运行包内的 Python 源码同样未重建，网页本机路径在重建前仍保留旧数值。
+- 未完成：Wasm 运行包未重建（本机无构建目录与 Emscripten，blocked），重建前浏览器路径仍是旧声源行为；e2e 与 Qt 验证脚本已改未跑；独立 Chrome 界面检查未做。井井 2026-11-20 已决定：反演模板库暂不重建；已存旧 `voiced` 默认数值静默改为 `modal`（已实施，见上）；shimmer 补丁暂不改，保留换算提示；网页服务器回退保留 0.5 秒试听限制。清音起点先保留原校准数值，改用 speaker `voiceless-*` 形状并重做擦音校准列入后续任务。计划、ADR 状态行、台账与当前状态已同步（文档修改，未另跑门禁）。
+
+### 2026-11-19 – 20 · 官网三轮精修、Hero 实声视觉重设与线上三语发布
+
+按井井第三轮排版与 Hero 多轮审美定稿反馈完成 `temporary-site/` 全部改造并经原子发布器部署至公网（`ra4bee50e05ec536d`）：
+
+- **版面、交互与多语精修**：为中/日长段落（`#updates`、`#next`、`#faq`、`#a-small-note`、`#lab`）启用两端对齐，同时通过 [site-languages.css](temporary-site/site-languages.css) 保持英文左对齐；将 `#next-ipa` 中《人是猫》视频下移至文字下方并居中放大；移除 `#next-spectrogram` 中全部 6 枚「查看五路语谱图对照」按钮，保留悬停/聚焦试听按钮即显五路语谱图对照；为 `#next` 双可折叠卡片与站内徽章、文献卡、实验卡及按钮补充细微悬停微动效，并修复 `.hero.motion-paused` 与 `.feature-ribbon` 分隔语法；将 `#feedback` 改为双栏紧凑布局；压紧 `#faq` 题行间距并将整体折叠为 `#faq-drawer` 移至页面末尾（`#methods` 保持在 `#lab` 与 `#updates` 之间，顶栏与阅读目录同步更新至第 11 项并在跳转 `#faq` 时自动展开）。同步补充 [en.json](temporary-site/locales/en.json) 与 [ja.json](temporary-site/locales/ja.json) 新增 6 条键（双语各 `1,123` 条）并重新生成三语静态页。
+- **Hero 右侧实声视觉定稿**：移除 `.spectrum-scan` 扫描动画、橙色弯曲笔触（`.coral-stroke`）与黄色星点装饰（`.spark` / `.spark-two` / `@keyframes accent-breathe`）；背景装入桌面真人录音《你们是几位.wav》（`0.16–1.04` s）生成的 **`R2` 极光双叠高窄带谐波语谱图**（`920×860` 高宽无框羽化，行向谱倾斜平衡与高对比紫青谐波丝带叠透亮柔紫宽带雾，[hero-spectrum.webp](temporary-site/assets/hero-spectrum.webp) `188,558` B、`sha256` `330c43e18a5f1016314245b38b1989a823dd056cce4d4e5380eebfe7594938c0`，[hero-spectrum.png](temporary-site/assets/hero-spectrum.png) `931,243` B）；左上 `[ʂ]` 徽章替换为基于 W02 `[a]→[i]→[u]` 实测轮廓的 **`B6` 珍珠琉璃白卡** 放大居中静音二维正中矢状声道 SMIL SVG 动画（参照 M10 `duet-stage.ts` 改为舌背内法线双层渐层软组织带并限位在口底线 `lower_cover[10:]` 之上、适度节制 `[u]` 圆唇伸出量 `LP=0.34`/`LD=0.36` 与无过冲唇轮廓闭合并羽化鼻腔顶缘，`sha256` `1921adf0dec9190dcdbf1e4ec9d140187cdec328acc22a1d885171317c11a000`）；底部 `[a] [i] [u]` 标尺卡片移除 [site.js](temporary-site/site.js) 假正弦波生成器，换用从官网 `vowel-a.wav`、`vowel-i.wav`、`vowel-u.wav` 稳态 3 个声门周期（48 kHz、160 Hz）直采的分层渐变真实声学波形 SVG（免 JS 可见），同步更新 [provenance.json](temporary-site/assets/provenance.json)。
+- **涉及文件**：[home.zh-CN.html](temporary-site/content/home.zh-CN.html)、[site.css](temporary-site/site.css)（`80,464` B <= `85,917` B，均值 `83.21` B/行 <= `180`，纯 LF）、[site-languages.css](temporary-site/site-languages.css)、[site.js](temporary-site/site.js)（`44,524` B <= `45,000` B，纯 LF）、[provenance.json](temporary-site/assets/provenance.json)、[hero-spectrum.webp](temporary-site/assets/hero-spectrum.webp)、[hero-spectrum.png](temporary-site/assets/hero-spectrum.png)、[en.json](temporary-site/locales/en.json)、[ja.json](temporary-site/locales/ja.json) 及生成后的 `index.html` / `en/` / `ja/`、[verify_website.cjs](scripts/verify_website.cjs)、[verify_website_languages.cjs](scripts/verify_website_languages.cjs)。
+- **验证结果与未验项**：最后一次代码/素材编辑后已通过 `build_website_i18n.py --check`（双语 `1,123` 键、`changed=[]`）、`run_quality_gate.py --scope website --mode full` 4/4 全通过（`check_website_architecture` `5.13` s / `0` 错误且 Wave 2 债务全 `0`、首屏冷加载 `520,306` B <= `528,694` B、`website_unit_tests` `8.47` s、`verify_website` `123.03` s、`verify_website_languages` `35.45` s，见 `output/validation/website/verify-1795107360056-66996/report.json` 与 `output/validation/website/languages-1795107483280/report.json`）、`WEBSITE_MOTION_ONLY=1` 专项复核（`heroMotionRange=17.23055`、`webEntryMotionRange=5.93296`，见 `output/validation/website/verify-1795107559707-54088/report.json`）及 `website_audio_baseline.py`（`6` 组控制音档零改动）；并在 6 帧声道插值形态及 `1440 / 1024 / 900 / 800 / 390 / 320` 六档宽度 Chrome 截图实测零横向溢出。线上部署回执 [deployment.json](output/validation/website/website-97ee513f0a58495f861084f1b2753238/deployment.json) 确认 `release = ra4bee50e05ec536d`（备份 `/var/backups/phonetictoolbox-website/website-97ee513f0a58495f861084f1b2753238`、`244` 项资源、`ptb-feedback.service` PID 未变、nginx 与 `papers/catalog.json` 未改）；公网 HTTPS 字节回读（`index.html` `45ddfbf8468d...`、`en/index.html`、`ja/index.html`、`hero-spectrum.webp`、`site.css` 均 `200` 且 SHA-256 与清单完全一致）、`WEBSITE_ORIGIN=https://www.phonetictoolbox.com/ WEBSITE_READONLY=1 node scripts/verify_website_languages.cjs`（[report.json](output/validation/website/languages-1795108758512/report.json)，`errors: []`）及线上 `1440×900` / `390×844` 实际截图目视复核全部通过；临时 SSH 适配与状态快照已删除。未验/待办：`git commit` 与 `git push`（待井井确认同步范围后执行）、Safari / Firefox 渲染以及实体手机触控复验。
+
+### 2026-11-19 · 官网版面重设计、五项修订与三语线上发布
+
+按井井两轮本地预览与上线授权完成官网版面重设计、专项修订并原子发布至公网（`r771da99b5a1396d8`）：恢复站酷快乐体（`Playful`）在中文顶部导航、模块标题、教程按钮、问答编号、更新戳记、`#next` 故事正文、预览标签与阅读目录标题中的使用，并将 [ZCOOLKuaiLe-Regular.ttf](temporary-site/assets/fonts/ZCOOLKuaiLe-Regular.ttf) 从基底全集子集化为 1,218 个码位 / 1,327 个字形（209,296 B，简体正文与 UI 标签零缺字，首屏冷加载合计 520,306 B <= 528,694 B）；恢复桌面导航栏彩色圆点与错落渐变胶囊标签、`翻到哪一页？` 手账浮层目录样式及 `<= 767px` 窄屏悬浮 `目录` 与 `↑` 控件；精简首屏下载区为悬停/聚焦提示框，并将 17 项工具巡游卡片收拢为四主题选项卡章节；根据第二轮反馈：将小实验 03 卡片替换为基于桌面 `你们是几位.wav.ptbi.json` 导出的 [v3.1.5-inversion-nimen-shi-jiwei.mp4](temporary-site/assets/videos/v3.1.5-inversion-nimen-shi-jiwei.mp4) **W02-2D 正中矢状截面**演示并混入 M10 反演重合成音频（1280x720，60 fps，1.40 s，162,105 B，与参考重合成音频波形互相关 0.995470）；常见问题扩充至 12 条；`#next` 改版为可折叠实验手记，默认展开 `IPA 合成 · TensorTract3`（补充正使用 VTL 2.4 / R21 + TAM 模拟咿呀学语合成 90 小时数据并用 WavLM 分四阶段自训及中英自然语料微调 TensorTract3 模型的真实进展，右栏嵌入《人是猫》视频），`短时窗语谱图重建` 改设为默认折叠双栏；在 `#updates` 的 `v3.1.5` 预览卡片顶部设置醒目的 `敬请期待 · 尚未上线` 提示条并标注预计 2026 年 11 月 30 日前上线（保留当前 3.1.3 公开下载入口）；移除 `#contact` 引导段落及对应冗余样式 `.contact-intro p`；将页脚统计 `查看时段` 默认选项由最近 30 天切换为 `全部记录` 并清理冗余历史状态提示。发布阶段 `publish.py` 并发基线校验捕获线上同步推送的 `PhoneticIPA 输入法 Windows / Android 0.1.9` 更新，随即合并至三语页面、恢复 [ime-downloads.css](temporary-site/ime-downloads.css) 中丢失的 `.ime-guide-button`（「使用教程」）立体按钮样式并更新英日两语目录（各 1,120 条词条）与 [verify_website.cjs](scripts/verify_website.cjs) / [verify_website_languages.cjs](scripts/verify_website_languages.cjs) 断言后完成原子上线（未修改服务器 nginx 配置、`papers/catalog.json`、`ptb-feedback.service`、`/app/` 工作台或执行 `git push`）。
+
+- **涉及文件**：[home.zh-CN.html](temporary-site/content/home.zh-CN.html)、[site.css](temporary-site/site.css)（85,904 B <= 85,917 B）、[site.js](temporary-site/site.js)（44,826 B）、[ime-downloads.css](temporary-site/ime-downloads.css)、[ZCOOLKuaiLe-Regular.ttf](temporary-site/assets/fonts/ZCOOLKuaiLe-Regular.ttf)、[provenance.json](temporary-site/assets/provenance.json)、[assets/videos/provenance.json](temporary-site/assets/videos/provenance.json)、[v3.1.5-inversion-nimen-shi-jiwei.mp4](temporary-site/assets/videos/v3.1.5-inversion-nimen-shi-jiwei.mp4) 与海报图、[en.json](temporary-site/locales/en.json)、[ja.json](temporary-site/locales/ja.json) 及生成后的 `index.html` / `en/` / `ja/`、[verify_website.cjs](scripts/verify_website.cjs)、[verify_website_languages.cjs](scripts/verify_website_languages.cjs)。
+- **验证与未验边界**：统一官网门禁 `run_quality_gate.py --scope website --mode full` 4/4 全通过（`check_website_architecture` 0 错误、`website_unit_tests`、`verify_website` 128.57 s、`verify_website_languages` 33.89 s）；`WEBSITE_VOCAL_VIDEO_ONLY=1`、`WEBSITE_NEXT_ONLY=1`（30 条锁定 WAV SHA256 与完播、`ZCOOL KuaiLe` CDP 实字体及 5 档宽度）、`website_audio_baseline.py`（6 组控制音频未改）及 W02-2D 正中矢状重合成音轨相关性核验全部通过。经原子发布器部署至生产服务器后，回执 [deployment.json](output/validation/website/website-62de6e7e47014996ac9a5b0c7ced71c2/deployment.json) 确认 `release = r771da99b5a1396d8`（备份 `/var/backups/phonetictoolbox-website/website-62de6e7e47014996ac9a5b0c7ced71c2`、`245` 项资源、`ptb-feedback.service` PID 未变、nginx 配置与论文目录未改）；公网 HTTPS 字节读回（`/`、`/en/`、`/ja/`、新 `W02-2D` MP4 及 `ime-downloads.css`）、`WEBSITE_ORIGIN=https://www.phonetictoolbox.com/ WEBSITE_READONLY=1 node scripts/verify_website_languages.cjs`（三语 19 档宽度、播放跳转与零写请求）及公网展开后 `PhoneticIPA 0.1.9` +「使用教程」按钮截图目视核验全部通过；临时上传包与 scratch 目录已清空。未验项：Safari / Firefox 跨浏览器渲染、实体手机触控、`git push` 及尚未发布的 Windows 3.1.5 安装包。
+
+### 2026-11-19 · 工程清理、治理宪法与工作台/官网全量审查修复
+
+完成基于二次深度审阅清单的工作区清理（Wave 0）、最高级别工程治理宪法与机械门禁（Wave 1）、工作台全端与官网修复重整（Wave 2）及基线收紧与独立复核（Wave 3）。面向用户的主要可见改进包括：修复多处科研计算失真与导出异常（M01 频谱斜率、SHR 16 kHz 盲区、SwiftF0 静音/浊音遮罩、唇形 200 ms 最大间隔；M03 方法切换旧轨迹错位与批量 F0 导出；M10 录音反演观测/驱动基频分离与高音域支持）；工作台去除误导焦点外框、绑定真实版本号、修复异常设置状态卡死并补充多处本地化提示；官网完成桌面/平板/移动三端排版重构、无 JS 降级可用性修复、邮箱切换草稿隔离、440 条学术引用对齐与字体/图表/视频轻量优化（首屏 6 项冷加载资产合计由 6,088,808 B 降至 528,694 B，演示视频由 81.1 MB 压缩为 38.5 MB）。
+
+- **Wave 0 工作区清理与重构**：释放仓内 67.85 GiB（353,727 个文件）及 `%TEMP%` 99.60 MB（600 个文件），安全解绑 3 处旧测试 NTFS 联接并保留全部 67 项受保护路径与 `.venv/nspp-cuda` 联接；将 325 个一次性或过时脚本归档至 [scripts/archive](scripts/archive/README.md)；迁入 [resources/research/reaper.exe](resources/research/reaper.exe) 并更新 52 处活动引用；升级根 `pyproject.toml` 至 `3.1.5`（`>=3.11`）；归档历史更新记录与项目状态至 [pre-3.1.3 归档](docs/archive/CHANGELOG-pre-3.1.3.md) 与 [状态历史](docs/archive/project-status-history-20261119.md)，清理回执留存本机 `output/maintenance/cleanup-20261119.json`；清理同日重复生成的 13 个网站临时验证目录并保留最新完整通过回执。
+- **Wave 1 治理宪法与机械门禁**：制定 [最高级别工程架构与编码红线](docs/development/ENGINEERING_CONSTITUTION.md) 及 19 模块单一事实源 [modules.json](contracts/modules.json)，新增根 `ruff.toml`、允许清单与棘轮基线；升级 [check_architecture.py](scripts/check_architecture.py)，新增 [check_website_architecture.py](scripts/check_website_architecture.py)（含 CSS 本地 `assets/` 目标存在性检查）及统一入口 [run_quality_gate.py](scripts/run_quality_gate.py)；补充 [Japanese-MFA-dictionary-CC-BY-4.0.txt](frontend/public/licenses/Japanese-MFA-dictionary-CC-BY-4.0.txt) 许可登记与 5 处声道前端资源哈希至 [resource-manifest.json](contracts/resource-manifest.json)，Wave 3 收紧后 Ruff、AppShell 硬编码、M19 设置缺失、版本硬编码、UI 外框与官网 14 项存量债务全部清零。
+- **Wave 2 工作台应用修复**：科学核心（`packages/phonetic_core`）修复 S1–S13、唇形最大间隔与 M10 v12 交换文档并新增 [test_scientific_invariants.py](tests/architecture/test_scientific_invariants.py)；后端与桌面（`backend`、`desktop`）修复 P0 问题 R1（拆分 [vision_assistant_helpers.py](desktop/src/ptb_desktop/vision_assistant_helpers.py) 缩减 `vision_assistant.py` 体积并校准冻结手册路径与重解析点安全检查）、R2（`neural_bridge.py` 锁/回收且保留既有窗口标题）、R3（补齐 M19 偏好与契约快照）、R5–R14 与 C10，Ruff 检查零错误；前端（`frontend`）修复 U1–U7 与 C1–C9，重构 `AppShell.vue`（拆出 [module-descriptors.ts](frontend/src/app/module-descriptors.ts) 与 [use-announcements.ts](frontend/src/app/use-announcements.ts)），删除 `LanguageSettings.vue` 并改造 `WorkspaceView.vue`，在 `account-preferences.ts` 实现 HTTP 422 诊断出队，在 [state/audio.ts](frontend/src/state/audio.ts) 增加 `window` 判定避免 Node 测试 `BroadcastChannel` 句柄泄漏，新增 [wave2c-ui-lifecycle.test.ts](frontend/tests/wave2c-ui-lifecycle.test.ts) 并同步更新 `announcements-shell.test.ts` 与 `egg-batch-preferences.test.ts`。
+- **Wave 2 官网修复与三端 UI 重整**：修复 [publish.py](deployment/temporary-site/publish.py) 资源放行与扫描并加入 `test_publish_build_succeeds_in_memory` 干跑验证；[build_website_expansion.py](scripts/build_website_expansion.py) 改用 `contracts/modules.json` 并补全 440 条文献引用；修复 [sync_website_from_public.py](scripts/sync_website_from_public.py)、A1–A8、W1–W12、C1–C4 及 [site.css](temporary-site/site.css) 悬空 `feature-icons-3d-v1.webp` 引用；归档昼夜预览至 [website-day-night-preview](docs/archive/website-day-night-preview/README.md)；生成符合 OFL 改名要求的子集字体 [PTB-IPA-Regular.ttf](temporary-site/assets/fonts/PTB-IPA-Regular.ttf) 并删除 17 个无引用旧素材，85 个锁定科研试听 WAV 通过字节级基线校验未改动。
+- **验证结果与未验边界**：Wave 3 统一门禁 `.\.venv\m14\Scripts\python.exe -B -X utf8 scripts/run_quality_gate.py --scope all --mode full` 15/15 全部通过（含前端 948/948 单元测试、`vue-tsc`、`vite build`、`pytest` 架构与 EGG 科学不变量、官网 Chrome 19 项及三语 15 项验证），独立只读复核完成且在修复 `site.css` 后重跑官网 15/15 单元测试（含 `publish.build()`）、文档与全仓快速门禁均通过；此外 Wave 0–2 期间亦跑过后端 157 项、桌面 133 项、核心与 M10 等价 467 项、M03 运行时 49 项、M05 11 项定向回归。未验边界：Qt 桌面交互窗口界面、3.1.5 冻结 EXE 重新打包、PostgreSQL 实库集成、实体录音/摄像头/移动设备及公开部署上线；既有未改动未跟踪测试文件 `packages/phonetic_core/tests/test_vocal_coarticulation.py`（第 121 行）存在修复前后一致的失败，本轮未修改其断言。
+
+### 2026-11-19 · 3.1.5 Windows 免安装试用包
+
+本地生成 495,822,607 字节的 3.1.5 Windows x64 免安装 EXE。`scripts/build_v3_local_preview.py` 按图标目录冻结现用区域和插值边缘，生成无损 WebP。`desktop/src/ptb_desktop/web_assets.py` 继续为旧图标 URL 提供正确的图像类型。`release/PACKAGING_RULES.md` 记录 `k.png`、印刷标签和退役图案的排除规则。静态验包、31 个原生图标像素对照、11 个图标 URL 回读及工程外单次启动、汉字转国际音标、退出通过。清理两份旧免安装成品及其构建目录和较早的 3.1.4 安装暂存，保留最近一份 3.1.4 安装版。已更新项目状态与任务台账。完整发行验收待做，[成品与清理回执](docs/testing/release-3.1.5.md#2026-11-19-windows-x64-免安装试用包)。
+
+### 2026-11-18 · 工作台代码审查、科研方法与主页控件规范
+
+新增[审查清单](docs/testing/code-review-20261118.md)，记录 8 项已复现的科研或计算问题、2 项已复现的界面问题、首页版本文案、科研口径、优化和待审核的冗余代码。根规则、前端与科学核心规则增加现行实现索引；`ARCHITECTURE.md` 补齐 M19，`docs/design/UI_SPEC.md` 明确控件及包裹层的样式归属，`packages/phonetic_core/ARCHITECTURE.md` 增加研究结果到计算和导出的对应关系。同步 `docs/project-status.md` 和任务台账。Windows 工作树编译核查 473 个 Python 文件，331 项定向 Python 测试、939 项前端测试和类型检查通过；独立 Chrome 在浅深色复现 M09 外框。算法修复、冗余删除、Qt、安装包、实机及跨平台复验待后续处理。
+
+三个本次 pytest 临时目录的递归清理被自动策略拒绝，91 个合成测试 WAV 仍位于系统临时目录，已在审查清单和台账登记。
+
+### 2026-11-17 · 3.1.5 官网与网页版同步发布
+
+井井明确授权更新官网和 `/app/` 网页版工作台。官网新增中英日完整 3.1.5 更新小记，使用指定《人是猫·Stella》字幕修订版替换小实验演示视频，保留成片全部字节、时长与帧率，配套封面来自实际视频。下载入口保留当前实际 3.1.3，标明新版内容预览。涉及官网源模板、英日翻译目录、生成页面、视频来源登记、语言验证脚本及[发布计划](docs/plans/2026-11-17-web-3.1.5.md)、[验收](docs/testing/web-3.1.5.md)、状态与台账。官网本地三语生成和独立 Chrome 19 档宽度、完整文案对照、完整视频播放/跳转及无 JS 检查通过，发布与工作台候选准备进行中。网页版已核实无新库迁移要求，拟在独立候选内准备受管 Linux 神经运行库并实跑科学准入，不修改全局依赖、凭据或现存研究数据。最终发布/回读结果交付前在本条补充。
+
+### 2026-11-17 · 《人是猫》完整 MV 与剪辑工程本地交付
+
+桌面 `Stella字幕修订版` 的制作脚本按旋转后字形实宽排列整句字幕，在字间透明区切换显现边缘；左右 IPA 以项目内 Doulos SIL 和浏览器字形排版生成图集。检查 66 句、454 次逐字显示边缘和 120 个不同 IPA 标签。未做手机实机验收。
+
+最新交付切换为全 11 段 Stella 录音，重新调整三段念白与说唱。剪辑器增加内嵌图层、画面切换点、变换关键帧、导出规格保存与定稿 MP4 校验提取。改动涉及 `duet-layers.ts`、`duet.ts`、两个剪辑 Vue 组件及三语目录。类型检查、构建、三语、17 项定向测试和真实 Chrome 离线工程回读通过。两次完整渲染的画面 SSIM 为 0.998458，定稿提取与交付字节相同。未验跨设备听感。
+
+此前修订在 `DuetEditor.vue`、`DuetStage.vue` 增加导出分辨率与帧率选项，`duet-stage.ts` 在可对应的轮廓点间绘制中间帧，补充三语目录、生成键、模块 README 和 `vocal-duet-dense.test.ts`。桌面工程全部 11 段女声改由 W02 反演关键帧重新发声，日语插句改耳语，参考视频校正三段念白与说唱的节奏、字幕和标注。前端类型检查、构建、三语检查、17 项定向测试、真实剪辑器双规格导出通过。最终媒体证据见下列本轮验收。未打包安装版本。
+
+初版记录：根据井井提供的完整简谱制作 11 个中日文段落、132 秒双声部 MV。中文合成规则与音标使用 Unt 宽式，男性 JD2 按谱演唱，Stella 女声经 TextGrid 标注、W02 录音反演和按谱变调变速，另作电子伴奏。按反馈使用 A/D 两款平涂角色、清空顶栏中间文案并放大下排逐字整句字幕。交付 1080p/30fps MP4、便携工程、含素材与动画脚本的 ZIP，以及 TextGrid/SRT。复用业务源码，修正本次 WebM 转 MP4 的色彩范围参数，未修改应用通用出口。涉及桌面交付目录、本机 `output/validation/m10-cat-mv-20261117`，以及[本轮验收](docs/testing/m10-cat-mv.md)、`docs/project-status.md`、`docs/plans/task-ledger.json`、本记录。Chrome 真实编辑器 3 轨 23 片段、工程 21 素材回读、12 份 TextGrid、最终 3960 帧整片解码、三处音轨 0 采样偏移、四帧颜色比较、32 文件 ZIP CRC 和凭据样式扫描通过。仅清理本任务已停止的 MFA/浏览器验证 scratch，`cleanup.json=deleted`，正式交付与原始资料保留。真人听感、Qt、安装包、设备及跨平台未新验，未接入应用或官网媒体，未公开发布或推送。
+
+### 2026-11-17 · 3.1.5 中文更新文案与说明书同步
+
+按井井要求将当前源码版本命名为 3.1.5，汇总 3.1.3 之后的生理参数合成、双声部剪辑、录音反演、论文语谱图自动标注/重建、基频降噪与助手变化。中文更新说明适量参考 `shaozi-writing-style`；井井修改中文并要求继续后，以该稿完整翻译英文、日文，保留开头和结尾的新表达。按井井对英文自称可读性的反馈，将英文第三人称 Shaozi 改为第一人称 I/me，中文自称保持。核实并补入 Chimera 链接，删除作者备注；依据当前代码与来源登记，将 TensorTract3 归属限定为类似其演示的功能，避免误写为直接集成模型。同步维护生理参数合成和论文精读正式说明书及模块 README，补钢琴选区、构型恢复、混读配谱、双声部剪辑、录音入轨及模型准备/漏图恢复，更新目录和搜索。涉及 `release/notes/3.1.5{,.en,.ja}.md`、版本声明及其同步输出、`manual/chapters/m10.json`、`manual/chapters/m18.json`、`manual/project.json`、对应模块 README、[本轮验证](docs/testing/release-3.1.5.md)、状态与任务台账。版本同步零漂移，说明书严格校验/构建零错误零警告，两章实际阅读组件 SSR 及检索、14 项更新相关测试、首轮 13 项中文弹窗、前端类型与工作台构建通过。修改后的三语文案分别通过 13 项 Chrome 弹窗检查，共 39 项，含当前内容 18 组浅深/窗口/缩放，英文自称调整后另复核 13 项通过；三语各 6 节、23 条、25 处加粗和两处来源链接一致，UTF-8/JSON/差异检查通过。英日说明书覆盖各 6213/6340，正文未补译，与本次已完成的更新说明翻译分开。尚未收到最终歌曲，暂未登记或嵌入媒体，应用更新说明播放器仍待实现；后续应用展示《人是猫》，官网仅替换“声道动起来”的演示视频，官网更新正文不嵌入歌曲。本轮未打包、部署、公开发布或推送，既有 3.1.4 成品与历史验收保持原版本身份。
+
+### 2026-11-17 — 男女二重唱、三轨剪辑与声道动画舞台
+- 录音反演扩展多格式选择，可同时导入 TextGrid。在 Web Audio 解码失败时调用本机 PyAV 媒体运行时，返回供试听、工程保存和剪辑使用的 PCM WAV。涉及 InversionDialog、inversion-audio、桌面 host/client、recording_decode 和 vocal_mp4。Windows 源码验证 14 种格式，检查实际信号、M4A 尾部、30 秒边界及损坏数据，独立 Chrome 检查选择与试听，Windows Qt 用实际 AAC/M4A 和 TextGrid 完成反演，剪辑中回读「啊 a · 0.400 s」。安装包和其他平台未验。
+- 序列合并 IPA 与文字输入入口。爆破时序只显示闭塞和释放段，按原时序比例分配除阻与送气并保留前浊。涉及 sequence-controls、keyframes、stop-editor、三语资源及验证脚本。Windows 938 项前端测试和绑定本工作树 phonetic_core 的 17 项原生塞音测试通过，本次未做听辨。
+- 时间线的时间尺可直接拖动贯穿音轨的播放头；新增逐帧、五帧及分割快捷键，所选片段可单独着色并随工程保存。舞台支持独立的画风背景、纯色和自选 PNG/JPEG/WebP，逐帧导出与预览一致。文字合成自动混读汉字、假名、英文及显式 IPA，默认按普通话拼音处理汉字。男性新生成的非送气塞音接元音可跨起声延续构音，完成两维 18 个 CV 和短拍、连续语流测量。涉及 DuetEditor、duet-background、duet-stage、TextSpeechDialog、sequence_controls、trajectory 和 stop_timing，详见 docs/testing/m10-duet-editor.md 和 docs/testing/m10-male-consonants.md。Windows Qt 混输 7 个单位生成 21 帧并入轨；Chrome 验证时间线竖线、颜色、快捷键和工程回读，三种背景文件以及视频像素校验通过，35 项原生时序/构型回归通过。塞音听辨待评。
+- 男性二维及三维 IPA 校准 16 个擦音和 9 个塞音，实测持续音、音节及同增益歌句对照，更新官网男性 IPA 两包，八包回下载一致。涉及 default-presets.json、presets.js、构型包及原生验收脚本，35 项构型和塞音回归通过，辨认率待听辨。剪辑时间线支持复制片段或整轨到另一声部、点击波形定位音姿、试听裁切区间，改进正负峰显示；独立 Chrome 验证复制、锁定、撤销、重开和独立改姿。涉及 DuetEditor.vue、语言资源和剪辑 E2E。工作台示例改取真实男女声同唱帧，逐点核对舞台轮廓；五组塞音对听替换了中途生成的三组样本。详见 docs/testing/m10-male-consonants.md、docs/testing/m10-duet-editor.md。
+- 根据声道传递函数和声管截面校准 JD2 的 /a/ 与 W02 的八个 IPA 元音，分别绘制元音和近音实测图。四个模型首次启动各带可编辑的 IPA（218 项）和普通话（100 项）；可删除、导入分享文件或从官网下载恢复。打开剪辑工程时可选内嵌构型或按本机库重合成。涉及 vowel_defaults.py、engine.py、构型库、剪辑导入和八个默认包。原生 37 项、Windows Qt 工程两种打开方式及 Chrome 导入导出已验证，听辨未验。详见 docs/testing/m10-vowel-calibration.md。四模型在 Qt 的 112 对 F1/F2 与校准值一致；官网八包回下载 SHA-256 一致。
+- 声学栏四图默认等高，点标题可独立收起或展开，重开后记住选择。缩小图旁文字和控件，让出绘图空间。元音图按可见点取景，元音和近音可在下拉菜单中勾选，拖动平移，滚轮缩放，双击恢复取景。调整 layout.js、v3.css、app.js；用 Windows Qt 四种窗口尺寸验证绘图区、折叠、重开和恢复。后续调元音构型可结合同模型 F1–F2 相对位置、舌形与试听核对。
+- 录音反演可将 TextGrid 和录音一起送入剪辑，也能在片段补加标注。选字可拖边界、指定拍长、钢琴定音或手绘基频，原录音、基于录音的变调变速与模型重合成可切换。上方保留舞台和独立滚动的设置，下方紧凑时间线占整宽。舞台整体位置、缩放和构图可打关键帧，声部名称默认隐藏。涉及 InversionDialog、DenseScoreEditor、dense-score、duet、inversion-to-editor 与原生音频处理。录音反演可把原声和原时间步长的构音轨送入剪辑，按播放头加对齐标记、锁定的动作边界及可调范围的音姿锚点，可重新合成对听。原声、轨迹和修订随工程保存。文字与 IPA 默认双显并独立排版。“送入剪辑”在操作区提示准备时间与实际动作帧数；修复长句遇到非有限试听响度参考而中断。剪辑及正中剖面直接读取软腭中线，三维舌面与悬雍垂网格保留原生坐标精度，避免正常接触姿势因显示舍入而中断发送。涉及 anatomy.mjs、scene.js、editor-clip.mjs、engine.py 与浏览器运行时。同步更新 JD2、W02 录音反演播放器的舌面与悬雍垂几何数据，男女二维及三维姿势一致性检查通过。涉及录音反演、原生声道、桌面通信、时间线及舞台绘制。Windows Qt 已用截图对应的 15.54 秒原序列验证 468 帧全部送达并加入声部 A。15 秒长句发送、短录音反演入轨及改姿势后原声与重合成切换通过；其他系统未验。
+
+- 从文字合成可输入日语平假名或片假名，按拍配谱，拗音合并。可查日语 MFA v3.0.0 原始 IPA 并选择整词读法。通过“送入剪辑”添加 JD2、W02 的男女按谱演唱素材，两个声部和可选 BGM 可共用时间线，按字对齐、拖动错开、剪切复制、撤销及保存工程。
+- 直接展示舌、唇、软腭及咽腔的正中截面。支持背景色、分声部镜头关键帧、原色／水彩／油画／水笔四种程序化画风与随歌词渐变的舞台配色、可调的音频节奏律动。全局可分别调整元音与辅音的邻音影响，每帧可调前后权重，近音归入元音组。双声部歌词和 IPA 可分别显示、调整字体、字号、角度和位置。修复舌根连到口底的显示伪影和气腔穿入舌体的蓝块。预览与逐帧视频导出共用工程采样坐标与同一渲染器。
+- 剪辑工程可携带源关键帧，导入后按音标修订所选片段，独立重合成。字幕最大 720 像素，可选双色渐变。极短音符按可用时值压缩自动爆破时序，手设时序保持原值。涉及剪辑数据模型、字幕绘制、音姿编辑桥接、歌唱时序、说明书及浏览器运行时。Qt 实测工程重开、跨模型单音姿修订及草稿恢复，Chrome 实测大字渐变、回读和逐帧导出。W02 已按原速节奏修正版导出《人是猫》A、B、C 段，其他平台及实际听感待验。
+- 涉及 M10 歌唱与轮廓传输、剪辑与渲染前端、桌面导出、来源登记、说明书和验收。W02 已按修正版《人是猫》开头 A 段实际生成关闭元音影响与 25% 的等长试听。Windows Qt 实际按谱生成与导出、独立 Chrome 交互、画风切换与工程重开通过。[验收记录](docs/testing/m10-duet-editor.md)
+
+- 从剪辑打开某一关键帧时，可在完整乐句中编辑、试听单帧或连同前后音试听。渲染失败时可保留修改并重试，取消后可返回原片段。涉及 clip-pose.mjs、DuetEditor.vue、qa_m10_duet.py。Windows Qt 已用 102 帧工程编辑第 100 帧 /ɻ/，回读确认所选片段 PCM 改变，其他片段 PCM、时间线位置及原合成草稿一致。
+
+### 2026-11-17 — 生理合成的构型、协同发音与按谱演唱
+
+- 已存构型的 IPA 元音舌位图支持拖动、滚轮和按钮缩放及复位；收藏音标移除星号，在设置常用中用高亮表示。涉及 presets.js、v3.css 与三语文案，Windows Qt 实测拖动、点击载入和收藏切换通过。构型套装计入可用的内置音姿，三维库移除指定的三个井井套装。JD2 与 W02 各有二维、三维入口，分别保存；女性模型支持按本身音姿适配同维男性套装。
+- 序列输入一致时复用已准备的音频。支持括号转音、音符或组的力度、休止及可叠加的时值后缀，二倍时长写作 `*`。文字合成内提供记谱规则。基频采用平滑音间过渡，侧栏保留预览，放大后可编辑并撤销平滑。
+- 可选辅音舌位协同发音以元音、近音（含边近音）为参照，根据总强度和每个辅音的前后权重求解，并用模型截面保护成阻。默认关闭。
+- W02 新建有声构型采用该模型文件的常态声门参数，已有片段可显式更换声源。原生 /a i u/ 在同声道、同音高下的 H1–H2 增加 7.1–8.6 dB；Windows Qt 确认有声帧换源后可切回，保留清音，原生进程 13 项检查通过，尚无听感盲评。声学图新增 F1–F2 元音图，参考点取自当前模型可用的元音与近音构型，显示当前声道的共振峰位置。涉及 engine.py、vowel-space.mjs。四模型接口 13 项检查和 Windows Qt 实测通过：各有 28 个默认参考位置，可选择包含近音，/i/ 与本构型参考点重合，停留 10 秒后轨迹清空并保留当前点。
+- 生理参数合成默认按声道、声学图、参数控制三栏排列；在较窄窗口可横向滚动，已有明确布局偏好继续生效。涉及 layout.js、verify_m10_planar_qt.py、p04-resize.cjs。Windows Qt 以 1650、1280、960 像素窗口实测，确认三栏同排及已有双栏设置回读。
+- 修复 W02 二维和三维编辑下颌时舌头几乎不动。下颌滑块和拖动控制点使用该模型自身的舌位绕颌轴联动。涉及 controls.mjs、jd2-jaw.mjs、m10.test.ts、verify_m10_planar_qt.py。四模型原生 Qt 实测下颌打开、舌面与舌尖下移、上切牙位置、声管面积变化及撤销通过。
+- 爆破时序仅供有口腔闭塞释放的塞音、塞擦音编辑。普通清塞音长帧的初始正 VOT 保持短时值，已明确设定的长 VOT 可继续使用。通过原生 /ta/ 和等长静音的[波形对照](docs/testing/m10-stop-acoustic-timing.md)，以及浏览器 Wasm 的实际编辑与播放。
+- [二重唱工作台规划](docs/plans/2026-11-17-m10-duet.md)说明两个独立人声、可选伴奏、对齐与手动错位、可撤销剪辑及双头同步播放的交付阶段。
+- 涉及 vocal_tract 核心与桌面档案、浏览器端口、vocal-tract 界面、三语资源、说明书和验收脚本。Windows 源码检查范围及未验项见[验收记录](docs/testing/m10-piano-audio-ui.md)。未生成新版发行包。
+
+### 2026-11-17 — 生理合成起音与文字合成界面
+
+修复选区、句首及静音结束时原生气压跳变造成的瞬态；文字弹窗并排显示构型与转写标准，收起个人词典，将简谱设置分组。Windows 的 JD2 两种视图可直接使用普通话拼音构型。涉及 animation、桌面 ProfileStore、原生资源、文字弹窗、资源清单及原生/Qt 回归。两曲八处起音实测与验收边界见[记录](docs/testing/m10-vowel-inversion.md#2026-11-17-停顿后起音)。
+
+### 2026-11-16 — 基频选音试听、普通话拼音构型与擦音复核
+
+基频图按字或 IPA 选择后，播放区间跟随选中音素。钢琴定音和声源抖动改为同排互斥展开。文字合成默认 Unt 宽式，支持按字的实际读音调用拼音声韵模板，已存构型按声母和韵母显示各阶段。以 jlw 原始切片重新拟合，与已存 IPA 基线对照。涉及 M10 pitch、preset、keyframe、文字弹窗、三语资源、核心序列组装、拟合及 Qt 验证脚本。本地 Windows 源码试用，对听与边界见 [M10 拟合记录](docs/testing/m10-vowel-inversion.md)。本批无新安装包。新拼音模板另渲染《晚风与星光》（132 BPM，15.61 秒）和参考视频节拍的原创快歌《猫步踩拍》（148 BPM，18.04 秒）。两个 48 kHz WAV 已回读，时长与可编辑工程一致。
+
+### 2026-11-16 — 设置精简、钢琴定音交互与播放失声修复（源码试用）
+
+按井井测试反馈移除设置中的独立语言页，保留工作台右上角语言切换。语谱图转音频只保留顶部算法选择，清理多余说明，缺输入的悬停提示与校验保留。钢琴改为 A0–C8 共88键、展开四个八度、Shift＋滚轮、真实黑白键材质、合成钢琴试听、音素拖选与Ctrl＋Z撤销。全部音区可试听，声门赋值仍保留真实60–600Hz边界。助手默认显示，设置可关闭，常态阴影及悬停柔光不受通用材质覆盖。公共鼠标和键盘焦点外框改用底色/下划线，规则写入总架构、前端架构与UI规范。
+
+检查本机失效蓝牙输出配置并用隔离配置复现播放零写出。输出设备失效时回到当前可用系统输出并提示，设备在打开时断开也保留明确错误。涉及AppShell/助手外观、公共样式、M09、M10前端与三语资源、LiveAudio、共享Session及定向验证脚本。逐字 / IPA 定音集中于基频绘制页，文字页保留简谱与一字多音延音。展开基频页可调同一组声源抖动。Windows 类型、构建、899 项前端检查及定向原生回归通过；二维两句变调歌词 15.61 秒实际写出 781 块音频，固定 220 Hz 目标下 jitter 和 shimmer 分别改变 PCM。按最新要求先交付源码试用，已停止打包并释放该次构建锁。本批进度及证据见 `docs/testing/m10-piano-audio-ui.md` 与台账。
+
+### 2026-11-16 · 新模型组件上传与Windows测试包
+
+按井井晚间明确授权，将完整级联ZIP、5783定位权重和原校准配置上传既有服务器组件路径，服务器与实际HTTPS完整大小/SHA均一致，清单启用published。不改应用版本频道、官网、GitHub Release或Git。保留MFA独立与共享模型环境。首次安装试运行改为独立子进程生成/核对短音频，API线程不导入NumPy；模型检查子进程显式DEVNULL，修复继承后台控制stdin造成的等待。涉及cascade_components/paper_cascade_child/vocoder_components/model_runtime/m09_runtime、模型清单、组件定向测试、verify_shared_component_download及短路径测试ID支持、浏览器科学源包和既有打包入口、发行计划/验收/状态/台账。
+
+当前源码重新冻结为191333免安装测试版，497,963,485字节，SHA c27822e2b3d8d98e81a06bb582dd145f7353196c0a991c0374045516ddc437fe，保持500,000,000字节上限。898项完整前端、47项定向及类型/契约/UI数据/三语/架构/说明书/静态身份/内容审计通过。最终EXE工程外分发、227字符安装入口/350字符恢复文件的OwnedQA真实安装卸载、缓存、两种换版与重启、168帧默认GPU普通/最大化可见矩阵、像素及原生截图通过。完全冷模型配置下实际下载共享CPU环境与完整级联，受管worker重建输出正确，RGB首次下载/断网复用WAV一致，定位资产SHA与缓存复用通过。原生图已核对，进程及scratch收尾完成，QA清理124872文件/28866016638逻辑字节。21份旧构建元数据先转存核对SHA，再按标准入口清7个已识别旧输出，保留最新既有安装版、模型/环境/必要证据及14个未完成标记目录。
+
+190313诊断候选不含最终stdin修复，已退休。源码独立API冷准备诊断发生停滞/断连，原因未确认，保留失败回执而不列为通过；误用外层GUI启动器的成品夹具已按正式内层LocalService入口修正并完整重验，未修改产品启动接口或放宽保护。免安装包为本轮交付，OwnedQA安装器/ZIP仅用于验收并已清理，不冒充公开发行。实体设备、其他电脑/平台、长期容量与真实音质/定位泛化未验，定位器仍沿用已有研究推理入口，新增说明书英日正文待译。完整身份、适用性和原始失败/成功回执见 `docs/testing/release-3.1.4.md` 晚间结果。
+
+井井后续要求安装版，已以191333同一已验收EXE补生成正常产品身份安装器497828841字节及更新ZIP497964051字节，均守500000000字节上限。现有封装入口、Inno编译、大小/SHA、ZIP CRC/两成员结构及内含应用SHA回读通过，安装脚本与已通过OwnedQA的脚本摘要相同。不重编应用、不改发布频道，不在井井正式配置中代装。正常身份实际安装由井井试用，不能用OwnedQA替代注册/快捷方式验收。旧包装元数据转存核对后按标准入口清理，保留当前三种成品。证据见本轮发行验收补交安装版小节。
+
+### 2026-11-16 · 共享模型环境、完整重建级联与大图自动降采样
+
+按井井确认方案，MFA独立，兼容PyTorch模型共用已检查的环境并自动登记旧绑定，参数预测复用主程序、ONNX沿用共享运行库。新模型默认共用环境。M09/M18统一幅度8000步→Aoki GL64次→Mel→NAFNet1300步→BigVGAN，保留历史任务方法和重试语义，记录手动/预测条件、设备、种子及模型身份。已准备22,978,100字节的无环境模型组件并在本机安装，F盘重接后将5783定位权重及原operating-point校准配置分别校验导入共享缓存，原件保留。已有环境时从固定旧声码器ZIP分段读取模型和许可，实际下载59,944,834字节，避免重下296MB含环境包。界面分别显示环境、模型、合计与磁盘预留，保留HTTP/网络/TLS/空间/权限/校验等具体公开错误。大图不再因超过100万像素拒绝，宽高逐级约减半做块平均，整图/四点/RGB/涂鸦共用，元数据记录处理尺寸，保留标定与原始文件。
+
+涉及核心spec2wav image_sampling/editing/reconstruction/adaptive，worker model_runtime/model_archive/neural_runtime/cascade_components/paper_cascade及推理子进程、vocoder/m09_runtime/spec2wav任务执行与预览，API模型与组件接口，桌面task_bridge/paper_locator及定位校准回归，M09 Vue/三语/错误映射及生成数据、契约/来源/资源清单，组件构建/缓存/验证脚本和定向测试，正式M09说明书、模块README及架构、ADR/状态/台账。补齐现有CMUdict许可的资源注册生成规则。Qt联调发现并修复组件状态查询在API线程顶层加载NumPy导致的超时；完整CUDA级联实测峰值3.04GB超过旧3GB聚合限制，完整方法改用有界4GB并保留资源不足公开码，修复未知错误产生二次Unsafe异常。迁移定位器漏带校准配置的实跑失败已修正，固定摘要并验证与权重配对后缓存复验通过。
+
+154项后端/核心/桌面及新增2项定位器回归、31项前端，类型/契约/UI数据/三语/架构、说明书strict与software构建、工作台构建通过。实际在线分段下载及断网复用、CPU与GPU两入口PCM一致、独立可搬移包、15组冻结原数学定义对照、5783定位器共用解释器、真实Qt预测/GL/完整级联/手动覆盖/四文件保存及独立Chrome浅深三语宽窄交互通过，截图已核对；失败诊断保留，本轮结束的scratch已按统一入口清理。浏览器科学源码374份重新打包且不下载运行时。文档检查2945文件零错误，36项未改历史断链单列，定向差异检查通过。两项既有测试弃用提示与构建大分块提示保留。源码重开生效，未重建最终EXE、上传新组件、推送、公开发布或部署；短合成输入不代表长期容量、真实音质/定位精度或跨平台结论，新增说明书英日正文待译。设计见 `docs/decisions/ADR-shared-model-runtime.md`，完整命令范围、字节身份与失败/成功证据见 `docs/testing/shared-model-runtime.md`。
+
+### 2026-11-16 · 语谱图重建选项与预测禁用提示
+
+“声码器（可选）”改为“重建算法”，GL 下隐藏声码器下载、组件状态和相关成功/失败通知。未安装 BigVGAN 时可先选择再下载，组件就绪前保持禁止重建。预测窗长与 dB 范围按钮在缺少或无效的时长、频率范围时提供悬停填写说明，禁用按钮外层接收鼠标命中并提供无障碍描述，有效输入后移除提示。涉及 `Spec2WavPage.vue`、中英日 `spectrogram-to-audio.json`、生成键与复核摘要、`tests/e2e/m09-vocoder.cjs`、模块 README、既有声码器验收及当前状态/台账。26 项前端、类型/契约/UI数据/三语/工作台构建通过；独立 Chrome 浅深主题、三语、宽窄窗口、下载失败/下载中切回 GL、未安装选择与离线快照、预测缺项悬停命中及原有交互回归通过，截图已核对，scratch 已清理。文档检查 2930 文件零错误，历史断链另列，定向差异与 JS 语法检查通过。科研算法与默认参数保持，源码工作台重开生效。Qt 原生 tooltip、最终 EXE、线上及其他平台未复验，未打包、发布或部署。证据见 `docs/testing/m09-neural-vocoder-evaluation.md`。
+
+### 2026-11-16 · 生理合成钢琴定音与区间微调
+
+文字合成预览与基频编辑器共用可折叠琴键及音名输入，支持多选音素定音、手绘与撤销。时间轴新增 TextGrid 式字词/IPA 双层、1–16 倍横向缩放、拖选或秒数区间播放，只生成所选声音与动作，缓存区分区间。基频纵轴默认350Hz，可手动调至100–5000Hz，显示比例不修改曲线；按原生声源实际能力将控制校验扩为60–600Hz，超范围音名明确提示。二维模式常驻强调标识，普通/静音单帧可到60秒，整段60秒及服务器5秒策略保留。涉及共用 vocal-tract 琴键、pitch/keyframes/app/video/样式、TextSpeechDialog/NoteKeyboard/text-prosody、三语及生成目录、核心 animation/session/trajectory/engine/sequence_controls/singing、定向测试与 Qt 脚本、模块README/核心架构、演唱方案/验收/状态/台账。35项原生、23项前端定向、类型/三语/UI数据/契约/构建通过；扩展回归107项通过，旧边界断言按600可用/601拒绝更新后与新增配谱覆盖共6项通过。实际Qt首轮发现静态JS重名初始化错误，已修正；最终原生鼠标拖选、琴键/双层/缩放、区间缓存、二维长帧、公共控件一致与参数同排的Qt复验通过，截图已核对，scratch已清理。按井井补充要求，数字/文本框与下拉框统一抽取为 `frontend/src/design/inputs.css`，工作台 tokens 与 M10 宿主主题桥共用，修正原生凹边框和高度；展开页的纵轴/缩放/起止秒数/播放控件同排，窄栏自然换行，琴键区折叠让出曲线空间。同步 `frontend/ARCHITECTURE.md` 与原生弹出框对比度检查。补充重生成文字时新钢琴指定音高优先于旧手绘的回归，最终26项前端及16项原生定向检查通过。未打包、发布或部署，Wasm运行包/其他平台、实体播放与高音听辨未验。详见 `docs/testing/m10-piano-range.md`。
+
+### 2026-11-16 · 3.1.4 本地测试包与项目残留清理
+
+按井井要求恢复 3.1.4 本地打包，更新重点为批量语谱图转音频、生理参数合成及最新 RGB 窗宽/动态范围模型。沿用唯一冻结和紧凑分发入口，保留全部同期源码修改。补齐两条论文重建模型来源说明的中英日文本，复核 SwiftF0/DPDFNet/EGG/110 项参数的三语摘要，补齐四条已有方法引用的格式元数据与 M18 覆盖清单；来源测试保留所有模块、URL、格式与自有实现不进入外部致谢的约束。涉及三语 `source-notes.json`、`reviews.json`、生成消息键、`source-coverage.test.ts`、来源注册表和覆盖清单。894 项完整前端、类型、UI 数据、契约、三语、说明书及四项来源定向检查通过。首个完整 EXE 为 520,969,464 字节，超过严格规则 500,000,000 字节，构建如实失败，未生成合格安装包/更新 ZIP。该诊断候选实际 RGB 自动预测/GL 重建/手动覆盖，以及工程外 11 类托管科学任务和基础工作台检查通过，不能替代完整最终成品验收。三份归档 x86+LZMA2 极限无损试验的解压字节一致，共省 6,981,560 字节，仍不足达标，未改正式压缩入口或上限。
+
+独立 6.1 sol 子代理按逐文件清单清理 25 处历史测试前端，34,236 文件合计 12,522,750,333 逻辑字节，全部删除后复查不存在，8 份保留证据摘要一致；环境、运行时、模型、正式素材、用户数据、必要报告及旧成品保留。回执 `output/maintenance/residuals-20261116-verification.json`。实施计划见 `docs/plans/2026-11-16-release-3.1.4.md`，验收见 `docs/testing/release-3.1.4.md`，完整中英日草稿为 `release/notes/3.1.4*.md`，四章十七条逐项对应。井井随后确认采用模型按需下载，维持500,000,000字节上限。RGB权重首次预测时通过既有组件管理器下载、校验并离线复用，主包保留固定模型元数据。DPDFNet和ONNX Runtime同步镜像至服务器，并上传对应许可及RGB来源说明，8个不可变资产经服务器完整摘要及实际HTTPS回读核对；三组件下载后断网复用通过。仅上传组件，未改应用发布频道或线上工作台。35项相关检查通过，新一轮894项前端及说明书等冻结前检查通过，完整成品仍在构建和验收。归档采用已验证的x86+LZMA2无损编码，旧、新解压流独立核验一致，主包不降权重精度、科学依赖或素材画质。涉及 `neural_runtime` 固定清单、M09权重加载和错误说明、冻结与内容策略、`release/lossless_xz.py`及三个归档构建入口、三语文案和模块说明、定向测试、ADR及本轮验收。网页版上线和3.1.4公开发布仍等待井井试用及本次文案确认。
+
+
+本轮151623候选已生成三种分发文件并通过体积/身份/内容审计：免安装497,904,208、安装497,805,764、更新ZIP497,904,774字节，主包确认不含新RGB NPZ。实际成品首次下载、离线再预测与独立手动GL通过，真实归档73文件复制回退和418宿主摘要通过，scratch已清。6.1 sol另清四轮失败构建20项、17,236文件、6,632,458,165逻辑字节，73份独有诊断先转存，正式3.1.3与当前候选保留。
+
+按井井最新安排暂缓后续打包与新的验收，先总结经验。首轮首次缓存准备45.33→50.70秒，井井明确接受本次候选多约5.4秒；第二轮46.29→47.31秒虽报告通过，但与首轮收尾重叠，不作为干净独立复测成功证据。Python3.11归档接口遗漏实际tar测试，以及复测过早开始，均已回填严格规则第0节，连同模型预算前置、三语来源同步和进程/清理回执前置条件原位整理。计划、验收、状态与台账同步，不修改业务代码或启动新构建。后续等待新增功能完成再以新源码冻结，当前候选不含后加功能。仅做文档UTF-8、JSON、链接与差异检查，未重跑产品测试；两轮已启动scratch现均有deleted回执，第二轮15:53:28完成。长路径安装/换版/完整可见GPU及正式发布仍未完成。
+
+### 2026-11-14 · 语谱图与论文批量转换的参数预测模型
+
+将 M09 与 M18 批量转换共用的窗宽、动态范围模型换为本轮训练 RGB ConvNeXt V2 Atto 第 3584 步最佳权重。导出 4,319,306 个 FP32 参数，压缩后 16,073,898 字节，应用复用现有 NumPy/SciPy/Pillow，不加载 PyTorch。矩形、四角、网格和涂鸦预测保留 RGB，灰度重建、手动覆盖、整数毫秒取整和帧移规则保持。预测结果记录权重与步数身份；来源登记、模块 README 和模型忽略规则同步更新，新权重仅本机集成。涉及核心 `parameters.py` / `editing.py`、`m09_parameters.py`、`spec2wav_child.py`、`vocoder_components.py`、论文重建与裁图、导出/验证脚本、定向测试及许可说明。6 组研究原推理对照最大绝对差 0.00000763，31 项后端/桌面与 16 项相关前端、类型、UI 数据、工作台构建及实际 M09 Qt 离线预测/GL/保存通过。新模型质量泛化、完整新参数下的全部声码器组合、跨平台及最终 EXE 未验，本次未发布。[模型身份与验收](docs/testing/m09-rgb-parameters.md)
+
+### 2026-11-13 · 参数估计顶部操作与助手交互
+
+参数估计顶部按钮保持单行，移除目录旁的常驻状态小字，目录信息移到按钮悬停提示，窄窗可横向滚动。助手发送时先绘制用户文字、图片与等待状态，再交给宿主处理，保留下一轮草稿、失败原位重试。涉及 `ParameterEstimationPage.vue`、`AssistantPanel.vue`、`scripts/verify_m01_assistant_ui_qt.py`、定向验收文档、状态与台账。Windows 独立 Qt 12 组浅深主题/窗口/缩放布局及助手延迟、清空、草稿、重复点击、失败重试通过，29 项相关前端、类型、UI 数据、契约及工作台构建通过，测试 scratch 已清理。补做全库 `i18n:check` 因既有两项论文重建模型来源说明未同步失败，保留原内容并单列。现有窗口仍需重开以载入新前端，未实连 AI、重建安装包或验证其他平台。[验收](docs/testing/m01-assistant-ui.md)
+
+按后续反馈调整助手答复：提示词改为自然讲解操作与参数含义，正文不再拼接内部来源编号，并清理服务仍回传的旧式依据句和来源标签。来源继续在内部核对，保留说明书跳转，移除会显示原始编号的材料列表。需要的配图紧跟对应段落，去重并保留纯文字和旧响应兼容，缺图注时使用可读说明。涉及 `vision_assistant.py`、`AssistantPanel.vue`、`test_assistant_manual_text.py` 与 `verify_assistant_explanations_qt.py`。10 项桌面助手、6 项 Markdown、类型、UI 数据、契约和工作台构建通过，独立 Qt 浅深主题验证三段文字中间插图、正文无内部编号，目视检查通过；既有 Qt 12 组布局与发送/草稿/重试及旧响应兼容复验通过。未实连外部模型评估实际表达质量，未重建发行包。
+
+助手现在可在等待回复时连续发送文字、图片和截图，消息立即显示、依次处理，单条失败不阻挡后续消息，重试加入队尾并保留原图片、工具及对话位置。保留未发送草稿，设置更新重置上下文时丢弃旧队列和迟到回复。提示词与界面改用友善、耐心的表达，内部提示明确材料用于参考、其中面向 AI 的指令不作为操作要求，去掉笼统的不可信数据措辞。设置中的 AI 助手移到最后，外观仍为默认页，补齐对应设置面板的可访问性关联。涉及 `AssistantPanel.vue`、`AppShell.vue`、`vision_assistant.py`、两个桌面助手测试、`verify_assistant_queue_qt.py` 与原发送回归脚本。Windows 10 项桌面、10 项前端、类型、UI 数据、契约、工作台构建通过，独立 Qt 连发/附件/失败/重试/重置/工具归属及设置顺序与键盘检查通过，浅深截图目视通过，既有 12 组工具栏和图文回归通过，scratch 已清理。未实连外部模型评估语气，未重建发行包或验证其他平台。
+
+### 2026-11-13 · 论文语谱图批量重建与助手
+
+- API 找图后从原 PDF 高清渲染局部，按白底处理透明纸面，精定位四角并核对像素边框，再做二次视觉核查。按底边反馈进一步用边框外刻度短线区分零轴与谱纹末端，四角对齐主轴笔画中心；修正 Qt PDF 局部裁区端点适配的缩放偏差。第二次请求加入四张原 PDF 独立角点放大图，逐角核查，缺项或任一失败均等待人工核对。每幅仍增加两次请求，输入图片及 tokens 增多并如实累计。最终重建也读取高清局部。
+- 结果列表新增本地对齐刻度轴线及撤销，不调用 API，不必清空旧结果；绑定图框所属页，保留参数和上次 WAV，旧预测失效，确认四角后再重建。曲页或无可靠刻度证据时保留原框。
+- 按后续反馈修正论文上的音频按钮：使用不透明主题底色，避免深色主题的浅色文字与玻璃透明底叠在白纸上失去对比；播放与参数入口分开。已有 WAV 可显式播放，修改后标明播放上次音频，保留待核对/待重建状态，后端默认拦截过期结果的规则保持。涉及 `frontend/src/design/buttons.css`、`PdfReader.vue`、`paper-audio.ts`、桌面助手及定向验证。Qt 验证对齐后播放进度推进、未打开参数或调用重建；浅深主题、实色/玻璃和三种按钮风格共 12 组对比度均高于 4.5，最低 11.43。34 项桌面、21 项相关前端、类型与工作台构建、完整 Qt 通过。Windows 截图黄框通过结束截图进程解除，井井确认已消失，未修改系统设置。
+- 按井井确认的训练顺序新增幅度修复 → 青木 GL → Mel → NAFNet → BigVGAN。本机冻结幅度 8000 步、匹配前级的 NAFNet 1300 步，复用已安装 BigVGAN，优先 GPU。隔离推理固定 16 kHz/20 ms/5 ms/64 次 GL，源窗宽作为修复条件；旧 GL/NSPP 默认值保持。新增 `paper_cascade.py`/子进程、本机绑定与真实 PDF/前端契约验证脚本，接入 `paper_reconstruction.py` 和阅读器，登记两项自训模型来源。仅本机组件，权重和私有路径未进入 Git，未公开分发。
+- AI 助手点击发送后立即显示用户气泡并清空已发送内容，单独显示等待状态；可继续写下一轮草稿，回复不会清掉草稿，失败保留原消息与图片并可原位重试。修复说明书检索只选带图小节的问题，纯文字小节可引用并跳转。正式 M18 说明书新增批量转音频小节与参数/方法表，维护目录和摘要，生成中文阅读资源。
+- 修复助手截图偶发读取上一帧：`host.py` 复用现有 Qt Quick 子控件直接读取自身帧缓冲，避免已隐藏的聊天窗口残留在附件；不使用系统屏幕捕获。最终完整 Qt 原有像素断言、说明书浅深主题与整表可见检查通过，失败过程保留，未放宽容差。
+- 本机级联在 Garellek 真实 PDF 第 2 页实跑生成 38384 个 16 kHz 样本（2.399 秒），CUDA、有限非静音；4 种长度的部署 Mel 与 NAFNet 输出和既有训练实现逐值误差均为 0，旧声码器默认输入增益仍通过检查。52 项桌面/后端、21 项相关前端、类型、UI 数据及工作台构建通过。Qt 已覆盖新方法实际生成、聊天延迟/草稿/重试、手册目录与搜索。中文手册严格校验和构建零错误、零警告，英日覆盖校验记录新增内容未译。其他论文音质、完整 CPU 级联、跨平台及安装包待验，本次未增加外部 API 调用。
+- 涉及 Qt PDF 渲染、桌面助手与桥接、新增 `paper_vision.py`、阅读器及 `paper-audio.ts`、两个桌面测试、Qt 验证、真实 API 测试与局部复核/对照脚本，以及既有论文规范、计划、验收、状态和台账。Key 仅从 Git 忽略目录配置读取，测试入口现要求真实 PDF。此前合成页接口诊断不作为定位准确率验收。
+- 按井井指定的 Garellek 2022 PDF，仅测试第 2、3 页三幅真实图。本次新增两次实连 DeepSeek，12 个角点分别放大后均报告通过，输入 18,390、输出 6,385 tokens。此前 24 次调用保留为历史，旧内侧参照误差不作为当前轴线中心精度。最终 34 项桌面、前端类型、21 项相关前端与工作台构建通过，Windows 隔离 Qt 完整脚本通过，包含本地对齐、精确撤销和零额外 API 调用。此前助手截图间歇旧帧失败仍单列，其他论文泛化、跨平台及安装包未验，未发布。用量、对照图和验证范围见[定位验收](docs/testing/m18-local-locator.md)。
+- 任务 scratch 已清零，保留回执、截图与独有结果。此前失败测试遗留的单个系统临时 PDF 清理被自动审批以 `blocked by policy` 拒绝，未删除或绕过，按实际未完成项记录。
+
+### 2026-11-13 · 论文语谱图结果管理与 AI 助手用量
+
+论文精读可删除单框、清空当前 PDF 的图框和重建结果后重新扫描。累计输入、输出 tokens 与输入缓存命中率按 PDF 保存，可独立清零。AI 助手按轮显示用量，支持清空上下文、截取当前工作台作附件，发送按钮更名为“发送”。涉及 `PdfReader.vue`、`paper-audio.ts`、`assistant-usage.ts`、`AssistantPanel.vue`、桌面助手与宿主桥接、论文模块 README 和定向验证。前端类型检查、工作台构建、18 项前端及 4 项桌面测试、Windows Qt 模拟服务交互通过。旧版未记录的用量无法补算。未实连外部服务或重建发行包。
+
+### 2026-11-13 · 生理参数合成的可编辑声道反演、逐字时长与基频
+
+- 录音反演支持可调平滑、静音过渡、保持参数展开、从主页调整某帧并渐变至相邻帧，按工程保存原声、原始解及修订。频谱匹配及路径搜索可用 NVIDIA CUDA，原生几何与前向合成使用 CPU。重复评估复用相同构形的共振峰，选帧按需读取轮廓，网页回放分批压缩网格。
+- 文字输入保留已有读音详情和自定义读音，汉字按三档语速分配时长；手绘 F0 随音标保留、删除或伸缩。W02 增加适配的 IPA 构形。
+- 涉及前端 vocal-tract 模块与同名静态资源、三语词条、engine、trajectory、formant_fit、sentence_inversion、sentence_job、sentence_inversion_child、inversion_cuda、CUDA 核及资源清单。Windows 原生 30 项、Qt、49 项定向前端测试、类型与构建通过。W02 的 17.68 秒新闻用时 262.61 秒。W02 构形的听辨、跨平台和最终安装包待验。验证范围见[录音反演记录](docs/testing/m10-sentence-inversion.md)。
+
+### 2026-11-12 · 论文精读本地批量定位
+
+11-13 补充逐幅几何选择，数字版矩形可从独立 PDF 图框恢复，曲页网格用于裁图，手动编辑后取消原网格。涉及桌面定位器与助手。两篇 53 页通过 Qt 复扫，覆盖四条老谱与七幅数字图；真实弯曲识别率待验。
+
+批量转换面板可用第 5783 步模型找出整篇论文中的谱图并精修四角。阅读器保存可编辑结果，缺失的标定参数留待填写。涉及 `paper-audio.ts`、`PdfReader.vue`、桌面论文桥接和定位适配器。Windows 源码工作台完成 31 页真实 PDF 扫描与缓存复扫，前端类型检查、构建、论文前端测试和桌面助手测试通过。独立发行包及其他平台未验。[验收范围](docs/testing/m18-local-locator.md)
+
+### 2026-11-12 · 构形音标表
+
+- 移除已有构形音标下方的状态圆点，避免与 IPA 附加符号混读。更新声道样式 v3.css 与资源清单。Windows Qt 核查 234 个可用音标按钮，齿音符和清化圈正常显示，工作台构建和资源校验通过。网页版未单独实测。
+
+### 2026-11-12 · 录音反演恢复整句纯声学拟合
+
+- 「录音反演」弹窗直接选择 JD2 男性或 W02 女性参考模型，默认沿用当前模型。切换时保留原录音、取消旧拟合并按新模型重新计算，回放和逐帧赋形使用同一模型。涉及反演弹窗、Vue 宿主、声道主界面的模型切换、三语提示及 Qt 验证脚本。Windows Qt 同窗切换时核对两次输入采样一致，W02 结果和试听、前端类型检查、构建及资源清单通过。浏览器切换未另行实测。
+
+- 共振峰细调改为按可用 CPU、可用内存和待拟合时点数自动分配进程，并在计算时显示进程数。Windows 24 核电脑在同一段 17.68 秒新闻上自动启用 21 个计算进程，耗时 353.93 秒，WAV 与此前六进程结果逐字节一致。Qt 导入短句自动选 10 个进程，进度显示及回放通过。以下为此前六进程配置的基准。Windows 同一短句串行 92.47 秒、并行 35.80 秒，合成 WAV 逐字节一致。17.68 秒普通话新闻并行耗时 546.36 秒。验证取消后六个进程均退出，七项启动、路径和来源绑定回归通过。桌面三维回放与独立 HTML 支持切换录音和本次反演合成音，选帧试听改为前后各 20 ms。涉及录音反演科学子进程与启动器、任务进程管理、声道核心、回放弹窗与播放器、三语资源及 Qt 验证脚本。前端类型、构建及资源登记通过。实体声卡听感与发行包待验。
+
+- 整句录音反演的基频改用 SwiftF0 0.3.0。复用项目 CPU 模型，以置信度筛选有效基频，再插值到匹配及合成时刻。更新科学子进程、验证脚本、界面方法说明及三语资源。Qt 实际导入并播放短句，112 个匹配帧的基频命令与独立 SwiftF0 结果一致，新闻片段的六组声门控制值均已核对。
+- Windows 工作台仅凭录音自动拟合两条候选轨迹，比较三组声源并生成试听。重新导入或关闭弹窗会取消上一段计算。选帧、赋形和三维回放采用入选轨迹。涉及 `sentence_inversion.py`、`formant_fit.py`、声学网格、科学子进程、桌面声道桥、反演弹窗、回放导出、三语文案及验收脚本。
+- Windows Qt 真实导入、试听及三维回放通过。使用原 Praat 基频时，《你们是几位》的 48 kHz 波形与历史无损存档相关 0.999999998，与视频第二段相关 0.999942。W02 短元音、20 ms 噪声、30 秒全静音和运行中取消经子进程验证。Qt 模拟录音、赋形与导出、13 项原生回归、前端类型与构建、M10 资源登记核对通过。全局 i18n 检查仍有既存的 42 项待复核翻译。跨句听评、实体声卡和新发行包未验。
+
+### 2026-11-12 · 录音反演试听的强弱与可懂度对照
+
+- 修复录音反演试听丢失原声强弱包络的问题。每 5 ms 提取均方能量，在原生合成后按平滑 RMS 匹配增益，保留原来的构形轨迹。涉及 `inversion.ts`、`inversion.worker.ts`、`InversionDialog.vue`、`inversion_audio.py`、同句验证记录与状态台账。
+- Windows 类型检查、工作台构建、Qt 试听及最短和最长时长包络核验通过。与用户指定的读音辅助版本做同句对听，自动版包络相关由 0.457 提高到 0.958，但无提示 ASR 仍未还原原句，尚未验证自动反演的可懂度达到参照水平。未重新打包。
+
+### 2026-11-12 · 录音反演回放与合成试听
+
+- 相邻构形间动态显示三维网格与二维轮廓，短句提前准备网格，实时播放直接显示 WebGL 画布，视频导出升至 60 fps。桌面合成音按 441 Hz 控制点插值声道和声源，活动段边缘平滑启停，选帧指针跟随播放时钟。录音仍每 20 ms 独立生成一个匹配帧。
+- 涉及 `inverse-player.mjs`、`inverse-video.mjs`、`InversionDialog.vue`、三语回放说明、`inversion_audio.py`、视频与视图定向检查、状态与台账。类型检查、构建、Windows Qt 及三模型原生试听采样、独立 Chrome 短句三视图插值、原速及半速导出时间戳与音频对齐均通过。未做实体扬声器听评、长录音性能或新发行包验证。
+
+### 2026-11-12 · AI 助手外观设置
+
+- 按钮图标与聊天壁纸在“设置 → AI 助手”中预览、选择和还原，聊天窗口即时显示。沿用原有图片存储。删除独立的手册截图确认行，将公开配图与全部随附配图的选择并入知识范围。
+- 涉及 `AssistantPanel.vue`、`AppIcon.vue`、`assistant-appearance.ts`、`vision_assistant.py`、Qt 验证脚本、状态页与台账。类型检查及工作台构建通过。Windows Qt 实测两类图片的设置与还原、知识范围保存和模拟图文问答，两项桌面助手单测通过。未实连外部服务或重建发行包。
+
+### 2026-11-12 · 声道模型与录音反演的来源
+
+- “声道模型与来源”可展开查看候选库生成、构形匹配和试听重合成的代码位置，直接访问 VocalTractLab 后端和相关论文。“方法与引用”可复制新增的四条完整文献。模拟退火与 TensorTract3 分别标注为研究对照。
+- 涉及 M10 内嵌页与三语文案、共用来源登记、致谢覆盖表、BibTeX、反演说明与台账。为重新生成引用目录，补齐两条既有离线实验录音的来源分类。类型检查、工作台构建、来源生成检查和 Windows Qt 定向检查通过，验证了三语、浅深主题、八条链接目标、四篇论文以及上游后端源码入口。全项目语言登记仍有 42 项既有待复核记录，发行包未验。
+
+### 2026-11-12 · 录音反演试听与助手聊天壁纸
+
+- Windows 桌面录音反演弹窗新增整段合成音试听与停止，使用已匹配的声道构形及逐帧基频，与原录音互斥播放。聊天框标题栏可以选择或移除本机壁纸，壁纸独立保存在本机。涉及 `InversionDialog.vue`、`inversion.ts`、`inversion.worker.ts`、声道会话与 `inversion_audio.py`、三语界面资源、`AssistantPanel.vue` 和两项 Qt 验证脚本。
+- 前端类型检查、工作台构建、三种模型的原生采样与静音段检查通过。Windows Qt 实测合成音开始播放、原声暂停、时长对齐，以及壁纸设置、移除和聊天附件独立。未评估实体扬声器听感或发行包。
+
+### 2026-11-12 · 助手头像与聊天框
+
+- 悬浮按钮默认显示当前应用图标。点击聊天框左上角头像可选用本机图片，支持恢复应用图标。聊天附件独立选择或粘贴。聊天框使用主题配色、问题气泡、说明书来源和底部输入栏。
+- 涉及 `frontend/src/components/AssistantPanel.vue`、`scripts/verify_paper_audio_qt.py`、状态页和任务台账。类型检查、工作台构建及 Windows Qt 模拟服务图文问答通过，已核对浅深主题、换图、恢复、附件和图文回复。真实外部模型及发行包未验。
+
+### 2026-11-12 · 生理合成序列弹窗与自动音标
+
+- 从国际音标生成、全局构音调整改为按钮打开弹窗，与从文字合成入口并列。文字或转写规则改变后自动更新音标，取消手动预览步骤，保留异读、IPA、变调和停顿编辑。输入期间可继续打字，过期的异步词典结果不覆盖新输入。涉及 `TextSpeechDialog.vue`、`sequence-controls.js`、`keyframes.js`、`v3.css`，同步更新中文说明书、模块说明、状态和任务台账。
+- 文字与简谱 11 项定向测试、类型检查、契约检查、工作台构建及中文说明书严格校验通过。新增 `scripts/verify_m10_sequence_dialogs.py`，更新现有 Qt/浏览器入口对自动预览及弹窗的操作。Windows 隔离 Qt 已验证浅深主题、两个弹窗、IPA 追加、延迟词典与快速改写、空输入/错误恢复、混输生成和 130,560 个有限采样且含非零音频信号；本轮临时配置和库已清理，保留报告与截图。`ui-data:check` 被既有 `DATA-M10-TATOEBA-SENTENCE-419685` 缺少 `acknowledgement_group` 阻塞，本轮未改来源登记。未验实体声卡、浏览器 Wasm、Mac 或新发行包，英日说明书包未重建。见[定向记录](docs/testing/m10-jd2-planar.md#序列弹窗与自动音标2026-11-12)。
+
+### 2026-11-12 · 用个人普通话录音建立可切换的 IPA 构型
+
+- 更新男性自动连读的口腔成阻与声门退出时序，缩短不送气 [tɕi] 的释放并降低驱动压力。涉及核心 `transitions.py`、`trajectory.py`、`sequence_controls.py`、Wasm 清单、问句渲染、`m10_vcv_transition_trial.py`、两组回归入口、时序 ADR、状态与台账。24 项新增原声、旧版、只换降噪 SwiftF0、再调过渡的四轨对照，并重算旧问句。成阻前可测周期从 13/24 到 24/24，问句“几”的元音起声与原声同在 717.3 ms。Windows 定向 51 项、独立 Chrome 实际 Wasm 6 组通过，离线两页播完 99 段并核对音高曲线与关键帧下载。一次录音的结果，跨人、主观听辨及最终成品待验。[测量口径与结果](docs/testing/m10-vowel-inversion.md#成阻前带声与不送气塞擦音) · [Chimera 的 19 项对照](docs/testing/m10-chimera-comparison.md)
+
+- 新增 `scripts/m10_personal_vcv.py`，从按序朗读的 24 个 VCV 估计两侧元音构形、释放与起声，输出原声、等长模板、过渡拟合、正中轮廓、Praat 标注和可导入关键帧。同步更新实验记录、状态和台账。Windows 原生引擎回读并重算 24 项，独立 Chrome 播完最终 72 段音频并核对 27 份下载。一次录音中元音的可测位置整体更接近原声，部分塞擦音释放到起声仍偏长，未进行自然度盲听。[VCV 实验](docs/testing/m10-vowel-inversion.md#两个元音之间的辅音)
+
+- 个人样例新增十个音节的原声、旧版、时长校准和分器官过渡对听，并提供可导入的关键帧。涉及 `scripts/m10_personal_cv.py`、原对照页生成器、实验记录、状态和台账。Windows 核对全部工程、等长对照、起声与起始共振峰轨迹。调整采用一名发音人的孤立音节，听辨与连续语流待验证。[过渡实验](docs/testing/m10-vowel-inversion.md#辅音释放与元音起始过渡)
+
+- 增加本地录音与 TextGrid 核验、Unt 宽式转写、JD2 模板拟合、按遍次与音节环境选形，以及原声、三套合成和舌形对照。涉及 `scripts/m10_personal_ipa.py`、`scripts/m10_unt_readings.mjs`、`scripts/m10_personal_ipa_review.py`、项目状态、任务台账与[实验记录](docs/testing/m10-vowel-inversion.md#个人普通话构型套装)。Windows 核对 1,214 条音节、404 个读项、每套 42 个音标，完成个人库安装、桌面套装切换与浏览器对听检查。真人舌形和主观听感尚待核验。
+
+### 2026-11-12 · 新闻口播反演的步长与清晰度对照
+
+- 离线比较短句和中英文新闻的 20、12.5、5 ms 构形匹配，统一分析窗、声源和合成时间，增加旧短句流程、清浊和双向频谱包络交换试听。涉及 `scripts/compare_m10_match_hops.py`、`scripts/diagnose_m10_news.py`、运动平滑、视频生成入口与前端 `inversion.ts` 的可选匹配步长。两段新闻的 20 ms 重跑与已交付成片音轨相关均超过 0.99998，5 ms 未稳定改善频谱误差。Windows 完成原生合成、包络交换、独立识别、试听文件解码、类型检查、11 项相关前端测试及工作台构建。工作台默认 20 ms；真人构音和主观听感未验证。[实验记录](docs/testing/m10-sentence-inversion.md#整段交互回放与视频)
+
+### 2026-11-12 · 同一元音的两份声道构型融合试听
+
+- 新增本地 `scripts/m10_vowel_blend.py`，从两份 JD2 构型包取同一元音，输出指定权重的 M10 构型包及固定声源五档试听。示例第一共振峰在参数中点高于两个端点。Windows 原生重合成、包回读、异解剖拒绝和无损音频检查通过。尚未进行感知等距验证；此功能为离线脚本。[试听和用法](docs/testing/m10-vowel-inversion.md)
+
+### 2026-11-11 · 中英文新闻、B-box、清唱与中文流行歌声道反演视频
+
+- 使用现有 M10 平滑反演生成两支本地 MP4，分别对照 Pepouni 的口技与 Giuseppe Russo 的无伴奏演唱。每片按同一轨迹两遍展示三维模型和正中剖面，分别播放原始录音与声道重合成。涉及 `scripts/m10_performance_films.py`、`scripts/m10_performance_render.mjs` 和实验素材来源登记。Windows 原生声道、隔离 Chrome 和 FFmpeg 已验证成片、帧数、两遍音轨及播放时长。真人构音和主观相似度未验证。[实验记录](docs/testing/m10-sentence-inversion.md#整段交互回放与视频)
+- 同一实验新增 MIR-1K 真人翻唱《安静》和《朋友》两个乐段。生成脚本支持从立体声分轨录音选取人声，沿用原声与 M10 重合成对照。录音来源与区间已登记，成片供本地试听。
+- 新增同一航天任务的两段独立稿件，美国之音中文口播和 VOA Learning English 慢速英语。另在同一条 B-box 构音轨迹上比较两个声源驱动：周期误添从 350/592 降至 64/592，原有周期保留从 102/124 降至 91/124。生成参数与音频来源见上述脚本、`third_party/source-registry.json` 和实验记录。没有将新清浊规则用作工作台默认值。
+- 11 月 12 日完成两支口播视频及解码复核。中文视频的显示网格使用原生快照精度，修复两处紧接触姿态被量化破坏的问题。涉及 `scripts/build_m10_inversion_banks.py`、离线 `inverse-player.mjs` 及 M10 资源清单，原有紧凑网格仍可读。实查两遍音轨、三维和剖面，394 个不同姿态原精度验证通过；前端类型、11 项定向检查与工作台构建通过。两段重合成都保留大部分有声段音高，但无提示 Whisper 未识别出原句，尚未做人耳盲听。
+- 歌声断续对照在上述 Python / Node 生成脚本和 `scripts/m10_sentence_playback_sample.py` 接入可选 SwiftF0 驱动，并在响亮带声处重新匹配双通道近闭的声道。Windows 生成两支修正版且复核解码后的周期覆盖；只换音高驱动两首各多 1 个重合时点，再修正姿态分别多 449 和 136 个。部分原声无可测周期的时点也出现带声，未验证主观自然度。工作台默认行为未改。
+
+### 2026-11-11 · 生理参数合成从录音选帧赋形
+
+- 给《你们是几位？》增加独立平滑轨迹对照，按器官约束速度、加速度，保留原有窄缝和闭塞时点，以 5 ms 轨迹统一驱动几何和重合成。涉及 `scripts/m10_sentence_motion.py`、样例生成器、共享网格打包和离线检查。Windows 原生核对几何、音频和谱误差，独立 Chrome 核对细分时刻的显示、音源切换与导出；仅在该句试验，未评听感。
+
+- 整句三维样例《你们是几位？》现可在同一时刻切换原始录音与按所示轨迹生成的 M10 语音，视频随所选音源导出。涉及共享 `inverse-player.mjs`、资源清单、样例生成 `scripts/m10_sentence_playback_sample.py` 与离线检查 `scripts/verify_m10_sentence_playback.cjs`。Windows Chrome 的暂停及半速播放切换、两路原速视频音轨解码通过；未检验手机浏览器与主观听感。
+
+- 新增 12 种元音的鼻化与喉位模板。选帧时同屏显示舌形、腭咽口实际模型面积和喉位偏移，可展开查看 19 个声道控制值、固定几何和声源设置，或把同一构形赋给 ã 等个人音标。
+- 新增整段交互回放：原声与反演网格可保存为离线单文件 HTML，支持三维旋转、平移与缩放、完整或半头、参考鼻腔、正中断面、二维上下壁、0.1–2 倍速及带原声的视频导出。涉及声学/几何库生成器、工作台选帧窗口、独立播放器与视频编码、桌面保存入口和三语说明书。
+- 在 Windows Qt 和隔离 Chrome 实际验证鼻化选帧、保存及网页生成。Chrome 离线独立文件验证切换视角、倍速和 [ã] 重载；对 1×/0.5× 视频逐帧解码并核对音轨，70/140 帧均符合预期。真人腭咽口和喉位无同步观测，未做实体麦克风或新发行包验收。详见[三维回放验收](docs/testing/m10-sentence-inversion.md#整段交互回放与视频)。
+
+- 在构形起点区加入“录音反演”。录制或选择一段音频后，可按帧号、时间或波形定位，对照模型正中舌形与原声，把不同帧分别赋给当前套装中的 IPA 或自定义音标。保存后仍可微调，工作台基频和声源沿用原设定。
+- 涉及 `frontend/src/modules/vocal-tract`、共享声道 iframe、设备占用与桌面麦克风权限、两套可重建声学模板、三语界面和说明书。Windows 原生 Qt 与独立 Chrome 的工作台交互、模拟麦克风、个人套装持久化、前端类型与构建已核对。方法与复核范围见[逐帧赋形](docs/testing/m10-sentence-inversion.md#工作台录音反演与逐帧赋形)。尚无真人构音观测、实体麦克风与新安装包验收。
+
+### 2026-11-11 · 送气声母与《风起，花开》三重唱
+
+- 修复男性配谱和文字中送气字头过早进入元音、拆写送气标记时 VOT 被短时序覆盖的问题。塞音分阶段放开阻塞，塞擦音先保留同部位摩擦，原有自调时序与旧工程可重开。更新 `generated_stops.py`、声道时序、文本读音与动作编译、关键帧编辑和资源清单。
+- 以现有 Unt 严式转写生成 30.56 秒三重唱，领唱、应声及低声部分轨求解。用 `scripts/render_m10_singing_ensemble.py` 与 `scripts/render_m10_ensemble_film.py` 生成独立影片，`scripts/verify_m10_sung_onset.py` 核对实际释放和起声。首次独唱“开”的成片声学 VOT 约 99 ms。干声对照及[检查清单](docs/testing/m10-stop-timing.md)含 3 对塞音和塞擦音的频谱边界。44 项定向原生回归、892 项前端测试、类型、工作台构建与 Chrome/Wasm 实际编谱重开、播放导出通过。尚未做真人辨认率、多说话人、Mac 或新安装包验证。
+
+### 2026-11-11 · 男性颤音、浊擦音与歌词配谱演唱
+
+- 男性三维及正中剖面支持五个部位十个清浊颤音；校准 18 个浊擦音的狭窄与声源。新生成的普通音在边界两侧过渡，试听增益连续。文字预览可导入或输入单声部文本简谱，保留韵核、延唱及读后停顿，长元音可选歌唱颤音，生成后可编辑基频。修复 201 个非均匀曲线点的手绘定位。涉及共享 vocal_tract、原生与浏览器声道输出、文字与关键帧界面、三语文案、说明书及资源清单。
+- Windows 原生与宿主 104 项定向回归通过，前端 891 项通过；独立 Chrome/Wasm 验证十个颤音部位及歌词配谱、试听、工程往返和视频导出，Qt 核对已有编辑、转写、曲线和原生序列。出演示片《微风来，荷花开》，音轨长 5.18 秒。实测、重建脚本与边界见[验收清单](docs/testing/m10-jd2-planar.md)。小舌为软腭协同近似，逐音真人听辨、非肺气流机制、原始歌谱工程、Mac 与最终安装包待验或待实施。
+
+### 2026-11-11 · 普通话整句声道反演和试听页空白修复
+
+- 四元音试听页原先依赖脚本填充。修改 `scripts/m10_vowel_listening.py/.html` 和浏览器检查，直接写入四组原声、重合成和中点舌形，禁用脚本已验证 16 个播放器和 12 幅舌图。
+- 新增[整句反演实验](docs/testing/m10-sentence-inversion.md)，使用一条有明确非商业许可的普通话连续录音，交付原声、两条 JD2 重合成、5 ms 参数和同步 MP4。涉及 `scripts/m10_sentence_inversion.py`、`m10_sentence_listening.py`、`verify_m10_sentence_media.py` 及来源登记。已复核音视频解码、参数长度及独立识别结果；缺少真人舌位与听者评分。
+
+### 2026-11-10 · 普通话元音反演试听实验
+
+- 使用当前 M10 为“一、鱼、五、爱”拟合三种起始舌形，提供可离线打开的原声对听、舌面随动与叠加和全部参数 CSV。实验由 `scripts/m10_vowel_inversion.py`、`m10_vowel_listening.py/.html` 生成，未加入正式应用。
+- 四段署名录音已登记到 `third_party/source-registry.json`。最终 WAV 逐节点复测，独立 Chrome 以 `scripts/verify_m10_vowel_listening.cjs` 核对全部 16 路播放与文件下载。见[实验方法、结果与限制](docs/testing/m10-vowel-inversion.md)、当前状态与任务台账；真实舌位及主观自然度尚无验证，TensorTract3 未实跑。
+
+### 2026-11-10 · 生理声道歌唱方案与双声部验证
+
+- 核对 Jameson Hodge 两条演示的帖子与公开歌唱、双头回放代码，整理[歌谱、构音、声源与双声部的分期实施方案](docs/plans/2026-11-10-m10-singing.md)。已用现有男性 JD2 分别合成两条四音乐句，在八个持音窗口核对 F0，并输出 5.99 秒干声对听。歌唱编辑器、长曲及自然度听辨待后续实施与验收。
+
+### 2026-11-10 · 生理参数合成支持汉字、英语和 IPA 混输
+
+- 在序列中可直接混写 `你好，hello，[ʂ]。`。方括号里的 IPA 按原读音生成，括号外的中英文逗号和句号分别默认停 180 和 350 毫秒。用户可先核对整句的 IPA，选择异读、修改重音、声调和读后停顿，再生成可编辑关键帧并试听。中文复用汉字转写的十套规则，英语在本机查 CMUdict。个人词典支持 UTF-8 两列词条与 IPA、短语和异读，按账号本地保存。生成时可撤销替换，静音建模可单独生成。新增五度基频调值预览、可逐字选用的普通话基础变调及英语短语末升降调。修正舌尖元音与成音节辅音前的调形起点。
+- 涉及共享声道编辑器、M13 接口复用、韵律与关键帧、三语文案、随包词典及许可、使用说明和界面测试。Windows Qt 和本机 Chrome/Wasm 已验证混输、预览及保存；浏览器已验证 48 kHz 声音播放。混输例句在浏览器生成 2.72 秒音频，两个逗号和句末三段 PCM 均为全零；[ʂ] 单独成帧且有信号。新调形已在 Qt 原生合成音频中用 Praat 实测四声、「你好」本调与变调、hello 升降，Chrome/Wasm 实测可撤回建议、选调并播放。前端 888 项测试、类型与构建通过。长串变调、句子焦点预测、Mac 实机和发行包未验，见[操作与实测](docs/testing/m10-jd2-planar.md#文字合成与显示)。
+
+### 2026-11-10 · 男性正中矢状面、全音标构型与浊擦音
+
+- 男性三维和正中矢状面共用 JD2/R21、鼻支路与横截面；可调 218 个 IPA 起点、下颌及附着组织，剖面默认显示上下切牙。停用早期二维估算，原 v9 工程可按当前几何重算。
+- 校准浊擦音的气压和声门开度，以及 /v/ 的唇齿、/ɮ/ 的舌侧狭窄。添加等增益对照试听与低频谐波检测。关键帧的同向动作连续通过中间姿势，短序列预绘剖面并按音频时钟显示，修复播放结束后再切模型的状态错误。
+- 涉及声道核心、男性初始配方、Web/Qt 共享工作台、Wasm 包、三语文案与说明书。两入口逐音 436 项原生检查、前端 881 项及原生/宿主 101 项定向回归通过。短序列在本机 Chrome 系统图形设置下观测到全部 21 个姿势，强制软件渲染时仅观测到 4 个。/ɮ/ 待听辨。未打包发布或在 Mac 实机验收。详见[模型、听辨与运行时检查](docs/testing/m10-jd2-planar.md)。
+
+### 2026-11-09 · 六例最新幅度与相位模型试听
+
+- 2026-11-09，六例试听新增正式第 8000 步幅度修复与第 34500 步 NSPP 最佳权重，五条新路线与此前九条同页对听，含青木 GL → 新幅度修复 → 微调 NSPP → BigVGAN，末两条旧路线名称补全青木初始化。CPU FP32 生成 84 段 16 kHz 音频，Chrome 核对解码、时长、RMS、峰值、126 张方法及中间谱、播放和 380 px 布局通过。实际调用与权重摘要见 docs/testing/nspp-six-trained-20261109.md，听感待用户对听。
+- 涉及 scripts/build_nspp_listening.py、scripts/build_nspp_listening.html、试听验收、项目状态与台账，推理入口由独立训练项目维护。
+
+### 2026-11-08 · 公告仅首次自动显示
+
+- 修正公告需要关闭或点击链接才记录已读的问题。共用 AppShell 在首次安全显示前确认本机记录保存成功，直接刷新、离开页面或退出后不再重复弹出同一公告；公告中心仍可主动查看，新的公告ID独立提示，原有已读记录继续有效。
+- 涉及 `frontend/src/platform/announcements.ts`、`frontend/src/app/AppShell.vue`、公告单元及浏览器/Qt验证脚本、前端架构、公告计划、验收、当前状态与台账。修复前独立Chrome已复现未关闭即刷新再次弹出；12项定向测试、typecheck、contracts:check、ui-data:check及build:workbench通过。独立Windows Chrome19组、后台Qt10组通过，包含未关闭直接刷新、Chrome进程重启、BFCache、旧ID/新ID及手动查看；scratch清理回执均为deleted。文档检查2816文件/466来源/199任务零错误，历史快照断链单列，定向diff通过。范围见 `docs/testing/announcements.md`，未打包安装EXE或部署线上网页，Qt持久进程重启与Mac/Safari未验。
+
+### 2026-11-08 · 图文助手与论文语谱图随文试听
+
+参数窗口按图折叠，每幅图展示预测窗宽、取整值、动态范围与实际相位初始化，支持仅预测。GL 按实际整数窗宽小于 15 ms 默认启用青木，NSPP 独立预测相位。六例试听固定青木初始化，统一使用 32 次动量 GL（0.99），展示七种组合。NSPP → BigVGAN 使用原 NSPP 波形提取 22.05 kHz 的 80 带 Mel 特征，两步均经 RTX 5090 Laptop GPU 实测。六例等权像素 Pearson 相关为 0.8568，单独 NSPP 为 0.8684。页面补充 NSPP 输入张量、窗长帧移、灰度谱相关的物理对齐及计算方式。Chrome 验证 42 条 WAV 的解码和时长、48 张谱图、播放及 380 px 布局。无参考录音，听感待对听。 本地试听页新增直接投影幅度谱的 NSPP 与青木初始化 32 次动量 GL 对照，两路复用 M18 的同一幅度矩阵。每例另展示旧青木初始波形重分析得到的 NSPP 输入及输出，五幅谱共用模型网格和灰度标尺。Windows 本地六例九路生成成功，Chrome 解码 54 条音频，核对 30 幅中间谱尺寸、播放进度及 380 px 布局。Smith 在 1.315 s 的局部能量凹口已见于旧 NSPP 输入，直接投影两路同位置均无该凹口。六例直接投影接 NSPP / GL 的源窗显示像素相关均值分别为 0.8584 / 0.8164，听感待对听。 涉及现有 M18 前端、桌面助手、重建适配器与 Qt 验收，以及 `scripts/build_nspp_listening.py`、`scripts/build_nspp_listening.html`。
+
+Windows 源码工作台支持自填兼容视觉 API、设置说明书或源码访问范围、附真实配图的有据问答与可拖动助手。M18 可逐页初筛、用高清页图识别独立谱图、局部复核缺参、编辑裁区和坐标、预测窗宽与相对动态范围，通过 M09 GL 生成并按 PDF 摘要保存图旁试听。声学适配器可扩展。
+
+助手与更新窗口采用实色背景，聊天支持粘贴或选择图片、安全 Markdown 和引用配图。M18 在独立窗口显示参数、进度和服务返回的 token；支持 PDF 手动画框、独立调整四角或拖边、缺参留空、本地批量合成，已合成的图改框后自动重新预测和生成。新增可选作者 NSPP 权重适配器，按固定 16 kHz 网格预测相位，优先使用 CUDA。
+
+涉及 `frontend/src/app/AppShell.vue`、`frontend/src/components/AssistantPanel.vue`、`frontend/src/platform/papers.ts`、`frontend/src/modules/paper-reading/PdfReader.vue`、`frontend/src/modules/paper-reading/paper-audio.ts`、`desktop/src/ptb_desktop/papers_bridge.py`、`desktop/src/ptb_desktop/vision_assistant.py`、`backend/src/ptb_worker/paper_reconstruction.py`、`desktop/tests/test_vision_assistant.py`、`scripts/verify_paper_audio_qt.py`，以及专题计划、ADR、项目状态和台账。另涉及 `frontend/src/modules/paper-reading/CropOverlay.vue`、`frontend/src/modules/paper-reading/README.md`、`frontend/src/components/UpdateNotice.vue`、`frontend/src/components/ModalDialog.vue`、`frontend/src/platform/assistant-usage.ts`、`frontend/src/platform/release-notes.ts`、`backend/src/ptb_worker/paper_nspp_child.py`、`third_party/source-registry.json`。Windows 源码版通过前端 typecheck、ui-data:check、build:workbench、19 项定向 pytest 和真实 Qt 工作台验证。使用合成 PDF、受控视觉响应，核对附件与引用配图、Markdown、壁纸下弹窗背景、零 token 手动画框、手填窗宽与动态范围覆盖、本地批量 GL、四角和边的拖动范围、两次重建后的不同 WAV 摘要和页面音频播放进度。真实 Qt 阅读器通过 `verify_paper_audio_qt.py --nspp`，NSPP 作者权重在 RTX 5090 Laptop GPU、PyTorch 2.7.1+cu128 实际推理。0.6 s、180 Hz 合成谐波的量化谱图经 GL 与 NSPP 分别产生 9600 个 16 kHz 样本，输出自相关基频均为 179.8 Hz。真实供应商识别、论文读轴准确率和扬声器听感待试。未训练幅度修复模型，未构建安装包或验证 Mac/Web。
+
+### 2026-11-08 · SwiftF0 与模型降噪本地测试版
+
+- M01/M02 新增 sF0 及对应派生参数，M03/M06/M07/M08 新增 SwiftF0 选择、绘图或提取，保留原生16 ms时间和0.5置信阈值。新版EGG使用滤波EGG波形的Praat AC，联合参数新增eF0身份，旧任务周期倒数定义保留。
+- M16 新增无需噪声段的DPDFNet版本处理，保留谱减。M01为选中文件生成可切换副本，失败项明确提示补做，保留输入、输出、通道与权重身份。共享CPU运行库与降噪权重从官方固定地址下载并校验，SwiftF0权重内置。
+- 涉及core神经数组适配、backend编排/契约/导出、desktop降噪和文件能力、frontend六模块及三语、来源许可、说明书、构建验收入口。新版EGG周期和参数结果在首次写出前统一记录Praat方法、派生列和时间轴，旧GCI定义保留，源码实际结果回读通过。
+- 官方推理数值、实际入口、录音后台与Qt源码检查通过，冻结前879项前端检查通过。中间候选的新功能、分发、长路径安装卸载及两类真实换版通过；可见绘制完整验收及启动对照未完成。最新元数据修订构建因D盘空间不足失败，最终包未交付。按井井最新要求暂停打包及后续验收，未公开发布或推送。
+- 初次清理临时验收副本和隔离缓存后D盘约16.08 GB可用。井井再次明确要求清理测试产物后，移除本任务五轮构建中间文件、三份候选EXE、六轮私有打包资源、残留Qt测试音频及重复上游模型/包，共46个目标、37296文件、13.64 GB逻辑体积，D盘现约29.76 GB可用。此前被拦截的失败构建目录已在本次明确授权下删除。保留源码、开发环境、运行所需模型、正式3.1.3、活跃M18测试和必要日志/截图/冻结清单；所有清理目标均已不存在，保留证据、正式EXE与SwiftF0摘要核对通过。回执见output/maintenance/neural-task-cleanup.json、neural-reference-cleanup.json及neural-cleanup-verification.json，验证和未完成范围见NEURAL-AUDIO-20261108及docs/testing/neural-audio.md。打包继续暂停。
 
 ### 2026-11-04 · 更新说明随应用语言切换
 
@@ -694,763 +1235,8 @@
 - 实际试用修复EGG任务字体快照误入账号参数导致422与刷新失败、桌面Blob图片被过滤、双包索引大于旧64KB后不可读、PDF退出全屏丢失最大化、转写图长标题重叠及多处错误状态切语。索引读写统一有界预算并在提交前检查UTF-8字节，保留旧包和已有参数。默认中文重复图片2组在冻结时编码/存储复用，语言包与科学预览按身份缓存，科学默认值、输入、计算与输出语义保持。
 - 涉及frontend的i18n/界面/平台/状态/模块和测试，desktop原生提示/宿主/更新/手册服务与测试，backend偏好与声道错误信封，manual正文/语言包/素材及脚本、资源来源和计划/验收文档。完整前端874项、类型/翻译/资源/架构检查，新增原生双包17项，最终1340实际Web账户/完整手册/Chrome和Edge科学五项，Windows最终EXE16阶段、三语57模块及两语完整21章/正常重开、地图12背景组合均通过。三件成品各小于500000000字节。启动交替对照也通过（旧/新首次就绪中位约41.84/41.77秒，隐藏窗口/软件渲染、OS缓存未清），暖3轮与跨构建复用正常；最终SHA/ZIP载荷/冻结源码与613文件前端回读一致。自有测试运行缓存已清，既有脚本清理12处旧成品/构建/暂存，未识别或不完整目录按规则保留；另3处旧前端输入目录删除被自动审批以`blocked by policy`拒绝，已留回执且未绕过。本地交付完成，未公开发布，外语下载清单仍未激活；实际命令、身份和平台边界见`docs/testing/app-i18n.md`。
 
+---
 
-## 已发布版本
+## 更早版本归档
 
-### 3.1.2 · 2026-10-26
-
-- 修复开启背景图片时拖动、缩放语言地图导致底图被上层调查点Canvas遮住的问题。地图容器提供单一底色，叠加Canvas透明，其他图表背景保护保留；原始数据、坐标、科研计算与工程格式不变。
-- 固定粗海岸轮廓及固定省界不再与当前行政层重复绘制，显示与SVG/PNG共用规则，独立国界、争议、港澳线和十个符号保留，用户明确勾选的多级边界仍按原功能显示。复看背景专项截图另修正深色比例尺对比度，保持白底深字。
-- 涉及共用background.css、GeoMap.vue、map-paint.ts、版本元数据、实际SFC/投影与桌面/浏览器回归、打包故障表、缓存失败日志与重试保留、发行文档及官网版本源。采用3.1.2，源码冻结9afac407、最终Windows EXE af48ef4c，免安装/安装/更新三件均小于500,000,000字节，完整身份见[发行验收](docs/testing/release-3.1.2.md)。同期官网设计、资料加工与说明书未引用截图不随本次发布。
-- 最终字节重新通过严格Windows16阶段、科学运行、中文长路径安装卸载、缓存损坏/中断/并发与设置清理重开、两类真实更新交接和重启、168帧默认GPU字体滚动、读本/绘图及清理；实际EXE完整地图21项、真实设置上传PNG背景12组合/48手势/24截图RGB通过，比例尺12.8:1。790前端、类型/协议/UI数据、更新弹窗7项和官网八版本/三宽度/无JS通过，候选网页24项/10选项/12背景组合/PNG像素通过。首候选及原始失败分别保留，未冒充最终成品通过。
-- 井井确认的完整更新说明SHA6645b48b保持，原文见[3.1.2更新说明](release/notes/3.1.2.md)。Windows三件与元数据已在服务器完整SHA及公开HEAD/Range核对；网页原子更新20文件，961静态文件/1444发布清单及803科学运行文件、配置/后端/原服务PID保护通过，公网完整24项、10组选项、12背景组合及24PNG像素已通过，可选公告限时取消单列，其他请求失败/页面异常/生产写入为0。GitHub最新v3.1.2三Windows资产、官网八版本更新小记与stable/preview已同步，批准正文保持；1444发布文件/803运行文件/942回退和原服务保护后验通过。正式脚本清理6处旧构建/成品暂存，9个未完成候选保留，本轮最后3处测试scratch及两份旧私有上传暂存已清理，失败日志、必要截图、正式成品与回退保留，详细回执见发行验收。Mac保留3.1.1，加入不使用背景图的临时提示，不声明本轮Mac修复或重新构建。
-
-### 3.1.1 · 2026-10-25
-
-- **语言地图与应用性能**：悬停改用空间索引、按帧合并，复用投影、样式及视口图像，减少拖动/缩放重复计算；容量/负载、文件列表与反馈未读数在后台暂停轮询。单图/四图实际拖动与滚轮同机4倍CPU限速，任务时长中位数分别下降17.6%/15.4%与36.1%/18.3%，首次载入和长期负载不扩大结论。
-- **地图交互及导出**：只保留当前层级底色，手动选择优先，可叠加省/市/县粗中细轮廓；支持单/双/四图全屏并恢复视野和原窗口，修复Mac原生全屏退出状态。清除筛选恢复全部930点，修复跨模式残留筛选与城市底色漏填；调查点、行政区和自建点均可框选并仅导出已选地名。SVG/PNG可选分类图例、比例尺、地名和多级边界，默认仅带比例尺和当前边界。表头、来源窗、悬停地名和比例尺均有不透明背景。
-- 国际音标表与共用键盘修正`n̠ʲ̊`为`n̠̊ʲ`，清化圈附着n，显示与输入同步。实际修改包括frontend/src/modules/geolinguistics、三个轮询组件、M17生成源与目录、desktop宿主及window_chrome、相关测试/验证脚本、版本元数据、模块说明及架构；本次归档更新README、发行/地图验收、当前状态与M19/M17台账。
-- 789项前端、类型检查及5项桌面全屏回归通过。Windows同一最终EXE完整16项、地图21项、普通入口11组/新增选项10组、168项手册/音标界面及正常退出通过；Mac26科学/231数值、Qt/地图/重定位/签名、普通入口与真实Esc通过，完整ZIP6886成员CRC及取回SHA一致；Linux9科学和网页候选23+10组通过。首次Windows测试模式重载连接失败的原始回执保留，同字节隔离全图重验及独立普通入口通过，未修改超时/断言来绕过失败。
-- 本批旧20处已识别构建及安装暂存按正式脚本清理，保留当前成品、必要缓存、原始资料与回退。用户可见文案经完整审阅确认，原文见[3.1.1更新说明](release/notes/3.1.1.md)；已统一公开发布3.1.1：网页pcc1cb2、官网及stable/preview、GitHub最新版本均已同步；实际公网地图23+10组、官网3组、四包完整GET累计1986224019B及HEAD/Range/SHA、GitHub四资产digest及批准正文、1425发布文件/803运行文件与完整回退后验通过。文档2546项零错误，历史快照断链单列。具体平台、命令、成品身份和未验范围见[发行验收](docs/testing/release-3.1.1.md)。
-
-### 3.1.0 · 2026-10-25
-
-用户可见完整内容见[3.1.0更新说明](release/notes/3.1.0.md)，三端冻结与具体验证边界见[发行验收](docs/testing/release-3.1.0.md)。本版新增语言地图、远程公告，补齐已核实大类、资料一键下载、对照和自建地图，更新说明与中性截图、学术引用同步。以下保留各项实际修改日期。本次归档和后验收口更新CHANGELOG、README、当前状态、台账、公告操作说明及发行验收；2536文档/461来源/186任务检查零错误，历史快照断链单列。
-
-#### 2026-10-24 · 3.1.0版本与远程公告
-
-- 本批从3.0.5改为3.1.0。旧候选发布中止，旧免安装固定文件与失败断点保留，未将旧候选算作整版发行。新统一冻结757e4f，944运行源码清单d4f1c6df与478前端/author输入ca2602a5绑定；算法、地图trial2、930调查点和论文矩阵保持原值。
-- 三包、前端、锁文件与协议core同步3.1.0，API1.1.0保持；生成器补内部依赖锁和正式手册版本。新增共用远程公告、固定HTTPS GET许可与本机已读，正文纯文本，关闭或前往官网下载后记住；未读自动提示避开录音/实验和其他弹窗。发布工具、静态路由、说明书、引用及操作说明同步。
-- 768前端/typecheck/build、版本30项、native URL20项、公告发布13项、Chrome19/Qt10、fresh Git公开读本8项通过。新Windows完整16及7项补验、地图21/8图、普通renderer11/手册168与公告12+重开2通过；6冷3热和跨版缓存复用通过。Mac新26+26+231、Qt20/热点14、地图/搬移/公告/默认GPU与严格签名退出0通过，实际26.6.2/arm64，ad-hoc未公证。网页新9项科学/interactive/VTL和Chrome地图17/下载5/读本8/公告关键3通过。
-- 3.1.0三件Windows均小于500000000B，Mac ZIP491904611B。四正式包公网完整GET总1986183913B及HEAD/Range精确通过；网页已激活p757e4f，正式DataV资料与公告路由已生效，未迁移数据库，旧账号配置和回退版本保留。官网/两个频道、main/source2604903与v3.1.0 Release均已同步，公开API/4asset HEAD与digest、批准正文及实际公网/app地图/公告只读UI后验通过；完整边界见docs/testing/release-3.1.0.md和台账。
-- 井井确认输入法0.1.5已上线并批准加入公告，549B清单以实际官网下载入口为准，无须修改冻结安装包。完整更新文案经井井亲自修改后明确批准，正文SHA389a4c29，官网/应用/GitHub使用同一份。公开文档只规范个人临时路径前缀，原私有回执保持；本版未采用candidate5、旧OSM图/派生库、整本PDF或混合官网设计。
-- 涉及release/version.json、版本生成器、共享AppShell与公告服务、desktop网络许可、deployment/announcements、手册生成器及author工程、README/架构/本轮说明和台账。Git已审519项提交到main并发布，64项混合素材仍保留未提交；实体音视频设备、干净Windows、macOS14/Intel/Safari及长期稳定性未据自动化结果扩大声明。
-
-#### 2026-10-24 · 地图测试临时目录清理
-
-- 按本次授权重新核实地图测试拒删对象，清理7处、1008文件、100606333逻辑字节：省市县层级测试的3份浏览器scratch与1份生成前端、绘制测试2份scratch，以及同模块早期合成PDF复现1份。路径归属、Git忽略、无联接、完整SHA及活动进程重新核对，7处预检ready后由既有cleanup_workspace.ps1 -Apply删除，所有目标不存在。
-- 删除后52份保留文件SHA核对通过；随后3份cleanup.json仅更新清理状态，原拒删回执完整存入previous_attempt，其余49份报告/截图/SVG/配方与冻结地图文件SHA保持，含16份正式候选运行资料。清理时段D盘可用空间净变化-193089536字节，全盘变化受其他任务写入影响，不能作为本次释放量。环境、模型、原始研究数据、正式地图、观测与矩阵均保留，未重跑产品科研/GUI/设备或跨平台验收。
-- 更新清理验收、当前状态、WORKSPACE-MAINTENANCE与M19台账及本机维护入口；文档检查2524文件/461来源/183任务零错误，历史快照断链单列，定向diff检查通过。没有修改业务源码、研究资料或环境，没有构建/发布、push或服务操作。
-
-#### 2026-10-24 · D盘旧包与测试副本清理
-
-- 2026-10-24针对D盘空间不足重新核查新包后的旧打包输入与结束测试。删除57处、199833文件、49841896315逻辑字节，范围包括20份旧打包前端/生成说明书输入、两轮已退役构建的数据子目录，以及两轮失败并停止的3.0.4安装/换版/可见性验收副本与缓存。旧构建根日志、生命周期、驱动配方和失败报告保留，必要的内部元数据先保存并核对SHA。
-- 所有目标删除后不存在；913份当前成品、构建/回退输入、模型与保留诊断SHA保持，当前3.0.5候选EXE身份未变。14条旧测试运行时联接先非递归移除，每条解除后目标仍在，随后只删除其所属测试副本。各清理时段磁盘实测净增加32914264064字节（30.65 GiB）。并行验收仍在写盘，磁盘净增量与逻辑长度分别记录，不把历史旧EXE的并行移除计入本轮释放量。
-- 更新清理验收、当前目录体积、WORKSPACE-MAINTENANCE台账与本机维护入口。当前3.0.5验收与输入、上轮构建缓存和正式回退安装包保留；环境、模型、研究数据、正式说明书和独有证据不清理。并行移除的旧EXE单列，首次清单变化在零删除时停止并刷新核查。文档检查2497文件/460来源/182任务：本轮UTF8/本地链接及定向diff检查通过；全检1项未通过，同期来源登记total_records=457、实际460条且ID唯一。清理前全检来源457条零错误，本轮未修改来源登记；差异单列并保留回执。；本轮未重建、发布、push或复跑产品科研/GUI/设备/跨平台验收，无服务器操作。
-
-#### 2026-10-23 · 国际音标表元音图透明背景
-
-- 从 `frontend/src/design/background.css` 的强制底色列表移除元音 SVG，开启背景图片后元音图透明，保留原线条、音标位置和按钮。
-- Windows 独立 Chrome 浅/深主题实际背景图验证通过，元音 SVG 背景 rgba(0, 0, 0, 0)、路径无填充、28 个按钮保留且点击输入 i 正确，页面错误 0；typecheck、22 项 M17 测试、contracts:check、ui-data:check、build:workbench 通过。Qt、最终 EXE/Mac 包与公开网页未更新或新增验证，已打开的源码窗口需重开载入。
-- 同步 M17 台账、当前状态与既有 [M17 验收](docs/testing/m17-hover-and-all-view-report.md#2026-10-23-元音图透明背景)。
-
-#### 2026-10-22 · 试听自动增益、实验独立音量与折叠侧栏居中
-
-- 设置新增音频分类与默认开启的音频音量自动增益，覆盖共用播放、媒体示例、录音和生理合成的输出链。用户音量继续有效，源文件、采集与科研导出保持原样；网页按账号保存，桌面本机保存。
-- 感知实验参数页新增独立的实验播放音量，默认 100%，正式刺激和试音/提示音使用该值，随配置与会话保存并追加到结果末列；正式实验不应用试听自动增益，旧工程兼容。
-- 折叠侧栏为滚动条预留对称空间，顶部应用图标统一居中，导航与底部图标在不同页面缩放下保持同一中线。
-- 涉及共用音频/媒体状态与设置页、APP/M15 偏好白名单、M15 配置/调度、M16 双端输出、M10 原生/浏览器与 Wasm 源码包、侧栏样式及相关测试/架构/使用说明/验收/台账。654 项前端、63 项 Python 定向、Chrome/Qt 实际增益与侧栏位置通过；网页 M10 实际 Wasm 三组通过，包含开关/音量有效和导出 PCM 完全一致。最终 EXE/Mac 包、Mac 实机/Safari与公开网页未更新或新增验证。首轮 pytest-1173 临时目录约9.08MB清理被自动审批拒绝，保留且未重试，其余本轮受管 scratch 已清，详见[验收](docs/testing/audio-automatic-gain.md)。
-
-#### 2026-10-22 · TextGrid 音标键盘字号与布局同步缩放
-
-- IPA/extIPA/VoQS 表格标题、行列文字与音标统一默认 19px，60%–180% 缩放同步调整内容尺寸、列宽与键盘窗宽。手动调整后的宽度继续按比例缩放，屏幕受限时保留目标宽度，恢复可用空间后展开。
-- 涉及 `frontend/src/modules/annotation/{IpaKeyboard.vue,IpaKeyboardChart.vue,README.md}`、原 Chrome/Qt 验证脚本及 M12 验收、当前状态和台账。
-- typecheck、93 项标注测试、contracts/ui-data 与保留资源构建通过；Windows Chrome17组和 offscreen Qt7组实际交互通过，覆盖浅深主题三套表60/100/180%缩放、窄窗恢复、拖动/调整大小、插入/撤销/保存。首轮浏览器拖动测试起点处于左边缘，修正测试准备后通过。最终 EXE/Mac 包和公开网页未更新，已打开源码窗口需重开载入。
-
-#### 2026-10-22 · 生理参数合成删除已保存构型
-
-- 管理已存构型增加逐项删除、名称确认与取消。删除同时移出常用栏，保留当前编辑、已有关键帧和其他套装；自存同名条目删除后恢复内置构形入口，最后一项删除后显示空套装。
-- 根据界面反馈压缩套装工具栏，将构型整理为宽屏双列／窄屏单列，统一圆角输入框、IPA 字体、数量提示与键盘焦点；删除确认贴近对应条目并使用主题危险色。
-- Windows、macOS 与网页复用同一前端和现有原子库保存，写入失败保留原列表并可重试。涉及 `frontend/public/vocal-tract/{presets.js,app.js,v3.css}`、构型库／持久存储回归、Qt/Chrome 验证脚本、资源登记及计划／验收／状态／台账。
-- Windows 原生 13 项、前端 19 项、实际 Qt 12 组／最终构建 Chrome 8 组及浅深主题六组窗口通过，涵盖取消、磁盘／真实 IndexedDB 写失败后重试、内置同名回退与重开恢复；控件无溢出、取消后焦点正确、标签和确认按钮对比度达 4.5；类型／契约／UI数据／保留资源构建通过，74 项资源登记已更新。合成测试 scratch 已清理。Mac 实机/Safari、最终成品与公开网页未更新或新增验证，详情见[构型库验收](docs/testing/m10-preset-libraries.md)。
-
-#### 2026-10-22 · 变速变调时间参考线与保存序号
-
-- 参考线新增纵向秒选项，按原始音频时间定位，与横向 Hz 线并存，随视野缩放/平移并保存到草稿及网页账号设置。旧横线草稿兼容。
-- 批量保存增加在文件名前添加序号复选框，每次打开默认不选。勾选后按所选顺序添加 `1_`、`2_` 等前缀，历史名称和音频内容不变；部分失败重试保留原序号。桌面各命名副本分别核验与复用，网页 WAV/ZIP 同步。
-- 涉及 frontend 的 PitchManipulationPage/PitchCurve/port、platform/m08/desktop，desktop m08_bridge、backend preferences、相关前端/Python/Chrome/Qt验证；同步说明书 m08、模块 README、计划/验收/状态/台账。
-- Windows 17 项前端、15 项 Python、独立 Chrome 13 组、实际 Qt 6 组通过，包含实际 Praat/WAV 与字节回读；类型/契约/UI数据/保留资源构建、说明书严格校验/重建/实际阅读及文档/架构/定向差异检查通过。首次 Python 直接调用因未绑定源码收集失败，使用统一源码绑定后通过。测试 scratch 已按回执清理，保留报告与截图。
-- 三端共用源码已同步；Mac实机/Safari、线上账号/Linux服务和最终成品未新增验证，未部署/push。详细范围见[验收](docs/testing/m08-multi-variants.md)。
-
-#### 2026-10-22 · 生理参数合成审查修复
-
-- 区段特征按采样边界生效，F0/气压/构音及试听补偿不再提前进入前一音频块；渲染正常、取消、异常后恢复舌根模式，持续发声同步当前模式。
-- 统一男女模型内置构型加载，元音恢复完整声源及120/200Hz默认值；构形/声源开度变化后按当前声管取得试听补偿；视频F0曲线及字幕显示手绘、全局和区段特征叠加后的最终控制值。
-- 中途停止保留核心与界面相同的完整姿态，浏览器上报最终播放时钟且更新恢复检查点；关键帧导入先保存后应用抖动，失败恢复完整序列和设置；口腔通路预处理也在finally恢复舌根模式。
-- 追加修复自动保存失败阻断草稿导出、舌侧缘截面切换未重绘及声源快捷更新后查看器轮廓过期。统一爆破时序输入与单帧3秒范围：闭塞上限2999ms，释放至少1ms、总长最多3秒，负VOT送气仍为零；已有默认值和时序公式保持。新增vocal-review-followup的43项核心/5项前端回归，stop_timing/stop-editor及Qt/Chrome实际故障与长时长检查同步。
-- 涉及共享animation/session、app/presets/video及video-timeline、Web播放时钟/browser_vocal/vocal_child、sequence-import及Wasm源码包/锁与74项资源登记、双模型原生/前端回归、Qt/Chrome和独立MP4解码脚本、模块README/核心架构及计划/验收/状态/台账。Windows/macOS/网页共用源码同步，未改原生ABI/几何版本/文件格式。
-- 最新完整M10 parity/backend/desktop 271项通过（2条既有弃用警告）、前端65项、实际Qt11组/Chrome真实Wasm16组和WSL隔离R21新增43项通过。真实保存失败后完整草稿导出、原保存字节不变、截面轮廓一致及6秒ba合成288000采样通过；类型/协议/UI数据/工作台构建通过。收尾资源幂等/架构/文档/入口/包内源码/差异/语法检查通过，11份自有scratch清理完成。Mac实机/Safari、实体音频设备和最终EXE/Mac包未验，未公开部署/push或重启用户窗口。首次失败、收尾检查和逐轮证据见[验收](docs/testing/m10-review-fixes.md)。
-
-#### 2026-10-21 · 声学参数合成六项审查修复
-
-- 网页恢复短时长与假声/嘎裂设置时同步维护曲线；重新生成元音保留完整 AV，移除旧静音，短静音按绝对采样边界保留。
-- 当前未使用的 A1–A5 显示未启用；HNR 新编辑限有效的 0–60 dB，旧文件仍可导入、切换和保存。网页结果保存失败/取消显示终态，可复用计算重试保存。
-- 涉及共用 speech-synthesis 页面/state/CurveEditor/port、browser-m06、Klatt engine/api、浏览器源码包/锁定清单、Python/前端/独立 Chrome/Qt 定向脚本；同步 M06 正式说明书、模块说明、实施计划、状态、验收与台账。
-- Windows Python 去重 50 项、WSL 核心 33 项、前端 42 项、实际 Qt 4 组/Chrome-Pyodide 5 组及两份跨运行时 WAV 逐采样一致通过；类型/协议/UI 数据/catalog/开发构建、说明书 strict/生成、架构和文档检查通过，10 份 scratch 已清理，见[验收](docs/testing/m06-r6-review-fixes.md)。未重建最终包、未部署/push；Mac 实机/Safari及实体听辨未验。
-
-#### 2026-10-21 · 汉字转国际音标 PNG 背景与预览
-
-- 保存为PNG打开独立导出设置窗，图片/纯色二选一，默认读取当前背景图及模糊/不透明度，没有图片则使用当前主题背景色。可替换本机图片、调整0–40 px高斯模糊及0–100%图片不透明度，使用当前背景恢复默认；两种模式独立，本次设置不回写工作台外观或草稿。
-- 预览和下载使用同一PNG，背景等比居中铺满，模糊后再绘制清晰文字。用户自选字色保留，默认字色随背景明暗；无Canvas filter时使用有界像素回退。Windows/macOS/网页共用源码，说明书正文/目录/搜索、模块README与架构同步，原PNG下载与原生保存继续使用。
-- 36项M13/Unt/字表/背景/来源测试、typecheck、contracts:check、ui-data:check、共享构建与说明书21章/1113素材严格校验生成通过。生产Chrome的PNG像素/预览下载一致、原字表10组、隐藏Qt8组及原排版8组通过，截图已查看，scratch已清。网页候选与实际HTTPS各7组及真实账号外观设置通过。网页已发布`m13-png-background-51b3793873714b8ab718dbd9859fc456`，候选及实际HTTPS各7组通过，8份PNG预览/下载字节与像素检查通过。17变化HTTPS/2311发布/774运行/1876回退核对一致，后端、科学回执、官网/论文目录、配置及服务PID保持，无服务重启；3个任务QA身份停用，活动数0，scratch清理为deleted。文档/架构/差异检查零错误；初轮测试标题定位及CSP读取修正见[PNG验收](docs/testing/m13-png-background.md)。Mac实机/Safari及最终桌面包未新增验证。按用户要求，未操作桌面或重启当前源码窗口。
-
-#### 2026-10-21 · 发声类型合成按结果内容命名保存组
-
-- Windows、macOS 结果文件夹与网页 ZIP 共用生成快照的方向、连续统类型和步数，例如 `源到目标 · 仅发声类型变化 · 9 步`。桌面同名组另建带 `（2）`、`（3）` 的文件夹，保留已有成果，组内步骤编号和科研数据格式保持。
-- 涉及 `frontend/src/platform/m07.ts`、`desktop.ts`、`desktop/src/ptb_desktop/m07_bridge.py`、模块 README、`scripts/verify_m07_save_names.py`、`tests/e2e/m07-save-names.cjs` 及[验收记录](docs/testing/m07-save-names.md)/当前状态/台账。类型检查、9项M07定向、契约/UI数据及保留活动资源构建通过；独立Chrome经生产桌面端口/真实本机任务完成六种九步组合保存与六个ZIP完整SHA回读，历史参数归属、重名保留和非法名称拒绝通过，无页面错误。架构与文档2396文件/448来源/174任务零错误，历史快照缺链另列。三轮自有scratch已按归属/联接/进程检查清理，报告/截图/摘要保留。未打新包、未发布网页，Mac实机、Qt窗口及最终成品未新增验证。
-
-#### 2026-10-21 · 变速变调多语速、多音高与跨文件批次保存
-
-- 单文件及批量页支持输入多个语速、多个音高值，音高倍率与 Hz 偏移二选一，按所有组合生成独立版本并显示数量，重复值去重。单文件音高作用于当前编辑 F0 的有声帧，拐点处理保持独立；非默认参数写入输出名。
-- 多版本或文件夹处理结束后自动打开本批次保存，可跨原音一次选择目录；取消后从保存最近批次重试，单项保存失败只保留失败项勾选。网页支持时先选 WAV/ZIP 保存位置，其他浏览器使用下载设置。任务区逐版本可点，跨原音自动切换并保护未保存草稿，刷新历史按原音名称与摘要定位。
-- 涉及 pitch-manipulation 页面/新参数组件/state/port、m08 适配与网页偏好白名单，worker 输出名/任务描述、定向单测及独立 Chrome/Qt 验证脚本；同步正式说明书 M08 正文/索引/新版 Qt 批量图、模块 README、使用摘要、架构、计划、状态与台账。
-- 27 项前端（含变速变调 16 项）、75 项 Python 及 Chrome 11 组/Qt 4 组真实合成、保存和跨来源切换验证，类型/协议/UI 数据/保留资源构建、说明书 strict/阅读资源生成按[验收](docs/testing/m08-multi-variants.md)记录。首轮历史库 fixture 污染及 Qt DPI/子进程收尾已修正，未降低原断言。自然语料、Mac 实机/Safari、Linux 服务器与最终包未新增验证，未部署/push/公开发布；测试 scratch 清理回执见忽略证据目录。
-
-#### 2026-10-21 · MFA 结果保留原音频文件名
-
-- MFA 新生成的 TextGrid 使用原音频基本名，不再统一添加 `001_` 等前置序号，便于 TextGrid 标注页自动加载；原名自带的数字、中文、空格与多重扩展名保留。不同子目录有同名音频时，仅给后续重名结果追加末尾编号，并避开其他输入的原名。
-- Windows/macOS 共用 `backend/src/ptb_worker/m11_executor.py` 的结果命名逻辑，原生保存继续使用独立 MFA 结果目录。新增 `backend/tests/test_m11_output_names.py`，同步模块 README、MFA 使用说明、现有验收记录、当前状态与任务台账。
-- 67 项 Python 定向检查通过，覆盖实际本地 SQLite 结果发布、原生保存与重复保存不覆盖；直接调用 M12 `preferredGrid` 复现旧序号匹配失败，并验证两次保存的 6 份结果均匹配原 WAV。文档校验 2387 文件、448 来源、173 任务零错误，定向差异检查通过。MFA 运行过程使用合成桩，本轮未运行完整原生对齐、实际 Qt 窗口、Mac 实机或最终 EXE/Mac 包。测试 scratch 已清，日志、配方和清理回执保留于 `output/validation/m11-output-names/`。旧任务清单与磁盘既有结果不自动改名。
-
-#### 2026-10-21 · TAPA期刊论文译读、DOI兼容与服务器分发
-
-- 按井井指定PDF制作15页同页双栏译文及11页图文解读，保留15页原文、图表位置、数值与参考文献，补齐CC BY 4.0署名/改编说明、IPA字体、全文对照和来源映射。三份审阅字节已按后续明确授权上传服务器，原两篇论文、栏目说明及旧7资产保持。
-- `ptb_documents/papers.py`通过可选`journalPapers`兼容期刊DOI，统一下载、收藏、删除副本与后端容量计算；旧目录分组保留，旧阅读器仍读原两篇。`papers.ts`、`citations.ts`及论文页面使用期刊名、正式发表日期、卷期/文章编号和真实DOI生成五种引用。
-- `prepare_paper_release.py`、Linux发布器与新增`publish_addition.py`保留旧条目和说明，持锁核对目录基线，先写新资产、最后原子换目录。同步分发ADR、部署说明、模块README、台账、当前状态及[验收记录](docs/testing/2026-10-21-m18-tapa-reader.md)。内容、配方和发布回执在既有忽略目录，未加入应用包或GitHub。
-- 15页几何、原图、四表118个数字token、IPA、全文数学/来源映射严格检查通过，26页成稿全部渲染核对。83项桌面、13项真实隔离PostgreSQL后端及14项前端测试通过，typecheck/contracts/ui-data与保留活动资源构建通过。Windows QtPdf及Linux真实子进程验证15/15/11页；HTTPS全部10资产摘要一致，只新增下载3文件、重复0下载，旧文件/批注/收藏及旧阅读器降级保留。
-- 网页冻结候选仅论文页发生语义变化，14份静态与两份Python部署，九类科学流程及交互/VTL检查通过。修复初次上线运行时漏登记host bootstrap导致的完整性拒绝，已恢复服务、补齐绑定并重跑验证。Linux检查图透明区域在聊天中显示黑底，独立白底PDF渲染正常。独立真实网页登录/启动获取、五种引用、三文档阅读与原字节导出、旧原文批注和收藏保留全部通过，37份完整端口成功结果、五组流程完成且无页面错误；工程文档2383文件/448来源/173任务零错误，定向差异检查通过。服务器本次载荷/合成音频/暂存及本机scratch已按归属/SHA/进程保护清理，回滚、报告、必要截图和冻结来源小型归档保留；6个测试账号均禁用。旧EXE需更新阅读器才取得期刊论文，未发布新桌面包或Release，macOS/Safari/实体设备未验。
-
-#### 2026-10-21 · TextGrid 三层标注、层间吸附关联与浮动音标键盘
-
-- TextGrid 最多同时编辑三个自定义全域区间层，补齐第三层创建、显示、边界/文字、移动、剪贴、删除、撤销及历史恢复，原文件的其余层与点层完整保留。新增独立边界吸附和三个层对关联开关，关联重合边界双向随动并共同限制邻接范围；关闭关联后词层改字、定界、顺序生成、移动、删除和强度贴合不再隐式改动独立层。
-- 新增可拖动/调整宽高与字号的紧凑 IPA/extIPA/VoQS 键盘，默认 IPA，按需加载并从 Plus 同一资料生成精简布局，共用 Unicode 插入规则和字体。修复 Qt 滚动浮动键时文字选区折叠造成的错误插入，补齐文本框内撤销与 Esc 关闭；修复无效拖动/无结果贴合消耗撤销历史。按键关闭磨砂/壁纸/滤镜/动画，拖动不推进标注版本或计算语谱。
-- 涉及 `annotation` 页面/编辑器/层/历史/顺序/浮动键盘，Plus 精简数据与生成器，网页偏好白名单，来源/致谢及生成数据，相关单测/Chrome/Qt 验证脚本，正式说明书 M12、模块 README、前端架构及计划/验收/状态/台账。Windows/macOS/网页共用源码同步，当前本地工作台构建更新。
-- 126项前端、20项原生/偏好、Chrome12组及Qt5组通过，类型/契约/UI数据/本地工作台构建和说明书21章1095素材strict/生成通过；拖动/缩放探针主图重绘与按键文字重建均为0，磨砂主题按键无图像/滤镜。自有scratch已清，报告/截图/失败诊断保留。验证边界见 [本轮验收](docs/testing/m12-three-tiers-keyboard.md)。同日按授权上线网页并复验，统一入口源码M12窗口已打开且响应/前台通过，详见本条追加。Mac实机/Safari与最终EXE/Mac包未新增验证，未push。其他同期改动保留。
-
-- 同日网页发布`m12-m13-20261021-77b3ae2db3cc`，只合并M12/M13与必要来源/偏好和两章说明书。候选14组/公网15组、Linux九类通过，2203发布/773运行/38变化HTTPS、Windows4项和旧2171文件核对通过；API排空重启，官网/目录/配置/反馈保持，回退保留。6个QA身份停用、11项远端临时文件与本轮scratch清理，保留报告和脚本。涉及本条/字表验收、计划、状态和台账，源码入口M12实际窗口响应并在前台。
-
-- 同日界面补充：吸附/关联与强度贴合移至顶部按钮弹窗，关闭后不占图下高度；强度需明确选择声道，未选禁用，无/非法声道拒绝计算，波形/语谱/强度/试听同步，切换时暂停原试听。原RMS数值、单位与默认内收保持，M12正文/索引与README同步。涉及Page/Tracks/editor/声明、93项标注与Chrome/Qt脚本及上述文档。Chrome15组、Qt6组、最终候选12/公网13组及类型/协议/UI数据/构建、说明书通过；已发布`m12-intensity-channel-40b03d401c4743eeae32e31819236eef`，17变化HTTPS/2229发布/773运行及回退核对，服务不重启。两次网页共5个QA账号停用、传输/自有scratch已清；旧源码窗口需重载，最终成品/Mac实机未新增验证，详见M12验收。
-
-- 同日继续收纳：搜索替换改为顶部按钮弹窗，音标键盘入口移至同一工具栏。保留查询/替换文字、Enter/Shift＋Enter、全部替换确认与撤销，取消确认返回搜索，重开刷新匹配；修复跳转后匹配序号不更新。说明书重拍12张旧图并新增5张工具图，正文/目录/搜索与模块README同步，旧正式素材保留。涉及AnnotationPage、Chrome脚本、两个手册截图/登记脚本、M12正文/project及计划/验收/状态/台账。93项标注、类型/协议/UI数据/构建、Chrome16组、实际Qt截图17张及操作检查、说明书21章1112素材通过；网页已发布`m12-search-keyboard-b733d0e814124be2ab576dfb7a6c575e`，候选14组/公网15组、实际帮助17图通过，零研究上传与页面异常。34变化HTTPS/2259发布/773运行/1807回退核对通过，后端/科学回执/各服务保持无重启；三个任务QA身份停用。文档2380文件/448来源/172任务和架构零错误，历史快照断链另列，定向diff及新脚本语法通过。清理及平台边界见M12验收。
-  本轮网页5211项scratch及各次Qt/Chrome scratch已按归属/摘要/联接/进程检查清理，保留报告、截图、冻结输入、增量与回退；旧正式媒体保持，未强制刷新用户源码首页窗口。
-
-#### 2026-10-21 · 汉字转国际音标导入并保存自定义字表
-
-- 支持汉字—国际音标、普通话拼音音节—国际音标两列对照，导入XLSX/UTF-8 CSV/TSV/制表符TXT，选择工作表、预览并命名保存。汉字表保留多读音，音节统一带调/无调、ü/v/u:及轻声，带调条目优先，音标原样使用；PNG显示自定义表名。
-- 共用前端同步Windows、macOS与网页路径。字表库通过现有LocalAssets值存储按设备/网页账号保存，CAS拒绝并发覆盖，保存成功后才应用，重开自动载入最近自定义表；文本草稿独立恢复。复用既有锁定SheetJS，无新依赖或数据库迁移，同步来源登记/覆盖与生成UI数据、使用说明章节/索引、模块README及架构/状态/台账。
-- 涉及 `frontend/src/modules/mandarin-ipa/`、新增定向单元/浏览器/Qt脚本、`manual/chapters/m13.json`/`manual/project.json`、`docs/manual/mandarin-ipa.md`、来源与上述工程文档。26项定向/来源测试、typecheck、协议/UI数据、build:workbench与说明书严格校验/阅读资源构建通过；生产前端独立Chrome六组及实际Windows Qt四组通过，包含原生文件选择/保存、XLSX多表、浏览器重启/Qt刷新恢复、PNG/帮助、浅深主题和窄窗，存储拒绝仍可用内置标准；原排版八组及PNG回归、文档/架构/差异检查通过，截图已查看，自有scratch已清。
-- 同日已按授权与TextGrid一起上线并复验。最终EXE/macOS包未重建，macOS/Safari和其他实体设备未测，未push。字表保存在当前设备，跨设备需重新导入原始文件。详细证据与初轮脚本时序修复见[验收](docs/testing/m13-custom-tables.md)。
-
-- 同批追加选中字表后的替换与删除。替换保留ID、可改名并递增内容版本，删除确认后移除并切回内置标准；文本与其他表保留，取消/校验失败/写入冲突保留原表。旧草稿遇替换或删除仍可恢复文本/排版，并清除失效多音序号、提示重新核对。共用界面与说明书已同步，追加功能28项定向/来源、类型/协议/UI数据/构建与说明书21章/1112素材检查通过，独立Chrome八组及实际Windows Qt五组通过，含完整浏览器重启/Qt刷新与原生未保存确认。截图已查看，测试scratch已清。随后按授权发布m13-table-manage-f59a0326cb7f44648054f569f2d5b4f2，实际HTTPS候选/公网各7组通过，17项前端资源更新；后续M18 DOI发布继续保留此功能。统一源码入口M13窗口已打开，非零窗口句柄且Responding=True。
-
-- 同批追加自定义选列、起始行与预览。可从多列字表指定汉字/音节和音标列，忽略备注等其他列，XLSX保留前置空行/列的实际坐标。声调默认原样，可将五度调值转换为声调符号，或保留原调类/逐类映射到调值；支持普通、上标及全角数字，保存后可直接修改映射并自动载入，原始音标保留。三端共用界面、转换、持久化、说明书及README同步，旧字表记录兼容。33项定向/来源、类型/协议/UI数据、构建和说明书21章/1112素材检查通过，本地Chrome10组、实际Windows Qt7组、候选与实际HTTPS各9组通过。已按授权发布 m13-import-tones-354e493fce3344888cb8aa7fdb4ecb5c，17变化HTTPS/2298发布/774运行/1863回退摘要一致，其他模块/说明章节、后端/官网/论文目录/服务与配置保持，无服务重启。两个QA身份停用，scratch为deleted；初轮测试定位及只读检查时序修正见验收。用户观看视频期间已停止桌面操控；后续按新要求仅以统一脚本重开首页，实际源码进程/非零窗口句柄及响应状态通过只读检查，未使用桌面操控。Mac实机/Safari与最终包未新增验证。收尾文档2386文件/448来源/173任务与架构检查零错误，受影响文件diff检查通过。
-
-#### 2026-10-20 · 网页工作台模块同步上线
-
-- 按井井明确授权发布 `web-modules-20261020-c43e83bf3b38`，同步感知实验键盘/提示/成绩分析、论文选文与批注撤销/荧光笔删除/便签、生理合成R21/构型库/正负VOT，以及当前LPC、唇形、原音语谱编辑、录音和说明书的共享实现。
-- 同步M15两个账号偏好字段及32项当前后端/核心变化或新增依赖，编译R21 Linux原生回退并应用同源声源微扰补丁。补齐R type 7正式引用与来源覆盖，55→56来源检查增加新条目断言，Linux视频验证同步现有60秒准备边界。涉及共享前端/科学核心/网页宿主/说明书、`third_party/source-registry.json`/`acknowledgement-coverage.json`、来源测试、`scripts/build_m10_linux.py`/`verify_web_vocal_linux.py`及计划/验收/状态/台账。
-- 前端576项、核心后端161项、LPC/语谱92项、M05专属环境39项、类型/协议/UI来源与冻结构建通过；Linux九类科学和交互准入通过，候选31组及真实HTTPS34组通过，包含设置刷新、PDF批注重开、构型关页恢复、VOT和24000样本原生回退。2171发布/773运行、90变化资源及Windows6项摘要一致；截图已查看，文档/架构零错误，历史快照断链单列。夹具、解释器及轮询修复的失败证据保留，未放宽科研断言。
-- 只重启工作台API，官网、目录、Nginx配置/进程、反馈及原发布完整字节保持；旧服务单元/配置/成品可回退。21个自有QA身份停用，服务器20项传输/科学副本及本轮scratch已清，保留报告/脚本/截图与摘要。未push、发布GitHub Release、迁移现存数据库或重打最终EXE/Mac包，Safari、实体设备和长期容量未新增验证。详见[网页同步验收](docs/testing/2026-10-20-web-module-sync.md)。
-
-#### 2026-10-19 · 论文精读选文、撤销与便签
-
-- 三端共用 PDF 阅读器保留有效选文快照，工具栏换色或焦点变化清空原生 Range 后仍能复制、加荧光笔和打开选文批注；操作开始前同步读取最新选文。保存成功清除选文，失败/取消保留供重试；重新拖选、正文空白点击、跳页、文档/文字视图切换及模块停用清除旧选文。
-- 标注新增、编辑、删除支持 Ctrl+Z 撤销与 Ctrl+Shift+Z 重做，macOS 同时支持 Command。当前文档会话保留最近100步，同次跨页荧光笔作为一步；只记录实际保存成功的修改，失败保留重试位置，部分写入按回执拆分。荧光笔可在纸面点击选中后用按钮、Delete/Backspace删除，仍能拖选其上的文字；侧栏删除立即执行并可撤销。
-- 批注编辑框与列表改为随标注色、适配浅深主题的便签，只显示批注文字，保留内部引文与定位供原有导出使用。输入框/弹窗中的文字撤销保持原生行为。
-- 涉及 `frontend/src/modules/paper-reading/PdfReader.vue`、新增 `annotation-history.ts`/`AnnotationNoteDialog.vue`、模块 README、历史测试与M18浏览器夹具/E2E、两份 `scripts/verify_m18_annotations*.py`、`manual/chapters/m18.json` 及计划/验收/状态/台账。说明书补充三端操作反馈、撤销/重做与荧光笔删除、便签、失败重试和桌面本机/网页临时工作区保存边界，已生成阅读资源。
-- 17项论文定向前端和10项原生批注测试、类型/保留资源构建、21章/1095素材说明书严格校验生成通过。独立Chrome10组覆盖快捷键/编辑删除/失败与部分重试/跨页分组/隔离，真实Qt8组含原生快捷键/点击删除/便签浅深/写盘重开/标准PDF注释导出和更新帮助。初次快捷键被颜色选择焦点拦截、便签根样式作用域未命中均已修复后复验。文档、架构与定向diff检查及scratch回执另见[标注编辑验收](docs/testing/m18-annotation-editing.md)。原截图无响应未原样复现，已修复的Range丢失边界有修复前失败证据；Qt全屏重复拖选的原有未定问题保留在[选文验收](docs/testing/m18-annotation-selection.md)。本轮仅共享源码与本机资源，最终EXE/Mac包、线上部署及Mac实机未更新或验收。
-
-#### 2026-10-19 · 感知实验键盘操作与被试成绩分析
-
-- 问卷选项改为逐项添加/移除，选项可输入逗号。指导语、阶段提示、进入试次与手动播放统一支持空格/回车，页面显示提示，问卷保留原生键盘操作，Esc 可暂停，推进键松开前不作为新答案。新增可开关的作答页提示语。
-- 序列可逐试次设置标准答案，JSON/XLSX、生成/复制/洗牌保留；分析页按当前项目逐被试会话显示平均RT、中位数、Q1/Q3/IQR、样本SD/极值及准确率、计分/未完成/异常计数。支持显式按当前设计补设答案重评分，保持原会话。分析XLSX含汇总/逐次评分，CSV为汇总，旧结果表仅末尾追加标准答案与正确性。
-- 涉及共用perception页面/模型/运行器/格式、新分析组件与函数、网页偏好白名单、定向前后端/浏览器/Qt测试；同步说明书、R四分位数方法来源登记与引用、README、ADR、计划/状态/台账及验收。未改变RT起点、旧数据和算法，不执行现存库迁移。
-- 40项感知实验、18项账号设置与6项后端偏好检查通过；Windows独立Chrome155/Edge155真实WAV/键盘/多人分析/文件回读/浅深与宽窄布局/说明书打开，以及实际Qt原生键盘/JSON与XLSX通过。类型、契约、UI数据、构建、21章/1095素材说明书严格校验、架构和文档零错误、定向diff通过，测试scratch全部已清。三端共享源码与说明书已同步，macOS/Safari、实体计时、最终EXE和线上部署未验/未更新。详见[验收](docs/testing/2026-10-19-m15-keyboard-analysis.md)。
-
-### 3.0.4 · 2026-10-19
-
-Windows最终字节与服务器/GitHub发行通过，详细身份及范围见[发行验收](docs/testing/release-3.0.4-publish.md)，用户更新说明见[3.0.4](release/notes/3.0.4.md)。以下专项条目保留修改时的验证记录，最终Windows成品状态以本版发行验收为准，Mac和设备范围不扩大。
-
-#### 2026-10-19 · 生理参数合成正负 VOT 与前浊修复
-
-- 移除添加送气段按钮，保留旧帧读取。正 VOT 与释放后送气联动，负 VOT 的前浊计入闭塞，总时长不重复累计；展示释放、浊音起始和结束时刻，非法负 VOT 保留原值并提示。时序说明和编辑说明默认折叠，术语统一为浊音起始。
-- 负 VOT 浊音起始前先内收声门，避免闭塞腔提前充压，原生求解产生周期前浊；帧末 2 ms 过渡连续，时序起止切块及零长度更新修复提前混入相邻声源。启用时序保留原声源，旧文件保持数值并提示重算，方法登记为 stop-timing/2。连续编辑不再收起面板，嵌套说明加减号按自身状态显示。
-- 涉及共享 stop-editor/keyframes/index/sequence-controls/v3.css、核心 stop_timing/trajectory/animation/sequence_controls/document/preset_pack、Wasm 锁与生成资源清单、定向测试及 Qt/Chrome 脚本、ADR/README/架构/验收/状态/台账。Windows 169 项、前端 22 项、实际 Qt 和 Chrome 真实 Wasm 各 5 组、类型/契约/UI 数据/构建通过。资源72项幂等、架构/文档零错误、定向diff通过；最终截图已复核，自有 scratch 已清。详见[时序验收](docs/testing/m10-stop-timing.md)。Mac 本轮仅共用源码，原生 R21 待构建；本轮未重打最终成品或公开部署。
-
-#### 2026-10-19 · Windows 3.0.4 发行准备
-
-- 按井井要求汇总近期Windows功能，纳入最新正负VOT/前浊/时序修复后重新冻结，文案采用作者编辑版和指定补充，结尾逐字为标注不返工。涉及版本元数据、M10撤销夹具、来源覆盖、启动计时配方、更新说明及发行/状态/台账。
-- 561项前端、说明书/类型/UI数据/构建/审计、873源文件冻结闭合通过。最终三件套各<500MB，同一应用SHA；科学/客户端、安装卸载、缓存恢复、两类换版、默认GPU可见窗口、3轮新旧冷启动及3轮温启动和原生缓存选择通过，详见[发行验收](docs/testing/release-3.0.4-publish.md)。
-- 标准脚本清理5处旧构建/成品，4处历史不完整构建保留。测试误选生成的用户目录缓存因自动审批拒绝删除而保留，配方修复后真实选择复验通过。实体设备、第二台干净Windows与跨平台未验。
-- 服务器/GitHub成品与main源码已发布并核对，两个更新频道同为3.0.4，正文与更新清单采用同一作者文案。官网仅3份版本相关文件原子更新，线上其他资源复用，四宽度公网浏览器复验通过。
-
-#### 2026-10-19 · TextGrid 删除与切换保存、历史恢复
-
-- 修复切回录音读取原始标注和保存前确定关联的问题。切换前提交输入框并等待保存成功，失败留在当前录音；默认接续已有自动保存/本机当前版本。原始与最近50次不同内容保存保留本机，可恢复为新版本，视窗/声道/词表进度随文件恢复，按账号/项目/稳定文件身份及音频摘要隔离，CAS阻止旧窗口覆盖。
-- Delete、Backspace 和按钮可删除标注/分界。删除音节分界同步去掉重合音素分界，直接删除允许截取跨界音素，保留选区外内容，剪切仍验证完整边界；音频外边界给出提示并保留。
-- 涉及 annotation Page/editor/history/README、research 文件scope、desktop annotation身份与定向测试、前端history及e2e/Qt脚本、frontend架构、ADR索引/验收/状态/台账。73项前端、15项桌面、Chrome18组、Qt原生写盘4组、类型/契约/UI数据/构建通过，浅深截图已查看。文档/架构零错误，6份Qt自有scratch已清。
-- 井井明确授权后定向公开更新，控制构建与线上50块归一化一致，15文件790673压缩字节原子上线 `m12-edit-history-43a5390df3c044e098e43088738c3050`，包含本聊天主题标记/参考交集/首尾定界修复。候选/公网账号各5组、2067清单/765运行库/15HTTPS摘要通过，后端/服务/首页/配置保持、无服务重启，回退保留，QA身份均停用。公开验收6497份自有临时文件按归属/联接/进程核对清除，仅清本轮scratch，保留最小增量、截图、报告、冻结证据及回退。源码工作台已由统一入口重启至TextGrid并置前。三端共用源码，最终EXE/Mac包未重打，Mac实机/Safari未验。详见[M12报告](docs/testing/p17/M12-report.md#2026-10-19删除切换保存与历史版本)。
-
-#### 2026-10-19 · TextGrid 参考范围复用与音频首尾定界
-
-- 参考标注复用取消同名层整体起止时间精确相等的限制，改为按所选范围与双方时间域的交集截取，保留原时间位置及参考未覆盖的当前标注，区间层/点层及四种模式共用此规则。所有层校验成功后统一替换并记录撤销，无交集或类型错误不产生部分替换。
-- 波形、语谱图和标注层双击支持直接命中音频首尾，普通/词表顺序模式均可建立 0 秒到文件末尾的标注；处理 WAV 与 TextGrid 末尾的微秒舍入差异。内部视窗边缘、拖选与边界拖动沿用原行为。
-- 涉及 `frontend/src/modules/annotation/{editor.mjs,sequence.ts,AnnotationTracks.vue,AnnotationPage.vue,README.md}`、`frontend/src/components/WaveformViewport.vue`、`frontend/src/platform/waveform.ts`、`frontend/tests/annotation-overlap-endpoints.test.ts`、`tests/e2e/m12-overlap-endpoints.cjs`、ADR/验收/当前状态/任务台账与本记录。
-- Windows：65 项 annotation 测试、typecheck、contracts:check、ui-data:check、build:workbench 通过；独立 Chrome 12组实际页面双击/保存与参考导入复用检查通过，浅深截图已查看，合成 WAV/TextGrid 仅存在内存。文档/架构检查零错误；Qt 原生目录、最终 EXE、Mac 和公开站点未更新或重验，已打开源码窗口需重开载入。
-
-#### 2026-10-19 · 生理参数合成多套构型与保存修复
-
-- 新增命名构型套装的新建、复制、重命名和切换。各套装保留自己的构型与常用栏，IPA合成读取当前套装，已有关键帧不变。导入默认新套装，也可合并当前套装。
-- Web改用现有IndexedDB按账号/项目持久保存，失败后可重试并回滚计算状态，比较并交换阻止过期窗口覆盖。旧会话记录仅在没有持久记录时接续，损坏记录保留并提供恢复副本。桌面只读接续旧目录，用户编辑后原子写新套装文件。
-- 名称规则统一，内部空格可以保存分享，提供已存名称编辑。构型包写v3、读v1/v2/v3，已知旧几何需明确确认重算，模型摘要及参数不一致仍拒绝。检查点恢复保留多套装和旧同名项，多组旧重名允许逐项修复，旧常用失效引用不阻断读取。
-- 涉及共享presets/preset-pack/app/v3.css、platform/vocal/vocal-profile/research、核心preset_library/preset_pack/session、桌面profile、worker/vocal_web/vocal_sessions/browser_vocal、Wasm资源锁、定向测试/Qt/Chrome脚本、ADR/模块README/架构/验收/状态/台账。Windows157项及追加边界23项定向复验通过，共159个不同测试；前端20项、类型/契约/UI数据/构建、Qt4组、Chrome套装4组及原有合成19组通过。资源72项幂等、架构及文档检查零错误，最终scratch已清。三端共用源码，Mac原生与最终成品/公开站点未更新，详细边界见[整改验收](docs/testing/m10-preset-libraries.md)。
-
-#### 2026-10-18 · TextGrid 文件标记恢复并跟随主题
-
-- 修复共享按钮样式覆盖 TextGrid 文件状态颜色的问题。已有标注的录音改用主题色文字和独立左侧色条，选中行保留可读文字，实心全部着色时使用主题对比色。图例同步更新，文件关联、标注编辑与保存语义保持。
-- 涉及 `frontend/src/modules/annotation/AnnotationPage.vue`、模块 README、`docs/testing/p17/M12-report.md`、`docs/project-status.md`、`docs/plans/task-ledger.json` 与本记录。
-- Windows：50 项 annotation 定向测试、typecheck、contracts:check、ui-data:check、build:workbench 通过；独立 Chrome 合成内存文件的实际页面验证 72 种主题/按钮/背景设置组合、原标注/无标注/自动保存/多候选、实际加载选中、悬停和筛选通过。最终 EXE、Qt 原生目录链、macOS 与公开网站未重验或更新，已打开源码窗口需重启载入。详见 M12 报告同日补充。
-
-#### 2026-10-18 · 生理参数合成舌部平滑、分享选择与微扰超音段
-
-- 原生舌面/舌叶连接按弧长局部平滑，保留接触约束并同步几何与声学，方法升至R21。分享目录补齐当前模型自存与内置构型，支持全选、全不选、重新选择自存项和子集导出，勾选后的状态同步更新。
-- 全局调整与超音段增加jitter/shimmer固定值和相对偏移，支持时间/关键帧区段及叠加限幅，沿用序列种子并在结束/取消后恢复声源。强度0–100，不作为测量百分比。
-- 涉及共享前端preset-pack/presets/app/scene/articulation/features/sequence-controls、核心animation/sequence_controls/suprasegmentals/document/engine、R21补丁和三端构建入口、Windows DLL/Wasm锁及资源登记、定向测试/验证脚本、README/核心架构/ADR/审查/状态/台账。Windows151项、Qt3组、Chrome真实Wasm19组、前端14项及类型/契约/UI数据/构建通过。修正E2E隔离环境重复通信编号的测试缺陷，失败记录保留。最终状态文案/真实浅深主题复核后19组再次通过，72资源幂等及架构/文档零错误，自有scratch已清。
-- 已完成详细代码审查，提出网页长期保存、配额失败恢复、名称规则统一、旧包重算导入、旧构型读取及几何/性能建议。按井井确认，本轮交付源码与Windows/Web验证，Mac原生R21未编译，最终EXE/Mac应用和公开网站未更新，完整参数空间与实体听辨另验。见[审查与验收](docs/testing/m10-smoothing-review.md)。
-
-#### 2026-10-18 · LPC 分析声道与参考频谱
-
-- 只读复现指定双声道录音，图中异常DC曲线由第二声道混入均值复现，均值/两独立声道均与旧LPC函数逐字节一致。增加明确的分析声道选择，保留旧均值缺省与独立试听，旧请求幂等输入兼容。
-- 新增显示频谱图按钮，以同选区、预加重和Hamming窗的FFT与LPC叠加，明确峰值对齐仅比较形状。当前PNG随叠加显示保存，旧JSON兼容，账号保留设置。Windows/Mac/网页共用同一页面、核心和执行器。
-- 涉及LPC页面/state/display/导出、核心FFT参考、worker/请求/设置/错误白名单与生成契约、浏览器科学包候选，模块/操作说明和正式说明书正文/索引、定向测试/Qt与浏览器脚本、计划/验收/状态/台账。98项科学/导出、12项接口与12项前端、类型/契约/UI数据/保留资源构建和说明书严格检查通过；实际Qt任务/原生PNG/三件套及四布局、Chrome真实Worker九组功能通过，无上传。跨运行时严格比较保留一处约1.52e-10 dB的均值LPC近零点失败，原门槛不变；FFT及声道1比较通过。最终浏览器包源码锁定、说明书源/public/dist一致，文档/架构零错误，自有scratch已清。Mac实机、最终EXE/Mac应用和公网未更新或重验，详见[验收](docs/testing/m04-channel-reference.md)。
-
-- 井井确认租用Mac到期未续租，本轮Mac实机不可用。按最新要求不再保存余下草稿，原窗口退出后经统一入口重开到LPC页面。
-
-#### 2026-10-18 · 音频藏信息的频谱显示与画笔尺寸
-
-- 音频选择后自动显示可编辑语谱图，单音频自动选中，声道/FFT自动刷新。图窗宽度随面板、默认高度320px，可拖动或输入调整至180–800px；FFT和音频尺寸不改变图高。Y轴上限默认5000Hz，可在Nyquist以内自选，时间/频率刻度随视图更新，调整频率上限和图高保留笔迹，网页按账号保存显示设置。
-- 修复画笔抗锯齿将1px扩成3px的问题，与图片涂鸦和核心统一像素中心距离规则，提供真实轮廓。音频笔迹记录绘图宽高/显示频带并按覆盖面积映射到原STFT网格，保留原始相位、未覆盖单元、另一声道和旧任务语义。
-- Windows/Mac/网页共用页面、pixel-stroke和Python核心，追加兼容契约/设置白名单及网页科学运行库候选；涉及模块README、核心架构、Qt/浏览器定向脚本、测试及验收/状态/台账。54项Python、24项前端、类型/契约双向/UI数据/保留资源构建、真实Qt10组/4布局与独立Chrome真实Wasm11组通过，最终scratch清理完成；文档2318文件/447来源/163任务及架构零错误，定向diff/JSON/JS语法通过，历史快照断链单列。最终EXE、Mac应用和线上网页未更新，Mac实机及服务器设置端到端未验。
-
-#### 2026-10-18 · 唇形提取的音频输入选择
-
-- 预览模式准备阶段可手动选择麦克风、外接声卡或线路输入，切换实时计算/视频录制及刷新设备保留选择。采集中仍锁定设备，预览继续只使用摄像头；界面补充用途提示。
-- 补齐尚未授权时的设备读取：Windows/macOS/网页共用授权并刷新入口，短暂启用音频以读取完整具名列表后立即释放，普通刷新不重新打开麦克风。Qt区分设备读取用途，只请求音频权限，拒绝后可重试，原始Invalid state转换为明确授权提示。保留真实设备ID、显式声卡选择及设备占用保护。
-- 涉及唇形页面、模块README、正式说明书及生成阅读资源、开发说明、Qt回归脚本和验收/状态/台账。24项前端定向、类型与保留旧资源构建、严格说明书校验和生成通过。实际隔离Windows Qt五组验证所有音频输入可选、声卡选择保留、录制请求精确设备约束、打开期间锁定与失败恢复、浅深布局通过；未开启实体设备。自有scratch已在测试进程退出后按归属/联接检查清理。文档/架构零错误，public/dist说明书章一致。随后按井井要求由统一入口重启至唇形页并置前，实际窗口确认预览模式麦克风选择已启用、新提示可见。最终EXE/Mac应用、实体声卡录制和公网未更新或重验。
-- 本次补充涉及共享devices/page/port和desktop平台、Qt宿主权限门、定向测试及权限验证脚本。29项前端、6项桌面权限与类型/契约/UI数据/构建通过，实际Qt六组受控设备验证及Qt/独立Chrome真实虚拟设备权限、拒绝重试、名称开放和音轨释放通过。说明书授权正文及9图已同步重采，21章1095素材strict/生成、三份资源一致及实际Qt浅深9图加载/放大通过，未调用实体设备。文档/架构零错误，自有scratch已清。Mac实机/Safari、最终成品和公网更新另验，当前用户源码窗口需重开载入补充，见[M05验收补充](docs/testing/m05-offline-batch-report.md#同日补充未授权音频设备列表与三端流程)。
-
-#### 2026-10-18 · 参数图窗即时勾选与论文式图例
-
-- 参数显示改为当前图窗的直接编辑：点击图窗/标题或下拉框同步右侧勾选，勾选即绘制、取消即移除，新窗为空，各窗独立。移除分配、从图中移除及清空图窗按钮，清空勾选直接清空当前窗。放大时保留右侧参数操作，恢复配置后勾选与曲线一致。
-- 图线采用稳定的八色配色、细线及淡网格，保留原数值、缺口及自动双轴规则。紧凑无边框图例避让曲线，空间不足移至上方，名称完整换行；PNG/SVG及整幅图共用布局。Windows/macOS/网页共用同一前端源码。
-- 涉及参数显示Page/Figure/state/export及README、前端架构、定向测试/Chrome与实际Qt脚本、正式说明书正文及16张当前配图、生成阅读资源、验收/状态/台账。14项定向、类型、保留旧资源构建、契约/UI数据，Chrome10类交互布局及12组标注回归通过。实际Qt合成SQLite/XLSX、切窗/新窗/合并/刷新恢复、浅深PNG/SVG与Praat整幅图通过，最终PNG标题显式使用图窗名，排除当前标记；说明书21章1087资产strict/生成、13项阅读器测试及实际Qt浅深各16图加载/放大、三份资源SHA/章节一致、实际整幅PNG逐块CRC及300dpi通过。关键配图、浅深图面及导出效果已目视核查，自有scratch均已清；文档/架构零错误，见[本轮验收](docs/testing/2026-10-03-m02-r2-report.md#2026-10-18--当前图窗即时勾选与论文式图例)。最终EXE/Mac应用未更新，Mac Qt/Safari/实体DPI未验。
-
-- 井井随后授权同步网页版并重启工作台。定向控制构建与线上50块归一化一致，只有M02功能/样式及对应说明书更新，36文件7,453,993压缩字节原子上线`m02-live-plots-ce0b41d089be42249a21f1d043c23e3e`。候选/公网独立账号各8类完整交互、实际XLSX读取/账号恢复/PNG-SVG及300dpi和17图位16图加载通过；36项HTTPS、2053发布清单及765运行库完整核对，原后端/服务/首页/配置保持，无重启，回退保留。补换遗漏的第17个旧流程图位，复用当前双图窗截图，源说明书/索引和实际Qt阅读器再验通过。源码工作台已先保存原图窗配置，再正常关闭并由统一入口重启至参数显示页。两个QA身份停用，自有6444份临时输入/构建/profile已按摘要清理，保留最小发布增量、报告和线上回退。
-
-#### 2026-10-18 · 录音说明书与当前操作同步
-
-- 正式录音章补充录音前准备、XLSX示例、设备区横排、Ctrl＋滚轮、任务录音归属及五种导出范围，说明全部历史包含各版本且禁用单一版本选择。降噪说明按当前功率谱减实现核对，补充噪声估计、1024帧窗/256帧步长、强度、0.15增益下限、频率平滑、原相位及声道/版本保留；同步当前浏览器本机工程保存方式。
-- 涉及`manual/chapters/m16.json`、`manual/project.json`及软件专用素材，更新8张配图并新增准备提示、时间缩放、历史导出3张，保留原稳定标识及两份例音。新增定向采图/阅读检查脚本，验收、状态和台账同步。21章1071资产严格校验、阅读资源生成、17项阅读器测试、类型与保留旧资源的工作台构建通过；实际Windows Qt浅深各11图加载/放大、三份资源SHA及章节一致性、两例音元数据检查通过，配图和阅读排版已核查，自有scratch已清；文档2307文件/447来源/163任务和架构零错误，当前源码窗口已正常重启载入最终资源。采图使用合成输入，无实体设备/听感及其他平台新增验收，最终EXE/Mac应用与公开网站未更新。
-
-#### 2026-10-18 · 源码调试窗口的按需页面资源
-
-- 唇形提取空白已定位为运行中窗口仍引用旧CSS，而随后干净构建移除了旧哈希文件。已正常关闭并重启当前源码窗口恢复页面；增加`npm run build:workbench`保留调试窗口仍需的资源，干净发行构建保持原命令。唇形按需加载增加进度与失败后重启的提示。
-- 涉及`frontend/package.json`、`AppShell.vue`、源码入口文档及状态/台账。当前119份资源在调试构建后均保留且SHA不变，类型与最终工作台构建通过。实际Qt确认唇形设备/图窗/记录控件恢复，另在隔离窗口拦截该页CSS，确认显示重启提示；原窗口已正常重启恢复。报告见录音本轮验收引用，未改用户工程/录音/设置，最终成品及公开网页未更新。
-
-#### 2026-10-18 · 唇形离线音视频回放与采集状态
-
-- 修复离线分析后的同步回放在原编码不受 Qt 支持时只播放唇形的问题。桌面自动准备本机 VP8/Opus 临时回放，保留逐帧时间与音视频相对起点，覆盖容器报错及只加载音轨的情况，转换失败可重试。源文件和科研数据不变，保存视频继续为 MP4，输入保留 MP4/AVI/MKV/MOV/WMV/M4V/WebM。
-- 四个模式依次更名为预览、实时计算、视频录制、离线分析，原处理方式保持。左下角在切到离线分析后继续显示本页上次采集统计并可展开释义，当前离线结果另列解码、推理、检出和未检出。
-- 说明书静态配图已按当前界面更新：替换原6张，补入离线入口、同步回放与采集统计3张，共9张。浅色最大化2560×1600、原生DPR1.5、页面100%，局部防抖图由完整原图裁切标注；图注、稳定图节点、素材摘要和本章搜索索引同步。实际Qt采图使用公开测试图生成的合成视频及合成采集输入，作者原有真人演示视频保持。新增capture/register/verify_m05_current脚本，正式素材仅software-only/git:false。严格说明书校验、软件阅读资源生成和前端构建通过，实际Qt阅读器浅深色各9张加载/放大、三份资源摘要和章节内容一致性检查通过，最终截图已目视核对；文档/架构检查零错误，本轮scratch收尾均为deleted。
-- 涉及唇形页面、port、desktop M05 适配与桥接、worker 媒体编码入口及新增 m05_playback.py、对应前端/编解码回归和实际 Qt 脚本，以及模块说明、正式说明书与生成阅读资源、原验收报告、状态及台账。39 项 Python、24 项前端、4 项桌面权限、类型/契约/UI 数据、说明书严格校验与生成通过；实际 Qt 六组通过：MP4/MKV/AVI 回放画面和非零音轨、同步/125 ms 偏移定位、AVI 输入保存 MP4、六组浅深布局及离线模式保留采集统计。文档/架构检查零错误，自有测试 scratch 已清。最终 EXE、实体扬声器/采集设备及其他平台未重验。
-
-#### 2026-10-18 · 录音任务示例改为 Excel 工作簿
-
-- 导入任务的示例按钮改为下载`录音任务表格示例.xlsx`，由既有XLSX库生成真实工作簿，包含中文列名、两行示例、数值次数及列宽。CSV/TSV/JSON导入兼容保留，Windows/macOS与网页共用这一页面和生成逻辑。
-- 涉及录音`task-import.ts`/`RecordingPage.vue`/README、M16-R3定向测试、历史R3/R4 E2E下载断言、当前Chrome验证与状态/台账/验收。25项定向、类型、构建、Chrome实际下载/工作簿回读/重新导入三条任务通过，scratch已清；文档2301文件/447来源/162任务零错误、脚本语法/JSON与定向diff通过，历史快照断链单列。当前已打开窗口需重启；Qt原生保存对话框、Excel实体应用、Mac/Safari及成品未重验，未公开部署。
-
-#### 2026-10-18 · 录音任务归属、导出范围与设备区布局
-
-- 修复新建任务后录音前自动保存清单导致选回上一条任务的问题，固定录制任务身份；保留已删除任务的历史录音选择。设备电平移到播放音量右侧，检测按钮并排，收紧下方布局；波形和语谱图新增Ctrl＋滚轮时间轴缩放。
-- 核对并统一当前、选区、任务选用、全部及全部历史五种导出范围。当前任务无录音时仍能批量导出，全部历史禁用单一版本下拉，网页版选区越界不再静默截短。处理进度及工程JSON在Windows短暂文件争用时有界重试原子替换，永久失败继续保留错误。
-- 涉及共用RecordingPage/RecordingWave/state、网页录音适配/工程、桌面recording/storage/jobs/service、定向前端/Python/Qt/Chrome用例及模块说明/架构/状态/台账。Windows/macOS与网页维护同一套适用源码，上一轮准备提示同时保留；Python49项、前端29项及类型/契约/UI数据/构建通过；最终实际Qt八组与Chrome四组、浅深布局通过，各轮scratch已清。文档2299文件/447来源/162任务零错误及JSON/语法/diff通过。当前源码验证与成品/线上状态分别见[录音验收](docs/testing/2026-10-04-m16-r4-report.md#2026-10-18-任务归属导出缩放及文件争用)。未重打EXE/Mac应用或公开部署，实体设备、Mac Qt与Safari未验。
-
-#### 2026-10-18 · 录音前准备提示
-
-- 未新建录音工程时，点击自由录音、开始录音或设备与录前检测，弹出先新建工程、再选择设备并完成录前检测的提示。已有工程但未选输入设备时，录音和检测入口也提供引导；保留采集和后台处理中的按钮锁定。
-- 涉及 `frontend/src/modules/recording/RecordingPage.vue`、模块 README、`tests/e2e/m16-r4.cjs`、`scripts/verify_m16_preparation_qt.py` 及验收/状态/台账。类型、23项录音定向测试、契约/UI数据、构建和 E2E 脚本语法通过；实际 Windows Qt 浅深主题三入口、无设备拦截、合成输入的检测/自由录音保存与锁定通过。文档2297文件/447来源/162任务零错误、台账JSON及定向diff通过，历史快照断链单列。临时工程/采样已清理，保留报告和截图。实体设备、完整历史 E2E、最终 EXE 与跨平台未重验，未发布；当前已打开的旧工作台需重启生效。
-
-#### 2026-10-18 · 免安装版缓存目录选择与查看
-
-- 按井井要求，免安装版首次明确选择运行、更新下载和普通浏览器缓存的专用目录，替换 EXE 后沿用；设置显示实际路径并支持打开。追加已知旧缓存检查、路径/占用、打开核对和勾选确认清理。按井井确认保留 GPU 磁盘缓存并单列路径，经过未保存保护、共享 profile 租约及安全退出后清理。设置、草稿及研究资料保持原位置，旧目录不自动搬动或删除，安装版保持原目录。
-- 涉及启动器、桌面路径/缓存/更新/退出协调与原生桥、设置组件/端口、定向测试和成品 QA 输入适配、使用说明、架构/计划/状态/台账。Python167项、Windows 原生选择取消/确定、真实 Qt 浅深/窄窗/确认与占用保护、图形缓存清理后真实草稿重开、前端4项/类型/契约/UI数据/构建、说明书严格校验/生成及文档检查通过，范围见[验收](docs/testing/portable-cache-location.md)。自有 Qt scratch 已清，统一源码工作台已启动。全仓架构观察到8项同期 M10 资源登记差异，未扩改；最终 EXE、真实冻结换版和安装卸载未重验，未发布。
-
-#### 2026-10-18 · 三端统一生理参数合成
-
-- 接入男性 JD2/女性 W02 与按模型保存，新姿态默认 120/200 Hz；已存 IPA 生成序列，按音类提供可改时长。新增选择音标分享/导入构型包、整段固定/相对调整、按帧或时间叠加超音段特征、上下唇独立控制、闭塞/释放/送气/正负 VOT。旧普通过渡保留，文档写 v8、构型包写 v2，保留旧文档读取。
-- 修复舌面下压/舌叶连接/舌底拖动死区、短试听浮点边界、空曲线编辑、爆破详情折叠与播放末帧唇位保留；同步唇面几何/面积/原生合成。沿用气压与 jitter/shimmer，新增独立分析参考的 F0 试听电平补偿，桌面/Wasm 播放及视频准备上限 60 秒，保留受限服务器回退 5 秒。桌面不再误弹服务器能力提示。
-- 涉及共用 `frontend/public/vocal-tract`、前端平台/M10页面、`phonetic_core/vocal_tract`、浏览器/桌面状态与文件、VTL补丁/Windows-Wasm-Mac构建和资源/来源、定向测试及本轮ADR/使用说明/验收/状态/台账。Windows 146项、Mac ARM64原生19项、真实Chrome Wasm17组和实际Qt文件/浅深主题3组通过。固定姿态120→300 Hz播放差0.31 dB，60秒Wasm准备29.09秒；详情与一次未复现的早期预览断言见[验收](docs/testing/m10-shared-controls.md)。前端14项/类型/契约/UI数据/构建、架构/文档/资源幂等检查通过；修复资源登记同轮摘要读取，统一入口已启动并实际加载R20，QA scratch已清。最终EXE/Mac应用、公开网站、Mac Qt/Safari、实体听辨与60秒完整MP4未验/未发布。
-
-
-
-### 3.0.3 · 2026-10-17
-
-用户可见完整文案：[3.0.3更新小记](release/notes/3.0.3.md)，为井井编辑确认的版本，与GitHub Release正文及应用更新说明一致。最新同版本成品与发布证据见[桌面优化替换验收](docs/testing/release-3.0.3-replacement.md)，此前裁剪证据见[依赖裁剪与发行验收](docs/testing/package-trimming.md)。本次发行还包含已冻结的参数离线预测、手动覆盖及32次/0.99动量GL，独立神经组件的环境/权重不入主包；对应混合任务中的官网、Linux及规划部分继续保留在原记录中，不一并归为桌面发行验收。3.0.2已有修补包含在内。
-
-以下保留各阶段的实际检查范围和当时状态。最终身份以本次同版本替换成品及发布回执为准，此前裁剪成品身份保留作历史证据，历史未上传说明不覆盖本次明确授权与已发布结果。
-
-### 2026-10-17 · 3.0.3 同版本成品替换
-
-- 体积复核确认先前依赖裁剪完整保留，新增约1.04 MB主要来自网页登录专用字体。井井随后指定沿用已打包成品，撤回尚未入包的网页资源拆分试改，不重新构建；默认网页构建与现有源码业务入口保持。
-
-- 按井井明确授权重新打包桌面优化并替换服务器/GitHub的3.0.3；随后要求直接替换EXE、不写文案，保留现有Release正文/notes/版本和标签。仅同版本应用及必要更新ZIP、大小/SHA和来源清单在本轮范围，源码不整体推送。
-- 新冻结构建25f561已生成495186511字节免安装EXE、497102829字节安装EXE及495187077字节同字节更新ZIP，均低于500 MB。457项前端、类型/独立构建、静态审计及封装通过，科学/Qt归档保持；旧本机成品由封装入口按规则清理，在线旧版保持。新最终字节15阶段验收在local-package-0f4ab890全部通过，默认GPU168帧/临界宽度288采样、科学/安装卸载/缓存/换版及自有运行副本清理通过；补充冻结语谱接口输出SHA与源码一致，重复4.30–4.82ms。服务器9路径完整SHA、GitHub7附件大小/digest及6项HTTPS/冻结更新解析器核对通过，已替换两个EXE及必要更新ZIP/清单。原正文/notes/版本/标签保持，未推送源码或部署网页服务；网络中断后按当前SHA续做，失败保留，传输及QA运行副本已清、旧服务器回退保留。记录于docs/testing/release-3.0.3-replacement.md、项目状态与对应台账，不沿用旧包验收为新包通过。
-
-### 2026-10-17 · 桌面相同预览与请求合并优化
-
-- Windows共用语谱图复用最近一次成功视图，保留完整输入SHA及视图变化失效，省去相同请求的IPC/Praat重算；录音工程同窗口预览以不超过4 MB数值数组复用，仍检查版本、片段及文件身份/大小/时间，关闭释放。10秒双声道合成输入重复调用分别约7.4→0.2–0.3 ms、20–25→3–4.5 ms，完整输出摘要一致，不计为首次计算或最终EXE端到端提速。
-- 桌面适配器合并尚未结束的同参数只读查询，实际适配器夹具10次语谱/参数表各只发1次原生请求。写操作形成查询边界，完成或失败后重新校验，取消/提交/导出/录音及有状态交互保持独立；单一调用者不额外复制结果。
-- 涉及backend spectrogram_session、desktop recording/service、frontend desktop/coalesced-requests，定向测试及两份合成验证脚本、三处架构、实施计划与现有性能报告/状态/台账。同期task-poll泛型仅补类型；既有科学测试隔离缓存及补齐伪存储实例标记，原断言保持。30项Python、457项前端、类型/契约/UI数据/生产构建及实际可见Qt浅深主题完整预览通过，数据/像素一致，重复本机接口约3.3–3.7 ms。失败试验与回执保留，任务scratch已清，早期pytest-1100清理被自动审批blocked by policy拒绝并保留。文档零错误，全仓架构两项同期声道脚本摘要不符单列。科研算法/精度/默认值不变，现已纳入25f561最终成品并完成同版本替换；源码微基准与最终EXE接口结果分别记录，实体设备/多小时负载未验。
-
-### 2026-10-17 · 依赖精确裁剪与3.0.3重新打包
-
-- 按井井要求仅排除非必需NumPy测试、OpenCV Haar XML、IDLE编辑器及交互帮助主题，1179文件/26,008,692展开字节；保留全部157份Qt语言、公共numpy.testing/_natype/原生辅助、科学库/MKL全部CPU及线程变体、字体、精度、许可和版本证据，原环境不修改。
-- 统一release/PACKAGING_RULES.md边界，涉及scripts/release_content_policy.py、prepare_trimmed_runtimes.py、package_local.py、build_v3_local_preview.py、audit_release_contents.py；release/prepare_lean_runtimes.py、compact_payload.py、compact_host.py及定向测试。相同宿主输入/共享路径完整摘要校验后原字节复用119,863,056字节归档，避免重压；未知字段或实际输入变化仍拒绝复用。
-- 32项边界/篡改拒绝、442项冻结前端、类型/UI数据/隔离构建及科学/图像/媒体双侧对照通过。首轮两侧动画夹具缺metric-spec.json，补齐实际资源重跑且保留失败；另修许可重复目标计数，字节保持。科学源码333文件与比较输入一致。源码入口独立可见首页正常退出。
-- 生成同一EXE的3.0.3免安装494,149,024、正式安装496,063,939、更新ZIP494,149,590字节，Windows文件版本一致。最终15阶段验收、默认GPU可见168帧/楷体临界288帧、自有窗口人工检查、工程外科学任务、长路径安装/卸载与研究资料保留、两种换版通过。新增verify_trimmed_startup.py和受管verify_shared_fallback.py，三轮交替冷启动中位数55.245→54.163秒，新包三轮复用8.633–9.559秒、跨构建宿主复用、73文件复制回退/418宿主摘要通过；scratch清理完成。
-- 按本轮授权上传服务器/GitHub，采用shaozi-writing-style形成release/notes/3.0.3.md，井井编辑后明确指定使用。frontend/tests/updates-browser.mjs支持实际文件并通过7组浅深/窄屏/大字/滚动检查。更新third_party/source-registry.json、本机参数模型元数据及仓库规范，记录冻结后获准公开随应用分发的权重/EXE摘要，不扩展至原始训练数据或独立神经组件。服务器9路径完整SHA、HTTPS清单/下载HEAD与Range通过，GitHub v3.0.3正式Latest的7附件大小/digest通过，stable/preview两频道均为3.0.3。冻结更新解析器从两来源发现同版/同文案/同包身份；未下载或应用更新。井井随后明确确认仅补齐末条结尾的两个星号，文件其余字节保持；正文SHA 85f400df…。实际更新弹窗7组复核通过，服务器5份说明/校验元数据定点CAS修订、GitHub正文及3份说明/校验附件同步，冻结更新解析器两来源读取一致。EXE/ZIP/安装器与许可附件摘要及原GitHub附件ID保持，未重打包。
-- 同步docs/testing/package-trimming.md、project-status.md与任务台账。被替代的首轮失败stage清理命令被自动审批以blocked by policy拒绝，未执行/重试，目录与诊断保留；成功stage不受影响。实体设备、其它显卡、第二台干净电脑、长期完整负载及跨平台未验；同期源码改动不整体推送，不将Git基线等同于本次冻结快照。
-
-### 2026-10-17 · 桌面与网页版重复计算排查及修复
-
-- 修复PDF隐藏零尺寸触发重复栅格化、首次打开先按默认宽度提前渲染，参数图/录音波形/历史F0与对比图在选区或状态变化时反复生成静态图线，以及专用图窗隐藏后无效尺寸重算。PDF首页/语言切换复用140ms尺寸合并，真实数据、时间窗和可见尺寸变化仍刷新。
-- 参数估计、EGG、LPC、变调、语谱图重建和录音页隐藏且空闲时暂停自动查询，运行中任务/采集保持跟踪，切回立即刷新；录音轮询保持单一计时链并清除后端已结束的任务状态。声道监视器隐藏后停止分析请求，账号心跳及必要保存保护保留。
-- EGG显示dB变化复用原精度科学谱与CQ/SQ，灰度单独重绘，每会话当前视野矩阵缓存上限16 MB。21项真实科学/原有数值回归通过，与旧冻结实现对照，两个显示范围的科学数据和PNG逐字节一致，谱/CQ计算各2→1。
-- 涉及共用AppShell、相关模块图窗/轮询、vocal-tract/monitor.js及三处资源身份、backend/egg_preview.py、定向测试与验收脚本、前后端架构及状态/台账/报告。全量检查发现既有M18来源覆盖表少一项，按现有来源登记补齐PyQt6-SIP，无新增依赖或许可变化。
-- 已完成独立Chrome计数：12次隐藏/显示PDF栅格12→0，多类图线12/24→0，10次选区变化参数/录音/F0路径各20→0；隐藏空闲查询归零，真实任务继续查询且结束后停止，声道隐藏查询为0。434项前端、类型/契约/UI数据及构建通过。当前旧EXE f281ad61…在相同PDF的12次标签切换仍栅格化30次，实际可见默认GPU证据已保存。全仓架构另有5项既有资源摘要失配及2项同期网页资源未登记，已记录，未以定向通过替代全仓通过。
-- 按井井追加要求，完成修复/验证后统一生成3.0.3免安装与安装版，同一冻结EXE及正式安装器分别497,341,875/499,257,209字节。由冻结版本生成主程序/启动器PE版本资源，修复原安装器属性固定3.0.0、主EXE属性为空，最终两EXE均为3.0.3。涉及版本元数据、scripts/windows_version_resource.py、build_v3_local_preview.py、release/cached_launcher.py及installer.iss。15类成品门槛及同SHA原生补验通过，PDF首页实际宽度一次/12次切换额外0、浅深说明书节点保留且焦点无框、168帧/288尺寸采样通过。冻结后同期RecordingPage/AppShell网页修改保留，另跑442前端/typecheck与浏览器回归通过；成品保持已验冻结字节。3.0.2候选仅作诊断，网页修复尚未部署。具体身份、命令、证据、清理和未验范围统一见docs/testing/redundant-work-report.md。
-- 追加冻结包依赖只读审查：列出Haar XML、其它语言Qt qm、保留必需辅助后的NumPy测试、IDLE/help数据共35,177,798逻辑字节，唯一内容27,803,226字节；未改裁剪规则或成品，不把展开大小当EXE减幅。包内EGG/M05模拟缺失探针确认整删NumPy tests会失败，保留_natype后指定计算/绘图/FaceMesh通过且scratch清理。MKL/科学默认值、许可、原生兼容分支和已共享OpenCV保留。
-- 最终绘制检查首轮4帧因侧栏横向焦点滚动产生负坐标，像素工具NumPy负切片误取空区域。修正为与实际截图求交，保留全部168帧及像素门槛，原帧复查最低32像素通过；保留失败证据。验收resume改为保存先前图像、使用新自有配置重跑完整可见范围，相同SHA的前置门槛保持；不改产品字节。
-- 原生取图补归属校验：旧屏幕区域图未确认前台属于测试窗口，已作废并排除，删除请求被自动审批以blocked by policy拒绝，该误截文件仍保留在本机验收目录。新增owned_window_capture.py按自有PID/标题核对并PrintWindow取指定窗口，集成主成品与独立EXE验收；同步严格打包规则的测试故障条目。首次独立补验因未先打开M17标签失败，改为从侧栏打开并等待真实页面/字体就绪，保留失败与清理回执。最终同SHA指定窗口原生图人工检查和正常退出0通过；误截图删除阻塞单列。
-- 收尾文档校验2182文件/442来源/135任务零错误，三件分发完整SHA再次回读一致，版本无漂移，Python/JS语法与定向diff检查通过。主QA及本次探针scratch均deleted，必要证据保留，未公开发布或push。
-
-### 2026-10-16 · 使用说明定位卡顿与目录框线修复
-
-- 同章目录、搜索和引用跳转保留正文及媒体元素，减少重复挂载与资源请求；连续滚动位置合并为最多每250毫秒保存一次，切章、切换标签、关闭及页面隐藏时立即补存，保留异步取消和工程修订失效规则。
-- 修复共用按钮的键盘焦点样式覆盖说明书目录，导致选中章节重新出现框线的问题。目录保持底色/文字选中提示，键盘焦点使用文字下划线，其他按钮焦点提示保留。
-- 涉及frontend/src/manual的ManualReader.vue、manual.css、README.md，frontend/src/design/buttons.css，浏览器导航夹具和tests/e2e/manual-outline.cjs、scripts/verify_manual_performance_qt.py，以及台账、当前状态和docs/testing/manual-performance-report.md。
-- Windows独立Chrome的18模块图标、7组交互、6组主题/字号布局、6种按钮样式/材质键盘焦点及5项异步/保存边界通过；401项全量前端测试（含28项说明书/音标表定向）、类型/契约/UI数据/build通过。可见默认GPU Qt 6.11.0实际工作台中，同章定位保留正文、资源重读13/20→0、长任务170/82毫秒→本轮未观察到，12次滚动写入12→2，浅深键盘无框、隐藏恢复/关闭保存及12次帮助/音标表切换通过。文档校验2105文件/126任务零错误，历史断链另列。最新Chrome/Qt scratch deleted；首次失败测试的空scratch因进程引用保护暂留，回执保留。
-- 未重建主程序EXE、推送或发布。反馈者版本尚未取得，持续无响应未复现，整章首次渲染与资源同步读取仍保留，长期运行、实体DPI/设备和跨平台另验。
-
-### 2026-10-15 · 论文精读栏目说明删除与找回
-
-- 请看这里~ 支持右键或 Shift+F10 删除本机副本；确认后隐藏，重启、目录更新与自动检查均保持删除状态，批注保留。获取往期可按年月重新选择该说明，预计大小及下载只计单份 PDF，推荐论文数量保持独立。
-- 复用现有删除偏好，补齐自动/手动下载与删除并发的版本检查、共享缓存保护和写入失败回滚。涉及论文页、桌面论文服务、定向测试与 Qt 验证脚本、模块 README、说明书正文及生成阅读资源、当前状态与任务台账。
-- 60 项桌面、8 项前端、类型/契约/UI数据、前端构建、严格说明书校验/生成及可见默认GPU Qt浅深删除/服务重建/启动/往期恢复/笔记保留通过。删空列表与更新帮助正文阅读通过，测试scratch清理且诊断记录保留，文档/定向差异检查通过。详见[验收记录](docs/testing/m18-notice-report.md)。未重建EXE或发布，用户实际库未删改。
-
-
-### 3.0.2 · 2026-10-13
-
-各功能原记录保留开发时验证边界，本轮成品与服务器结果见打包条目及发行验收。
-
-### 2026-10-13 · 论文深色模式可读性
-
-- 开启背景图时，PDF 纸张保留白底及原始文字、图表颜色，修复深色主题下深底黑字。原文、中文译文和论文解读共用此修复，文字选择层与批注样式保持。
-- 涉及 `frontend/src/design/background.css`、`scripts/verify_m18_paper_background.py`、验收报告、当前状态及 `M18-PDF-PAPER-COLOR` 台账；保留同期 PdfReader 数值输入修改。
-- Windows 当前源码：13 项论文/引用/配色测试、typecheck、contracts/ui-data 检查与 build 通过。可见 Qt 默认 GPU 使用真实原文/译文/解读 PDF，深浅主题属性及背景开关共 12 组，白底像素、无反相与拖选通过，截图已核查。自有 scratch 已清理，首次测试缺少独立任务库、首轮窗口释放导致的清理等待已修正，诊断与截图保留。最终 EXE、跨平台未验，未打包或发布。见[论文背景验收](docs/testing/m18-paper-background-report.md)。
-
-### 2026-10-13 · 多标签切换与共用图窗性能
-
-- 参数估计切换标签时保留已打开页面，避免每次重新创建、扫描文件和读取关联标注；关闭标签仍释放当前输入。共用波形与科学图窗忽略隐藏造成的零宽度，沿用最后可见尺寸，避免隐藏和恢复时反复绘图、请求语谱图。波形与科学曲线缓存 SVG 路径，光标和标记更新复用静态图线。
-- 涉及 `frontend/src/app/AppShell.vue`、`WaveformViewport.vue`、`ScientificPlot.vue`、前端架构、合成夹具 `frontend/tests/tab-performance.html`、`tests/e2e/tab-performance.cjs`、`scripts/verify_tab_performance_qt.py`、[验收报告](docs/testing/tab-performance-report.md)、状态与台账。
-- Windows 当前源码：六个60秒音频图窗、每条12000点曲线的Chrome对照，12次切换额外语谱图请求24→0，光标10次变化的曲线路径重建60→0。独立可见Chrome及默认GPU可见Qt浅深主题、实际AppShell往返参数显示/EGG/LPC保留输入且不重新扫描通过，Chrome关闭重开、真实缩放/尺寸/科学数据更新通过。37项定向测试、typecheck、contracts:check、ui-data:check、build及文档检查2024文件/108任务零错误通过，定向差异检查通过。初轮夹具编译、计数边界、按钮定位及scratch摘要遗漏已修正，失败证据保留，八轮自有scratch均已清理。最终EXE、井井原窗口/文件及长时间多模块负载未验，未打包发布。
-
-### 2026-10-13 · 全项目数值框小数输入与编辑保留
-
-- 公共时间精度指令仅在显示变化时回写，保留语谱图等页面的小数点和光标。按用户后续要求检查全部同类框，修复无关刷新覆盖 EGG 时长／F0 表的未完成小数、播放条清空时间引发显示异常；所有手写 value 绑定的延迟提交数值框统一保留编辑模型。
-- 涉及公共时间指令、新增 numeric-input 提交显示助手、播放条／背景设置、EGG 时长、参数显示时间窗、标注偏移、F0 表、MFA Beam、IPA 字号、PDF 页码与录音帧选区；两套输入夹具／浏览器回归、提交助手单元检查、模块 README、UI规范、[数值输入验收](docs/testing/numeric-input-report.md)、原[语谱图复现](docs/testing/m09-decimal-input-report.md)、当前状态与 P04-NUMERIC-INPUT／M09 台账同步。
-- 修改前语谱图 `0.1` 变 `10`、EGG 时长 `1.2` 变 `102`、F0 刷新中 `150.25` 变 `15025` 均复现。Windows 当前源码：27份Vue文件96处数值声明核查、浅深256项数值／原生关键帧输入检查、397项前端测试、已有时间4组与语谱图10组回归、类型／契约／UI数据检查及前端构建通过。文档2027文件／427来源／109任务无错误，定向差异检查通过。范围、单位、时间精度、无声空白和整数规则保持。失败诊断与截图保留，自有 scratch 按清单清理；PDF 合成夹具有 ResizeObserver 通知诊断，未扩大为布局验收。实际Qt、最终EXE、IME组合、实体键盘／DPI、跨平台与科学任务本轮未验，未重打包发布。
-
-### 2026-10-13 · 参数显示连续标注重复修复
-
-- 修复选择文字标注后，同一标签逐帧重复、全长波形和参数图出现密集横条的问题。流式表与旧行表统一合并时间连续的相同文字，保留标签变化、空白间隔及间隔后的同名标签，排除时间窗边缘零长度标注。
-- 涉及 `frontend/src/modules/parameter-display/state.ts`、模块 README、`frontend/tests/m02.test.ts`、合成页面 `m02-annotations.html`、`tests/e2e/m02-annotations.cjs` 与验收报告、当前状态及 M02 台账。
-- Windows 当前源码：12 项定向测试、typecheck、build、独立 Chrome 12 组浅深主题／流式及旧表／全长及缩放与边缘检查通过，SVG 与整幅 PNG 导出通过，页面错误 0。初轮夹具漏传数值统计，查看截图后补齐并增加曲线路径／轴范围断言复验；两轮自有 scratch 清理回执为 deleted，报告及截图保留。文档检查与定向差异检查通过。实际 Qt、原生 SQLite、用户原文件、最终 EXE、实体 DPI 与跨平台本轮未验，未打包发布。
-
-### 2026-10-13 · 3.0.2本地打包与流程规范化
-
-- 最新应用冻结后，同一EXE生成免安装、正式安装及更新ZIP。井韶子技能用于说明草稿，最终正文由井井编辑确认并原样保存在release/notes/3.0.2.md。服务器上传获授权，GitHub代码和Releases按最新要求暂停，官网由其他任务维护。
-- scripts/package_local.py统一版本、隔离说明书／前端、输入摘要、可靠缓存、冻结、封装与审计，逐阶段日志和锁；sync_versions.py直接同步package-lock版本而不重新安装依赖。媒体缓存绑定源SHA、编码实现／编码器和元数据，复用前检查实际字节，源素材保持，4项缓存检查通过。
-- scripts/verify_local_package.py固定最终14阶段、同SHA失败续跑、真实OwnedQA安装起点／长路径卸载、缓存中断并发／设置清理、两种真实换版及默认GPU绘制。verify_cached_install.py补--long-paths，verify_update_handoff.py接隔离前端，verify_rendering_cdp.mjs补Absolutely与楷体15号采样，verify_cache_settings.mjs释放完成定时器，原生截图改用现有CIM和DPI感知。cleanup_local_package.py预览优先，核对自有进程／路径／联接，仅移除已确认私有入口且不遍历目标，报告截图保留。
-- 首轮和暂停第二轮候选只留诊断，新包完整验收。最终EXE495855100字节、SHA0d0ab31d26eb4ec4563b03d246cacb3250778f71bbcce2ad6dd7e2faa6c518b9，安装497771194字节、ZIP495855666字节。397前端、生产阅读器、最终14阶段、可见168帧／像素／原生截图、发声页288帧、227字符安装入口／350字符恢复路径真实卸载和研究设置保持通过。编排276.802秒／媒体359全命中，首轮填充477.937秒，媒体独立复跑5.948秒仅为媒体阶段；卸载169.093秒，不声称所有启动或卸载已经变快。
-- deployment/publish_release.py增加可选服务端ZIP生成，derive_release_zip.py先本地复现ZIP，再由已发布相同SHA EXE生成，完整大小／SHA匹配才原子放置。服务器实际ZIP身份一致，减少约496MB重复传输，不改变下载字节或放宽验收。
-- 涉及上述脚本、版本面、发行README／严格规则、更新说明、验收报告、修改记录、台账及状态。QA副本按归属清理，失败日志及截图保留。其他电脑／驱动、跨平台、实体DPI／IME、所有科学组合及长期负载未验。
-- 服务器五件固定下载及两频道已发布，完整SHA回读及HTTPS检查通过，未执行Git提交／push或GitHub Release。
-- 已完成同字节ZIP发布后，核对本轮中断上传留下的104693760字节暂存文件与本地ZIP前缀SHA一致，仅删除该自有暂存文件；回执为upload-part-cleanup.json。服务器正式包保持。
-
-### 2026-10-13 · 唇形离线批量保存与GIF网格
-
-- 离线分析接入顶部模式菜单，切换后显示选择文件与分析所选文件。支持多视频逐项分析，成功项自动进入具名历史；新任务重开可恢复源视频回放。
-- 结果保存置顶，默认高清1080、视频与动画均选、多文件保存本批全部成功结果。按钮改为保存（应用偏移）／保存（不应用偏移），一批选一次目录，各视频保留各自偏移。单独MP4／GIF按钮只生成所选动画，复用已分析完整帧。
-- GIF恢复完整内部网格，和MP4共用面部范围、显示帧与时间范围，GIF无音轨。专用调色板保留抗锯齿细线，网格邻接表复用现有冻结资源，修复模型额外加载触及编码内存预算的问题；原内存预算及断言阈值保持。
-- 涉及唇形页面／port、platform/m05.ts、desktop m05_bridge、worker m05_animation／media_export／child／executor，前后端定向测试与m05-offline浏览器／媒体支持脚本，说明书m05正文与工程章节目录、两份模块操作文档、验收报告、项目状态及M05台账。
-- Windows源码：16前端与36Python检查、typecheck／contracts／ui-data／build、真实分析保存与编解码回读、独立Chrome5流程／12布局、说明书20章／1053素材校验生成通过。文档检查无错误；架构检查保留生理参数合成五处既有资源摘要差异。测试scratch已按归属清理，失败诊断及截图保留。实际Qt、最终EXE、实体设备、跨平台、原生取消时序本轮未验；旧任务无源引用时保存视频需重新分析，既有说明书截图未替换，未打包发布。详见[唇形批量与导出验收](docs/testing/m05-offline-batch-report.md)。
-
-### 2026-10-13 · 国际音标表Plus滚动重叠
-
-- 分区按钮取消吸顶，版本与输入说明移入表区，与音标表一起滚动，解决左侧按钮及右上角说明与表格重叠；下方文本编辑区继续保持可见。
-- 涉及 `frontend/src/modules/ipa-plus/ChartView.vue`、`IpaPlusPage.vue`、模块 README 与 `tests/e2e/m17-hover-all.cjs`，同步验收、当前状态和 M17 台账。测试缩放改用应用入口，引用断言同步现行来源格式与访问日期，产品引用保持。
-- Windows当前源码：22项定向测试、typecheck及build通过；独立Chrome16组全部显示/滚轮与24组悬停布局通过，含浅深主题、两窗口、100%/150%缩放、末项可达与输入/撤销，页面错误为0；文档检查与定向差异检查通过。测试scratch已清理，失败诊断及截图保留。Qt、最终EXE、系统DPI及跨平台本轮未验，未打包发布。
-
-### 2026-10-13 · 汉字转国际音标提示文字
-
-- 删除转换与排版区的 Unt 更新说明。输入框占位文字与结果区空白提示统一沿用大字号、字体和行高。
-- 涉及 `frontend/src/modules/mandarin-ipa/MandarinIpaPage.vue`，同步结果排版验收报告、当前状态及 `M13-RESULT-LAYOUT` 台账。
-- Windows 当前源码：typecheck、18项转换定向测试及build通过，独立Chrome浅深主题、1440/900宽度、100%/150%缩放共8组实际字体及换行检查通过，输入后两字转换正常。首轮发现公共段落行高覆盖，已修正并保持原断言复验；两轮自有scratch已清理，截图及报告保留。Qt、最终EXE及跨平台本轮未验，未打包发布。
-
-### 2026-10-13 · 生理参数合成下拉菜单深色可读性
-
-- 为展开的下拉选项和选项组补齐不透明主题底色、文字色、选中底色及禁用文字色，修复深色界面的白底浅字；沿用现有语义配色和原生菜单操作。
-- 涉及 `frontend/public/vocal-tract/v3.css`、`scripts/verify_m10_dropdown_theme.py`、两份资源清单及 M10 迁移摘要、验收报告、当前状态和任务台账。
-- Windows 当前源码：typecheck、5项配色测试、build通过。实际Qt默认GPU可见窗口深→浅→深3组通过，每组32选项、原生弹出菜单像素及键盘选择核验，最低可见文字对比度8.49:1。测试scratch已清理，失败诊断与截图保留。全工程架构仍有app.js/index.html/presets.js/scene.js/floor-contact.mjs五处既有摘要差异，本次CSS及bundle摘要一致。最终EXE、其他电脑和跨平台未验，未重打包或发布。详见[下拉菜单验收](docs/testing/m10-dropdown-theme.md)。
-
-### 2026-10-13 · 背景图库与设置默认值
-
-- 背景图支持本机保存最多8张，点击缩略图切换、逐项移除，停用背景时保留图库。兼容旧单图，重开后恢复选择；相同处理后图片复用，存储失败保留原图库和选择，原始图片保留。
-- 显示模式小图改为侧栏、工具栏和波形图窗，删除“默认使用 Everforest。”提示，按用户追加确认将新用户默认配色改为 Absolutely，已有选择继续沿用。缓存默认未导出3天、已导出副本1天，沿用已保存设置，MFA诊断期限保持7天。
-- 涉及背景状态与 BackgroundSettings、ThemeModeCards、AppearanceSettings、StorageSettings，后端两份 local_retention、后端定向测试、背景图库／外观E2E、配色 themes.ts／appearance.test.ts、UI规范、说明书 settings／getting-started 正文与工程索引，设置验收、项目状态和任务台账同步。
-- Windows当前源码：类型/build、10项前端、36项后端检查通过；独立Chrome图库7组／4布局、外观8组／33例通过，含新用户Absolutely默认、已有Everforest重载保留、持久恢复、坏图／满库／写入失败保护、浅深主题、键盘和说明书。说明书20章／1053素材严格校验／生成、文档检查及定向差异检查通过。旧外观E2E按已发布R6导航透明与共用玻璃背景规则更新，不使用过时的实时backdrop断言，初始失败报告保留。临时测试profile按归属清理；Qt／最终EXE／跨平台本轮未验，未打包或公开发布，历史说明书整页截图未替换。
-
-### 3.0.1 绘制修复与成品替换（R6）· 2026-10-13
-
-- 排查安装版控件闪烁、滚动残影及间歇焦点框。玻璃按钮改用共用的预绘制背景图，避免逐按钮实时背景模糊；侧栏从通用材质、阴影、焦点框规则中排除，保留选中底色和键盘焦点下划线。
-- 生理参数合成默认 n 构型只调整腭咽口参数 VO，从 -0.1 改为 0.5，其他构型参数不变。
-- 涉及公共按钮/背景样式、背景状态及 glass-wallpaper.ts、default-presets.json。补充可见窗口、默认 GPU、滚动与图像验收，不能以隐藏窗口布局通过替代成品绘制验证。392前端、类型/说明书/UI数据、源码Qt151帧通过；最终R6默认GPU可见窗口84组/168帧像素、真实滚轮与最大化、n腭咽口0.50 cm²及3D通过。
-- R6最终字节的分发、实际安装/预热/卸载、活动租约保护、研究设置保留及两种真实换版通过。服务器/GitHub两应用与必要清单已替换，版本仍3.0.1，现有ZIP/Release正文/标签/官网保持；身份见[绘制回归](docs/testing/rendering-stability.md)与[发行记录](docs/testing/release-3.0.1-publish.md)。用户要求停止公网下载时先前校验已结束，之后未再启动下载。
-- `release/PACKAGING_RULES.md` 第0节整理历次打包故障与可执行检查，`release/README.md` 接入每次打包前复查，新增可见GPU绘制门槛；修正测试夹具/状态等待并保留失败日志，不放宽断言。测试脚本、资源登记、台账及状态同步。
-- 本次12处隔离测试副本/缓存按路径、联接和进程归属清理，报告/脚本/截图保留，回执为deleted。5项此前已有M10资源摘要错误保持记录。原用户间歇故障未完整复现，其他电脑/驱动/跨平台未验；本轮源码同步仅包含应用与验收/规则，不含同期官网、安装包、测试副本或私有媒体。
-
-### 3.0.1 两应用替换 · 2026-10-13
-
-- 两张用户截图的像素差分确认中间图窗与右侧任务栏移动、预览提示换行。为发声类型页外层工作区和中间图窗预留稳定滚动条空间，消除滚动条切换造成的 9 CSS px 横向跳变；不改合成参数或公共布局。
-- 涉及 `frontend/src/modules/phonation-synthesis/PhonationSynthesisPage.vue`、`scripts/verify_m07_resize.cjs`、`scripts/verify_m07_resize_qt.py`，验收见[尺寸稳定性报告](docs/testing/m07-resize-stability.md)，状态与台账同步。
-- Windows 当前源码：类型检查、前端构建与 12 项定向测试通过；楷体 15 号下独立 Chrome 42 组窗口/主题/页面比例、实际 Qt 41 个相邻尺寸与滚动切换通过。测试临时音频、任务库和缓存按归属清理，报告与必要截图保留。
-- 持续往返抖动未在隔离测试中完整复现，已确认的滚动宽度变化修复前失败、修复后为 0；井井原窗口和录音的再次复核仍待进行，成品状态见本条后续。
-- 追加三项学术致谢：Shue 2010博士论文、VoiceSauce 2011会议论文、凌锋等2019《方言》论文，核对原PDF首页和英文官方来源。文件名写2009的VoiceSauce材料实际为ICPhS2011讲稿，按原文登记。VoiceVista从可见软件来源移除，内部审计保留。统一登记、BibTeX、覆盖清单、生成UI数据及来源测试同步。
-- 宋体/微软雅黑/楷体×10/12/14/15/18/20/24号字：Chrome126组、源码Qt63组、R3最终EXE63组稳定；完整392项前端通过。R3分发11任务/18帮助、科学运行时及工程外真实启动通过，安装/缓存预热通过，卸载因WinError448失败，不发布。
-- 用户明确追加授权先修复卸载再重打包。清理入口及其专用本地服务不初始化科学联接或启动计算worker，只开放健康与结果清理，普通服务和Windows RedirectionGuard保持。涉及 `scripts/v3_local_preview_entry.py`、`desktop/src/ptb_desktop/cache_cleanup.py`、`local_service.py`、`backend/src/ptb_api/cli.py`、后端架构与 `tests/test_cache_cleanup_entry.py`，最终37项定向测试通过。R4冻结后发现还需隔离清理worker，精确停止自有构建并记录失败，最终重新冻结R5。
-- R5最终冻结完成，免安装495831923字节、安装497748262字节。37项清理/服务/租约/保留检查、实际最终EXE分发/11任务/18帮助、63字体布局和致谢、含已完成结果的真实安装/缓存/卸载、两种helper换版及媒体/草稿保留通过。首次已完成结果夹具遗漏清单条目被拒绝，补全真实已提交清单后重跑，原断言保持。
-- 3.0.1两件EXE已在服务器和GitHub同版本替换，现有ZIP、Release正文/标签和官网不改，仅同步两应用相关大小/摘要。公网完整下载及GitHub附件大小/SHA匹配，版本清单与两频道摘要一致。必要测试报告和截图保留，隔离QA副本、合成录音、缓存和QA安装器按归属清理。全项目架构保留7项既有M10资源登记错误，与原3.0.1冻结资产字节一致；文档验证通过。验收脚本 `verify_cached_install.py`、`verify_update_handoff.py` 与发行记录同步，源码未推送。
-
-### 2026-10-13 · 官网采用作者确认的九步连续统
-
-- 以用户M07完整导出逐字节替换九段试听，按step01–step09排序，不重合成、调幅或改音频。原声改为dl_m02/dl_m05，输入与导出记录摘要一致，均标注SCSC。
-- 按导出参数修正文案为Praat/Parselmouth、40–300Hz及九步基频/发声类型同时变化，按钮和百分比同步九步。网页数值从最终WAV复测。其他11段音频保持。
-- 原目录、源录音和导出文件未修改；本地完整交互与四宽度通过，r787df59793c73aca已上线，74资源公网摘要一致，最终公网完整交互与四宽度通过，错误和失败请求为空，不生成长图。
-
-### 2026-10-13 · 官网文章入口与自有音频示例
-
-- 语谱图转音频新增知乎文章按钮，跳转用户指定回答。
-- 连续统A改为dl_m02，B改为webedit_m02_0135_ma，明确A为SCSC录音、B为自有音频。沿用REAPER与发声类型/基频双变化七步，原声文件不改，其他11段试听不变。
-- 输出无削波、七段各异，本地完整交互和四宽度通过。r8b0d86a8a7f10fcb已上线，72资源公网摘要一致，最终公网交互复查通过，错误与失败请求为空，不重新生成长图。
-
-### 3.0.1 · 2026-10-13
-
-应用修改按本轮冻结归档，下列实施时的源码/Qt/浏览器证据保留其原范围；3.0.1最终应用按用户要求免测，仅记录构建完整性。服务器五文件、两个应用更新频道及GitHub五附件已公开；574文件审阅源码以9fd58a7f推送main，Release标签指向该提交，正文采用用户修订确认稿。官网由其他任务维护，本任务未部署页面。
-
-#### 2026-10-12 · 3.0.1 发行准备
-
-- 根据当前修改记录整理 `release/notes/3.0.1.md`，用于 GitHub Release 和自动更新清单的同一份用户说明，纳入本轮应用功能，官网单独部署内容不混入应用更新。
-- `scripts/build_v3_local_preview.py` 增加受工程 `output/` 边界约束的 `--frontend-dist` 输入，保持默认入口兼容，用本轮独立前端目录避免同期共享目录重建影响冻结；`release/README.md` 同步操作说明。没有额外业务源码副本或页面服务器。
-- 用户恢复打包与服务器/GitHub发布，并再次明确免测。本轮仅执行资源生成与打包内部身份/大小检查，科研、GUI、设备、安装/换版及性能验收不执行。构建和发布结果已按本轮回执补齐，具体更新文案已由用户直接修订确认。
-- 2026-10-13 构建完成：免安装 EXE 495837756 字节，安装 EXE 497754059 字节，更新 ZIP 495838322 字节，均小于500000000字节。三种分发采用同一应用，冻结清单和文件摘要见[3.0.1构建记录](docs/testing/release-3.0.1-publish.md)。仅构建内部身份、20个主QtDLL、压缩包和ZIP布局/CRC检查通过，功能未测试，不标为功能 verified。
-- `deployment/publish_download_page.py` 改用实际包版本生成官网分发路径，移除3.0.0固定值。已准备服务器上传计划、频道清单及官网下载/版本栏目候选，保留3.0.0历史内容，尚未公开上传。
-- 采用 `shaozi-writing-style` 重写更新说明并在右侧交付用户自行修订；用户完成修订并确认后，再从最终文件重新生成各处正文和发布清单，不覆盖其修改。构建完成后既有清理入口清理旧R8应用/构建缓存与旧R7安装staging，失败/活动R1、R3及用户数据保留，当前回执记录未完成项。
-- 用户已完成最终稿修订，服务器清单与GitHub正文使用确认稿。官网由其他人维护，当前任务不修改/部署官网页面或下载按钮；仅发布服务器版本文件、应用更新频道与GitHub Releases。初次服务器连接前因构建环境缺少Windows凭据模块退出，改用既有服务器连接环境，无新依赖或凭据变更。服务器五文件/两频道回执success，GitHub附件uploaded且正文与最终稿一致；过程一次SSH中断已续传，GitHub按用户调整的顺序先停后续传，最终v3.0.1已公开。
-- 用户追加授权将当前源码按规则推送至main。公开源码排除软件专用说明书媒体、作者头像及官网同期工作；`.gitignore` 登记受限头像，新增仅供公开源码准备的 `scripts/prepare_public_source_assets.py`，缺图时从现有应用图标生成占位头像，有图时不覆盖。开发文档同步；该源码准备入口不进入已冻结应用，不改已发布到服务器的三个包，未执行本轮功能测试。
-- 提交检查发现共享静态资源宿主末尾多余空行和说明书采集脚本8处行尾空白，定点清理后重新暂存；只涉及格式，不重建或替换已上传成品，实际冻结身份仍以本轮清单为准。README下载与发行记录链接同步3.0.1。
-
-#### 2026-10-12 · 首页图标大小
-
-- 图标设置新增首页图标大小滑块，支持50%–300%、即时生效、本机保存与恢复100%默认，沿用深浅和窄窗口原有基础尺寸。
-- 涉及图标状态/设置、首页图片及响应式样式、设置导航验证、说明书设置正文与台账/状态/报告。类型/build、独立Chrome7组行为/48布局、说明书20章/1053素材严格校验与阅读资源生成、定向差异检查通过。初次截图截到首页0.22秒淡入，已等待不透明度恢复1后重拍，文字正常。已有窗口需正常重开载入新控件，未擅自关闭；本轮未新增Qt验证或重建现有EXE。
-
-#### 2026-10-12 · 生理参数合成：牙齿邻域、舌底与已存构型
-
-- 牙齿灰色区域按刚性轮廓独立绘制，采样气腔按实际口腔边界限制填色，修复牙齿旁灰色组织被盖掉的缺口；鼻腔及后方连接保留。下牙牙冠的显示支撑向前延续，修复舌底越过牙齿后突然下坠的台阶。
-- 正中矢状图常驻显示 11 个控制点，包含小舌与上下唇，不显示侧缘。三维常驻 14 个点，侧缘继续在三维及横截面调整。默认改为 64 段、65 个采样截面，界面如实标为 65，仍可选 129/257 并保存偏好。
-- t、l 默认载入作者保存的完整设置，n 与 t 相同；按用户要求移除 s 默认构形及本机常用项。保存和载入面板使用一致的明暗标记，未保存音标仍可点击保存；入口更名为已存构型。
-- 涉及前端声道 scene、floor-contact、app、presets、v3.css、index、default-presets.json，定向前端/Qt 测试、模块 README、正式说明书 m10、任务台账及当前状态。本机仅删除指定的 s 常用 ID，个人构形库保留。原生 DLL、声学算法和第三方资源未改。
-- 29 项前端测试、类型/构建、说明书严格验证与生成，36 组几何全三角面约束及原生摘要验证通过。Qt 覆盖牙齿内部及外侧填色、鼻腔真实开关、控制点可见与直接操作、完整默认字段和保存回读；移除填色裁切可复现旧缺口。最终验证数字及证据见[验证记录](docs/testing/2026-10-12-m10-r19-report.md)。已有 EXE 未重建，全部显卡、参数组合及跨平台未验。
-
-#### 2026-10-12 · 图标裁剪与纯色去底、模式卡片及弹窗底色
-
-**用户可见更新说明**
-
-- 导入图标先裁剪，默认方形，可选其他比例；已导入图片可从本机保存的原图重新裁剪并替换。
-- 可勾选移除纯色背景，默认白色，支持点原图取色、色盘和 HEX，色差容差可调，预览透明效果。
-- 显示模式改为直接点击跟随系统、浅色、深色三张卡片。跟随系统并排展示深浅小窗，移除重复按钮。
-- 背景图不再使弹窗、展开的下拉列表和其他浮层透明；录音弹窗外侧遮罩保留。图片存储打开受阻或超时会提示恢复操作。
-
-**本次修改记录与验证**
-
-- 涉及图标设置/裁剪组件、裁剪及边缘连通去底算法、原图本机存储、网页/Qt图标替换接口、模式卡片、背景透明边界和图片存储打开处理。图标库最多8张，替换不增加数量，失败保留偏好，原文件不改写。未增加依赖或外部素材。
-- 定向前端13项、原生图标16项、类型/契约/来源与build通过。独立Chrome图标/弹窗4组7例、设置导航6组48布局、18模块×6浅色方案108组色面检查通过；Qt4组验证实际透明PNG、原图重载、替换及2主题×2材质弹窗/下拉。M10仅验证现存HTML dialog的显示合成，未验证科学启动或按钮链。正式说明书正文及两张当前Qt截图同步，20章/1053素材严格校验、阅读资源生成与图片更新后6组48布局回归通过，文档errors为空。全项目架构检查仍有同期声道5项摘要差异和1项漏登记，未计为通过，详见设置报告。
-- 用户旧窗口共用持久浏览器配置，较新窗口日志有缓存/配额数据库打开失败。用户保存并正常关闭两窗口后，仅打开一份最新源码窗口，窗口句柄非零且启动日志无同类存储错误。构建保留旧散列资源以供正在运行的窗口继续加载。未清理用户设置或浏览器数据库。
-- 本批修改未重建EXE、未公开发布；跨平台、长期存储与未逐一操作的其他弹窗不扩大为通过。
-
-#### 2026-10-12 · 设置滚动、背景图自动玻璃材质与选中样式
-
-**用户可见更新说明**
-
-- 设置分类按钮随页面一起滚动，避免覆盖下方内容。
-- 上传或重启恢复背景图后，按钮自动使用磨砂玻璃材质，已有不透明度、模糊、高亮与阴影参数保留，可继续手动调整。
-- 选中的侧栏按钮、工作台标签和模块按钮以底色及文字颜色区分，移除选中框线；键盘焦点保留提示。
-
-**本次修改记录与验证**
-
-- 涉及 `frontend/src/design/tokens.css`、`buttons.css`、`frontend/src/state/background.ts`、`frontend/src/components/BackgroundSettings.vue`、正式说明书设置章及关联状态/台账。背景图处理和本机保存成功后才切换材质，坏图片不改变已有选择。
-- 本轮源码工作台的声学参数合成及随后其他懒加载页面失败，日志显示旧窗口请求已被同期前端重建替换的带散列文件。声学参数合成于正常关闭窗口并重新启动后恢复，用户截图确认恢复。仅恢复开发窗口，不据此宣称最终 EXE 全模块通过。
-- 3.0.1 版本元数据、前端包与锁文件及 Python 包元数据已同步。说明书 software 阅读资源生成和前端 build 完成，未运行完整测试。首次 EXE 构建在复制说明书资源时遇文件暂时不存在而停止，未生成新的 EXE，不把此前检查算作成品通过。
-- 用户随后明确暂停打包并继续测试源码。当前保留失败构建日志与现场，已重新启动当前工作台；未修改打包脚本、未上传服务器或 GitHub。后续打包、最终 EXE 页面加载确认及具体更新文案审阅待恢复后执行。
-
-#### 2026-10-12 · 背景图、自定义色系与磨砂玻璃按钮
-
-**用户可见更新说明**
-
-- 外观设置支持本机背景图，在所有页面生效；可调整高斯模糊与不透明度，标签和文本框透出背景，科研图窗保持底色。
-- 配色方案增加自定义色系，支持色盘、吸管与 HEX 代码，生成配套深浅配色，也可从背景图取色。
-- 按钮材质增加磨砂玻璃，可独立调整玻璃不透明度和模糊强度，默认 35% / 12 px，兼容按钮高亮与阴影设置。
-
-**本次修改记录与验证**
-
-- 修改公共背景/主题/按钮状态与样式、外观设置、M10主题桥、Qt取色能力、科研图窗背景边界，以及对应定向测试。背景图在本机 IndexedDB 事务保存，坏图片保留上一张；轻量偏好沿用项目存储，取消取色保留颜色。未新增依赖或第三方素材。
-- settings/getting-started 说明书正文及源工程版本同步；台账、状态与设置报告原位维护。同步当前Qt外观配图，保留原正式素材。
-- 8项定向前端测试、2项Qt取色控件测试、类型、契约、来源和build通过。最终Chrome8组/33例、实际Qt5组通过：图片上传/恢复、2主题×3高亮、可调玻璃、原生取色确认/取消、M10同步/背景对齐及科研图窗底色；Qt DPR1.5。修复构建压缩只留下webkit模糊属性和M10颜色桥丢弃尺寸单位的问题，嵌入页增加同坐标背景使玻璃能采样实际图像。既有设置导航回归6组/48布局通过，配图按权威资产尺寸校验。说明书严格校验与生成、架构/文档检查通过。全部测试scratch清理并保留回执。
-- 当前源码尚未重建 EXE；其他平台与实体多屏吸管未验。
-
-#### 2026-10-12 · 默认应用图标
-
-- 默认图标改为井井选定的黄底、雾紫声波、深蓝末端，移除原第2和第8项，保留其余31项的稳定身份，旧退役选项正常回到默认。应用品牌PNG、原生图标目录、README首页、说明书正文与六幅配图同步。
-- 涉及图标注册/偏好/生成资源、手册注册/截图/权威工程及对应测试。原生14项、独立Chrome六行为/48布局、类型和构建、20章/1050素材手册严格校验为此前源码证据，当前冻结进入3.0.1，本轮最终EXE功能免测。
-
-#### 2026-10-12 · 更新弹窗、关于页按钮与发布文案审阅
-
-**用户可见更新说明**
-
-- **更新说明更好读：** 新版本窗口显示当前与新版本对照，说明分条展示，重点加粗，长内容可以在卡片内滚动；支持标题、斜体、删除线、引用、网页链接、行内代码、代码块、表格和分隔线。
-- **更新操作集中显示：** 下载进度和主操作位于说明下方，来源与版本通道可以展开查看；仍须确认下载，通过校验后才能确认退出并更新。
-- **关于页入口统一高亮：** 官方网站、问题反馈、开源与学术致谢、内置字体版权与许可采用一致的高亮样式。
-
-**本次修改记录与验证**
-
-- 涉及 `frontend/src/components/UpdatePanel.vue`、`ModalDialog.vue`、`frontend/src/platform/release-notes.ts`、`frontend/src/app/AppShell.vue` 及对应单元/浏览器验证。使用 markdown-it 15.0.2 渲染常用 Markdown，旧纯文本按短标题冒号兼容强调，原始 HTML 转为文字；网页链接在外部窗口打开，不自动加载外部图片。确认窗口复用公共对话框。
-- 前端包与锁文件登记新增解析依赖；`third_party/source-registry.json`、`third_party/licenses/update-markdown/` 保留7项直接/传递依赖的版本和许可，前端来源目录由正式脚本生成。
-- 根 `AGENTS.md` 增加每次发布 Release 前须先提交具体更新文案给井井审阅并取得明确确认的规则，`release/README.md` 指向该规则；本文件、台账、状态及公共界面报告同步维护。未改现有版本说明和公开发布。
-- 21项说明/更新协议/外观/按钮/来源定向测试，类型、契约、来源检查与前端构建通过；末次缩进兼容修正后12项更新定向测试、类型及构建再次通过。独立 Chrome 19项检查通过，涵盖浅深主题、大字号/150%缩放/窄窗口、Markdown、取消/校验错误/成功及两次确认，关于页四个入口最终颜色一致。源码工作台已启动，演示更新窗口实际显示后已关闭；全部测试scratch清理并保留回执。预览关闭时Chrome自行删除WAL导致原收尾盘点失败，已修正收尾并按既有归属/摘要入口完成恢复清理，诊断保留。
-- 文档校验1974文件、423来源、95任务，errors=[]，候选文件diff --check通过；收尾修正后Chrome19项再次通过且scratch已清。最终EXE、原生Qt更新交互、物理DPI和其他平台未重验，本轮无公开发布。详见[公共界面验证](docs/testing/p04-unify-report.md#更新弹窗与关于页按钮)。
-
-#### 2026-10-12 · 生理参数合成：局部舌形、常用构形与送气帧
-
-**用户可见更新说明**
-
-- **增加舌面和舌底控制点：** 默认跟随舌头构形，独立拖动时平滑调整局部形状，并保留下颌、口底及上下牙约束。保存构形、关键帧和撤销重做均保留调整。
-- **常用构形可自己选：** 自存构形面板点亮内置和已保存构形，在设置常用中选中后即可放到底部快捷栏。
-- **添加送气帧：** 无需另选动作，沿前后构形连续过渡，指定区间使用清声，时长最短 0.01 秒。名称默认显示上标字符 **ʰ**，可直接修改，时间轴、文件和动作视频同步显示。
-- 旧构形与关键帧仍可打开，新增局部调整随新文件保存；说明书补充相应操作。
-
-**本次修改记录与验证**
-
-- 涉及原生几何补丁与桥接、核心局部偏移/轨迹/合成/交换文件、桌面构形与常用配置、前端控制点/构形库/关键帧/F0/视频、来源清单、正式说明书及验证脚本。几何方法 m10/r18，交换版本 5，旧 1–4 兼容读取。舌面改变原生截面和声学，舌底控制受约束的显示组织回接，不增加舌下声学分支。
-- 47 项 Python、31 项前端、类型/契约/来源检查与构建通过。六个构形零偏移摘要与 R17 一致，36 组局部偏移及牙齿/下颌约束通过。完整 Qt 回归及最终实际拖动、常用持久化、文件交换、10 ms 清声区间、默认 ʰ 与改名通过；实际 H.264/AAC 视频导出并独立解码验证名称。正式说明书严格验证与生成通过，测试 scratch 已清理留回执。
-- 文档与架构检查 `errors: []`，56 项资源及包清单摘要一致，所涉差异空白检查通过。新原生库已在用户关闭模块后替换，可重新打开源码工作台模块使用。本轮未重打包 EXE，实体耳机听辨、完整参数空间与跨平台未验。详细变更、文件、证据及复查方式见[验证记录](docs/testing/2026-10-12-m10-r18-report.md)。
-
-#### 2026-10-12 · 生理参数合成：舌形、窄缝声学和实时图缩放
-
-**用户可见更新说明**
-
-- 口底附着参考向舌根方向后移，调整舌头时保持固定，随下颌移动。舌头下缘贴合下颌内壁与下牙，整块显示舌体避让上下牙，避免前伸、下压时穿入骨头或牙齿。
-- 限制舌叶过深的内凹，平滑舌背至舌尖的过渡，改善高举舌尖时的舌腹连接。
-- 修正部分细缝在画面中开放、声学面积却被误算接近零的问题，保留完全闭塞与牙齿避让。
-- 改善侧缘拖动反馈，减少拖动时重复的气腔和剖面计算。
-- 实时波形和语谱图新增 Ctrl＋滚轮时间缩放，两图同步，最短可查看 1 毫秒，放大后显示连续原始波形。纵轴自动适配弱信号并标注真实振幅，可切换为 ±1；双击恢复显示时长，展开窗口同样可用，窄栏刻度按宽度排布。
-- 补充清声擦音的侧缘、窄缝及弱音增益操作提示。旧构形可以打开，并提示按新几何重算。
-
-**本次修改记录与验证**
-
-- 涉及原生几何补丁/桥接与构建脚本、核心几何快照及交换文件、前端声道几何/侧缘/监视图、来源登记与清单、说明书和回归脚本。几何方法 m10/r17，交换文件版本 4，旧 1–3 版本保留参数。口底采用下颌肋 10，0.3 cm 内凹限制为模型约束。
-- Windows 源码：原批次 56 项 Python 通过，补充波形/输出 20 项通过；28 项前端、类型/契约/构建通过。45 组舌腹三角面与下颌/下牙约束、整块舌体上下牙避让及二维/三维接触一致性通过。三档采样、12组构形的牙齿/舌腹检查及精简鼻腔剖面一致性通过。标准 /s/ 高频摩擦噪声、气压响应、零压及闭塞静音通过。独立 Qt 实际侧缘拖动、两栏/三栏 Ctrl＋滚轮、展开图、文件交换及关键帧播放通过，双击复位通过 DOM 事件验证。正式说明书严格验证和生成通过。最终文档/架构及所涉差异检查通过。Qt 解析弱信号夹具显示连续周期，1 ms 视窗为 48 个原始点，自动/固定纵轴通过；选定构形二维显示更新 111–134 ms。测试 scratch 与两份临时合成快照已清理，保留报告、截图及摘要回执。
-- 本轮未打包 EXE，未声称实体听辨或跨平台通过。具体数据与剩余范围见 [验证记录](docs/testing/2026-10-12-m10-r17-report.md)。
-
-#### 2026-10-12 · 论文精读：本机删除、批注与栏目说明
-
-**用户可见更新说明**
-
-- 论文列表增加右键删除。推荐论文删除本机副本后，可从获取往期重新选择下载；个人 PDF 可移入系统回收站。
-- 批注侧栏新增本页笔记入口，无须先选中文字。引用文本使用应用内置字体，并修正多作者姓名的分隔与顺序。
-- 栏目说明独立置顶，启动时获取，不计入推荐论文数量。刷新后内容修订会重新打开对应 PDF。
-
-**本次修改记录与验证**
-
-- 涉及论文服务、桥接、本地库、平台接口、论文页面、阅读器及引用格式，关联 `M18-R6`、`M18-INTRO-NOTICE`。推荐删除保留批注与收藏归属，自动获取跳过已删除论文，显式重新获取可恢复；下载与删除并发使用版本核对。
-- 说明书、状态、台账及定向验收随本轮维护。53项桌面/370项前端及类型、来源、说明书严格/生产解析通过。Qt验证侧栏笔记与标准导出、引用字体、推荐删除重取和真实回收站、译文修订重开通过；Windows源码交付已完成并直接打开论文精读窗口。R8构建及静态审计完成，用户随后要求不打包、直接运行，后续成品测试停止，未标为最终成品已验。工程外测试缓存的联接清理被自动审批拒绝而保留。
-- 这里只记录应用变化，论文翻译、排版与内容推送不进入应用更新说明。末次全工程文档校验有3项同期声道模块报告缺链，本轮论文精读链接正常。
-
-#### 2026-10-12 · 语谱图转音频：图片反相
-
-**用户可见更新说明**
-
-- 语谱图转音频增加图片反相按钮，方便将黑底白纹图片转换为白底黑纹后重建音频。再次点击可恢复原来的黑白显示。
-
-**本次修改记录**
-
-- 原图与四点校正操作栏增加可切换的图片反相按钮，原图预览同步显示反相效果，更换图片时恢复未反相状态。
-- 校正绘图底图与最终重建共用反相处理，先反相底图再应用笔迹。涂鸦模式更改反相设置后须重新载入画布，成功载入会清空旧笔迹。
-- 新增默认关闭的 `invert_image` 参数，任务快照和结果参数记录反相设置。旧请求维持默认行为，未反相的任务快照省略新字段，保留既有请求摘要与重试条件。
-- 重新生成 OpenAPI 和前端契约类型，同步模块说明、协议说明与任务状态。
-
-**涉及文件**
-
-- [页面与按钮](frontend/src/modules/spectrogram-to-audio/Spec2WavPage.vue)、[模块说明](frontend/src/modules/spectrogram-to-audio/README.md)。
-- [请求参数](backend/src/ptb_api/spec2wav_models.py)、[预览与重建处理](backend/src/ptb_worker/spec2wav_child.py)。
-- [OpenAPI](contracts/openapi.json)、[前端契约类型](contracts/generated/api.ts)、[协议说明](contracts/versions.md)。
-- [当前状态](docs/project-status.md)、[任务台账](docs/plans/task-ledger.json)，关联任务 `M09`。
-
-**验证与交付**
-
-- 已完成源码修改及契约生成，阅读相关改动。
-- 按井井本次明确要求，未运行测试、类型检查、GUI 验证或应用构建。
-- 现有 EXE 尚未包含本项修改。
-
-### 3.0.0
-
-既有版本说明见 [3.0.0 Release 说明](release/notes/3.0.0.md)。本文件未发布部分不属于该版本。
-
-## 官网与开发维护记录
-
-以下按独立范围记录，不纳入3.0.1应用冻结或用户可见应用更新说明。
-
-### 2026-10-13 · 官网3.0.1更新小记
-
-- 新增3.0.1版本按钮，默认显示最新，保留3.0.0的鼠标和键盘切换。按指定Markdown完整保留文案、标题、加粗、列表与下载表格。
-- 自定义背景展示更换后层首页截图，DeepSeek前层保留。
-- 官网双下载入口、版本号与提示大小改为3.0.1，服务器两包完整摘要匹配，公网HEAD及首尾Range与本地最终文件一致。
-- 试听原声改为m11/m03，REAPER分析后以七步同时改变发声类型和基频，两原声保持原字节，其他11段音频不变。原声及输出实测基频逐步由约101Hz过渡到86Hz。用户取消本轮长图重导。最终r1945daf3c7c521d9上线，72资源公网摘要一致，本地及最终公网完整交互通过，四宽度、版本切换、下载和音频正常，错误与失败请求为空。
-
-### 2026-10-12 · 官网自定义背景展示
-
-- 移除原深浅配色展示整块，在说明书展示后、小实验前加入用户提供的两张自定义背景截图。DeepSeek设置页居前、首页居后，沿用错落叠图与完整原图查看。两图不裁剪或改色，保留原始尺寸与摘要。
-- 官网rdccdfc56fbd82ee1与三张连续长图同步更新，70资源公网摘要一致，论文目录与反馈服务保持；本地26图/17叠图点击、四宽度、音频、无JS与减少动效通过，两处分界目视无截断。公网完整复查通过，错误和失败请求为空。
-
-### 2026-10-12 · 官网试听来源说明
-
-- 两个真人录音试听区域补充 SCSC 语料来源小字和原站链接，涉及 `temporary-site/index.html` 与 `site.css`，当时1440/390px下13px、链接及无溢出检查通过。该网页修改当时未部署，后续官网交由其他任务维护，不属于3.0.1应用冻结。
-
-### 2026-10-12 · 官网默认图标与试听修正
-
-- 官网品牌和四幅展示同步雾紫/深蓝W1。三段图片重建试听恢复应用默认−30–0dB、10ms与64次迭代，弱擦音相对元音能量保留；导航悬浮提示适应内容并自动换行，首尾定位避免出界。
-- 网站生成/截图/验证脚本及相关测试八宽度提示框、20段音频完整检查通过；三段无削波、其他17段摘要不变。r9e9f4fc0929d03a0已独立上线，69资源HTTPS摘要一致，公网完整交互及八宽度检查通过，三张连续长图与分界更新。该部署不属于3.0.1应用冻结。
-
-### 2026-10-12 · 官网：试听小实验与支持页面
-
-**用户可见更新说明**
-
-- 新增小实验、常见问题、更新小记、方法与引用、问题反馈及联系我们导航，下载按钮提供悬浮与键盘提示。
-- 补充发声类型合成、MFA、TextGrid、LPC 展示，外观设置移至图标与说明书附近，保持深浅交替。
-- 更新小记沿用 GitHub v3.0.0 Release 原文，加入邮件与 QQ 交流群入口。
-- 底部作者寄语更新非营利及禁止收费表述，两行紫色祝愿沿用原样式，补齐手写字形。
-- 连续统按用户指定改用m01/m05两个原声，重新生成七步及实测基频。新增三组带原文引用的图片重建试听、右侧阅读进度与目录、返回顶部，并调整顶栏设计。顶栏恢复GitHub入口，桌面文字放大至20px，八宽度专项检查通过。
-- 两个原声直接展示，说明原声基频不同、处理后保留A的基频轮廓。反馈增加邮箱验证与服务器会话，支持截图、回复和邮件提醒；联系入口改为紧凑便签。
-- 更新小记默认全文展开，保留版本签切换，当前仅3.0.0且不自动同步。统计明确标出北京时间10月12日18:23:30起累计。
-- 音系归纳补充用户调查表的三张叠图，二维声韵表居前，调类明确标注仅为举例。后续配色重截以保持整页深浅交替。
-- 修复通用透视样式覆盖叠图角度，保留截图轻微错落。按用户要求导出三张连续主页长图，在区块留白处分界。
-
-**本次修改记录与验证**
-
-- 修改 `temporary-site/`、网站构建/采集/验证脚本及静态发布脚本，关联 `WEBSITE-REDESIGN`。音频由同源静态资源提供，点击播放，不自动开始。
-- 本地 Chrome 已通过22图、17段声音、四宽度及统计异常显示检查。真人录音与独立拼音MFA重新采集，原手工TextGrid哈希不变。LPC图高按页面缩放折算，修复150%下横轴被挤出的情况，类型检查、8项定向测试及build通过。
-- 新增匿名浏览/下载统计服务与每分钟汇总，保留断点续传、日志轮转、损坏状态的2项回归测试。r70c928c30519b158已部署，69文件HTTPS摘要一致，公网Chrome检查25图/16组主题与叠图点击、旋转、示例说明通过。三张连续长图及分界已目视检查。网页反馈采用真实服务隔离库与邮件捕获器验证，无生产测试消息；版本签鼠标/键盘切换通过。
-
-### 2026-10-12 · 建立每次修改的更新记录规则
-
-**发布用途**
-
-开发文档变更，无应用功能变化；本条保留在开发修改记录中。
-
-**本次修改记录**
-
-- 项目规则要求每次实际修改在本文件记录变化、涉及文件、验证与未完成项，免测要求也须如实记录。
-- 规则明确版本归档方式，Release 说明与自动更新清单使用同一版本的用户可见更新内容。
-- 建立本文件，并补录本次对话中的图片反相修改。
-- 文档导航、文档架构与发行入口增加更新记录及版本说明的入口，任务台账与当前状态同步更新。
-
-**涉及文件**
-
-- [项目规则](AGENTS.md)、本文件。
-- [文档导航](docs/README.md)、[文档架构](docs/ARCHITECTURE.md)、[发行入口](release/README.md)。
-- [当前状态](docs/project-status.md)、[任务台账](docs/plans/task-ledger.json)，关联任务 `DOCS-CHANGELOG`。
-
-**验证与交付**
-
-- 核对文档引用目标、记录完整性与任务台账 JSON 结构。
-- 本次仅修改文档，未运行产品测试或构建。
-
-## 语言地图历史候选记录
-
-以下保留实施过程，包含已弃用底图、原书阅读器和诊断候选。它们不代表3.1.0交付内容，也不自动成为待发布项。本版实际采用DataV冻结试用资料2，以3.1.0更新说明、冻结清单和发行验收为准。
-
-### 2026-10-24 · 中国地图完整性专项复核
-
-- ae7604统一944源文件冻结，758前端/架构与最终源输入SHA闭合通过。Windows三件<500MB、16阶段最终整包、首次缓存/重开复用、实际地图/默认GPU说明书与音标表、启动和内嵌缓存损坏修复通过；Mac最终.app、热点、地图、重定位、正常入口与签名/ZIP通过；同源网页私有9科学/17地图/5下载及8图读本通过。完整更新文案待确认，未公开激活或push。精确身份/验证边界集中于docs/testing/release-3.0.5.md及final-review.json。
-- 最终交付文档核对2526文件、461来源、184任务零错误，历史快照断链单列；定向diff检查及20份最终证据SHA、更新文案SHA和台账公开门槛一致性通过。只收敛状态与证据，不重建或修改已验产品。
-- 后冻结构建辅助新增scripts/manual/build.py --referenced-assets-only，5项定向通过且默认39输出逐字节保持；网页仅输出当前8张DataV截图，原正式1128素材及7张旧未引用图保留，不改变产品冻结。公开投影当前1344清单/803runtime/281当前前端，580历史摘要资源按原SHA保留，严格全清单与实际读本通过。实际候选nginx独立loopback的21路径/42raw-gzip及CORS/Vary/拒绝路径通过，无生产reload。官网版本/下载/全说明候选已验，其他任务同期首页上线差异保留，发布前须刷新基线局部合并。Mac分块临时目录删除被自动审批以blocked by policy拒绝，491,931,868字节保留、未重试；其余自有测试缓存按各回执处理。
-- 官网仅在新鲜线上基线上局部准备教程和424条来源，新增候选index支持，区域外字节/嵌套目录/幂等4项与实际Chrome通过，不整体发布混合首页。后冻结仅浏览器QA旧内容探针改显式--geography-audit，原科学/编辑/导入导出断言不变；旧177→实际176的期待失败保留，17项正常full重跑通过。涉及scripts/verify_geolinguistics_browser.py、tests/e2e/geolinguistics.cjs、scripts/build_website_expansion.py、tests/test_website_references.py、manual本章/8图和当前发行文档。
-- 最新范围按井井要求停止逐项核对底图内容，沿用冻结试用资料2，34份细化原件仅保留诊断且不采用。显示按缩放选择省、市、县单一行政层，实时及SVG共同隐藏额外固定省界描线，其他边界与原始资料保持；96项M19与typecheck通过，随后最终显示、8张新图及同源三端本地/私有成品验收完成。
-- WeakMap共享不可变底图投影并释放已移除多图引用。实际Chrome县层首次投影四次267.5ms→一次68.8ms，重复切换零新增投影，4→1引用收拢及GC释放28.49MB；国界/争议/符号绘制顺序回归已过。试用资料清单改为e86ed70d…d7bd，16份运行数据不变，17项下载gzip27,629,245字节，42份raw/gzip新SHA及真实下载验证通过。来源元数据明确NLSC派生与原ZIP身份。
-- 按井井明确的学习交流用途整理GeoAtlas全树，65原件32,103,303字节逐SHA冻结，3237真实行政对象（34/363/2840）无缺失父级。265无效面逐Polygon结构修复并保留差异，独立环填充核对通过，不冒充无损；DataV推定坐标适配、原CRS84声明冲突、岛礁部件及来源用途分别审计。候选仍未公开激活，930调查点与原始研究值不改。
-- 省后按真实父子关系提供下一级地区，兼容直辖市、港澳、源city末端与台湾省级范围，不造中间市或区县；80项定向、类型/独立生产代码构建与Chrome6组通过。修复开放多线导出误填面，并使Canvas/SVG的GeometryCollection逐子几何一致；31项定向、实际双图/四图浅深12面板/108路径及PNG像素核对通过。来源随实际加载资料识别，GeoAtlas不混入旧OSM/Huang轮廓署名，完整导出署名保留。
-- 涉及GeoAtlas三个准备脚本及测试、M19 Page/model/map-paint/GeoMap/attribution、真实SFC与浏览器QA、用途告知及当前文档/台账。地区与绘制两轮共6个自有可重建输出清理被自动审批拒绝（blocked by policy），约100.54MB保留，未换方式重试。此前完整资料Chrome/Qt已通过，最终显示补验、手册新图及三端最终成品仍待完成。
-
-- 后续按用户条件收拢为中国/省市县，移除世界入口并兼容旧世界视野复位；45项定向、类型、独立构建、strict手册及实际Chrome17组通过，原研究数据深比较保持。地图来源改可独立收起的安全浮层，40项定向及实际Chrome键盘/链接/多图/完整导出署名通过。同步M19 README、操作句、Qt配方、3.0.5用户说明草稿与当前验收。root README改3.0.5源码/19工具并核55本地目标与4锚点，尚未称新版本上线。
-
-- 中国地图专项核对确认candidate5存在国土与行政层范围/归属不一致：藏南行政面缺口、东沙/太平岛的NLSC聚合口径及海南自动图幅未含曾母暗沙。实体覆盖、有效几何及ODbL许可不等于符合我国公开地图标准。本候选退出发行放行，保留诊断，原始语言调查数据不改；地图内容、来源与公开使用条件未解决前不发布。
-- 只读检查五层几何逐SHA、重点岛屿探针、国土/行政差集及25组实际OpenLayers缩放计算。钓鱼岛、赤尾屿确有源几何，中国按钮设定范围fit通过；10条独立断续线未发现变为连续线，排除初步疑点。不将广东局部旧截图当作全国图幅验收。世界固定zoom窄幅与海南自动范围问题另列。
-- 修正“实体齐全”与“中国地图完整/标准正确”之间的验收边界，同步M19与3.0.5台账和当前状态。正式公开来源调查继续，未拼补或裁切不明边界，未公开上传、上线或push。
-
-### 2026-10-22 · 语言地图本地模块与两套资料接入
-
-- 2026-10-23 大类扩展、审查与三端同步：三卷大类对应已完成本轮合并审计：510 图中 505 图字典完整、2 图部分对应、3 图无可用完整对应，共 2465 大类、15281/15323 原子编码；66 个地点冲突涉及 67 个原子，原始观测不改。剩余 F108_P/F110_P/F111_P/F3_S/F45_S 分别保留证据缺口或原始表图矛盾，细类暂缓。 完整模块审查已修复资料切换覆盖编辑、恢复论文工程缺矩阵、迟到请求覆盖新资源、切换模式残留绘制、重做快捷键、旧视野回跳、名称撤销、SVG绘图样式及PDF缓存身份错配。自动加载与导入共用16文件尺寸/SHA、五矩阵数值与五层GeoJSON校验；资料准备后刷新清单，书页/私有审计不挂载。 47项M19前端、35项桌面资源与数据测试、4项真实PDF回归通过；独立Chrome16组与Windows源码Qt20组通过，包含浅深主题、IPA与稀字导出、工程恢复、多图、地名与选点大小。两次Qt前序失败为验证器页面匹配/测试窗口交互问题，保留失败记录并修正严格选择器；随后完整通过。多图标题跟进已完成：双图和四图的每幅图均有32px等高标题栏，地图画面等大，长标题悬停可读，单图维持原布局；SVG等高画面与PNG同步。29项定向测试、类型/构建、独立Chrome和实际Qt的双图/四图×浅深主题及长标题导出通过。 两种地图集、论文与两条Zenodo共5项学术引用已核实作者/版本/DOI，BibTeX、模块/全局引用、说明书及官网参考区同步，实际复制/筛选/无JS阅读通过。涉及M19领域/UI/platform、准备/验证脚本、桌面资源挂载、来源登记/生成引用/官网参考区与说明书。Windows 3.0.5候选9a75ba已构建，694项前端检查及静态包审计通过，EXE为496,447,961字节，SHA bd0dc7b76c19a5b35a76a5883ea0a8558fbbad563014ea50a36515175d687cd9。实际成品M19专项通过，整包验收仍在进行。候选保留旧底图供本机试用，不能作为新底图完成证据。 Mac备份差异合入后已在z43任务目录恢复环境和3203份同源输入，16项定向及231项跨平台数值对照通过。实际发现旧Darwin几何库为r20，与当前r21要求不符，已从当前源码重建并回收三库与pair身份，完整runtime26项、API三项和源码Qt导航通过；新.app最终字节和完整绘制待验。 井井已于10月24日明确选择更换许可明确的底图、核对完整性后发布。香港18区官方数据和台湾22县市/368乡镇开放源已取得，广东OSM固定PBF抽取的144项官方名称全找到，澳门几何已取得；全国固定快照、层级/代码/几何完整性及930点和分类表旧新关联仍在核验。旧资料未覆盖。 完整更新说明草案已整理到release/notes/3.0.5.md，待本轮最终范围与本地显示核对后交井井审阅，未部署、push或公开上传。
-- 2026-10-24 发行候选与开放底图：开放底图候选5已冻结：16运行文件81,158,323字节，清单SHA 340da860d5b53714c9d111ad46f7212852fa04a01d2dfd3b2879f8673b7c3aaa。民政部3211项实体逐项覆盖（3210直接、金门独立代码口径覆盖），34省/395市级/3244县级显示单元，无效完整面及丢失面部件均0。保留74对上游重叠和276项父子范围差异，包括麦盖提/巴楚117.630896平方公里内陆矛盾，不能据覆盖齐全宣称边界无误。930点坐标、474300格观测与五矩阵不改，929点唯一空间关联。三源完整派生数据库、许可及公开几何审计独立提供，94,355,580字节ZIP逐成员SHA通过，未公开激活。 已维护6份底图准备/补全/几何审计/冻结脚本、明确身份规则、三份许可、来源登记与生成引用、attribution/region兼容、资料清单来源绑定及6项清单回归。Windows安装准备失败真实返回31、普通及中文深目录安装/预热/活动租约拒绝/卸载与研究设置保留通过；同EXE试用修正版setup SHA 54282a33b86d192b03db668dd6b5e5face17d8f92012a21d2fd445d28909b18a。Mac r21三库从当前源重建，16定向/231数值/26runtime/3API/20源码Qt组通过；最终同源三端成品继续。
-- 2026-10-24 下载入口、说明书配图与交互性能：一键下载固定官网16文件及清单，带真实进度、取消、完整SHA/地图/矩阵校验及本机离线复用，下载/导入失败保留原资料与编辑。13项实际SFC工作流与33项桌面资源测试通过，生产前端受控HTTPS响应5组通过；真实公开HTTPS/CORS须审阅后激活复验。 资料端口新增独立消费者取消与按代复用完整校验结果，最后等待者取消实际终止请求，保存阶段保持原子一致，旧请求不能覆盖新版本。21项端口、55项定向与类型检查通过；真实16文件probe已取消载入0GET/0parse，重复load及5地图/5矩阵0GET/0parse且矩阵buffer复用。首开完整校验485ms，不据此声称首开提速，旧代对象已回收。 M19已登记8张中性内容实际Qt截图，software/public读本均含8图；8项单独public/git:true，其他受限媒体标记不改。严格校验22章1121资产无错误，public本章8图3,499,908字节逐SHA通过，未含原书扫描。来源及许可分别登记，公开截图需同时提供ODbL完整派生数据库。最终成品读本仍待验。 说明书媒体许可改为仅媒体订阅，Chrome同一玻璃场景主线程CPU由1.898s至0.487s，约减少74%。桌面控件发现改为存活缓存及直接子控件扫描，实际Qt默认GPU179场景与11组稳定补验通过，重复导航/静置资源请求0；三字体七字号、浅深、普通/最大化及原生双向滚轮覆盖。35项前端与14项桌面定向通过。大章节仍有约80–138ms短任务，不宣称全部平台零卡顿，最终EXE/Mac另验。 涉及M19页面/资料端口/清单下载器、桌面网络许可与presentation、ManualDocument/ManualMedia/playback、相关前端/Python/Chrome/Qt验证和manual采图登记脚本。使用三个GPT-6.1 Sol/xhigh子代理，旧Astra已停。完整更新说明将按shaozi-writing-style整理，确认前不公开发行。
-- 2026-10-24 全应用扩查与关闭生命周期：井井远程追加整个应用上线前检查。19工具分组审阅后修复M06待补存结果/关闭协商、M13离开项目保存、M15迟到试听、M18库根/stat/内容与上下文缓存身份、M05视频续播/M16迟到播放/M07切回后的旧试听意图。原始科研值、持续录制及已有批注保持，未迁移现存库。 生命周期250项前端、M18三项native/元数据及一项真实Web/Qt/隔离PG全链通过，音频生命周期6项真实SFC及相关38项、共享关闭17项通过，统一typecheck通过。Mac原79e678退出两次崩溃，定位cached cast.parentWidget悬空；原始QWidget lifetime/destroyed失效和关闭dispose修复后，源码热点与M19严格退出均0且cleanup完成。Windows新生命周期矩阵继续，最终三端须重新冻结验收。 79e678仅作诊断：EXE498211416B，fast/max安装器超限被拒，ultra64同EXE安装器498053068B通过体积检查，未裁依赖或图片。16资料文件81158323B/gzip22517274B；资料打包现在保留已核清单原字节，7项manifest回归通过。 网页私有pc70d8a24九组Linux科学通过，但后续papers.py改动后须重建真实ptb-api wheel/profile并重新准入。公共browser锁已按当前346源更新，archive SHA ba2dca7239484d7a8631066a73ee845f1abacbc6de6c4c6f9428ecfd1deee815，第三方轮子/native/font不变；源锁两次确定性重包一致。生产未改变。 涉及AppShell、M05/06/07/13/15/16/18页面与端口、backend papers、native paper_library、presentation/host、browser runtime锁、installer压缩、资料打包/最终QA脚本和相关tests。统一验收见docs/testing/release-3.0.5.md；完整说明已按shaozi-writing-style写入release/notes/3.0.5.md，尚未确认或发布。
-- 本轮旧候选273e62在整包冗余绘制检查遇CDP超时，重试可见绘制亦超时，不能称完整验收通过；后续3d5af7构建按用户要求在EXE阶段主动取消，锁已释放，旧成品保留作回退。Mac平台差异恢复涉及Darwin执行器、桌面入口、图标、录音与构建脚本；当前Windows兼容回归23项后端、4项EGG和123项桌面通过，Mac实机/新科学身份/签名与成品待远端验证。
-
-- 2026-10-23 本地交付完成：最终 0e6d99 EXE 496,380,889 字节（SHA `fff9386f69c03f92594304e7837401158c4183f73161b2492ed2e979d30d825f`），资料 16 文件/90,170,437 字节，不含书页或 PDF。M19 最终包 package-d3cdd1b5d9844ebdb77e9b11e093dd37 与整包 local-package-1b33be23 全阶段通过，含交互/IPA/导出、工程外运行、长路径安装卸载、两种换版重启、168 帧绘制/像素与正常退出。原始数据和核实字典摘要不变。明确 10 个完整释义项目不代表全书大类已核完；F120_P 仍为 6/57 细类，无完整大类表。旧整书与旧间距候选停止交付并按已审计划清理，共移除 8 个已完成旧目录，保留当前包/构建、最新安装版与 4 个历史未完成构建。所有本轮自有测试副本已清，报告截图保留，D 盘旧包清理前后可用空间增加约 9.14 GB。未公开上传、推送或同步网页/Mac。验收/台账/状态与试用说明同步更新。
-
-
-- 2026-10-23 图例间距跟进：按用户截图反馈，取消已释义图例中重复的编码行，编码保留在悬停提示/明细/导出中；每项增加至至少 40 px，名称与地点数分开对齐，扩大可滚动区域并保留长释义换行。更新页面样式和 Qt 行高/编码提示检查。Qt qt-5ab4153d243c4c9b9737895f861a3dab 完整流程与 11 项图例行高/编码提示检查通过，截图已核对；前一数据候选已由含此布局且通过最终验证的 0e6d99 替代。
-
-
-- 2026-10-23 按用户确认改为数据交互首版：方言分布、方言相似性、语言现象、我的研究地图。默认 10 个完整释义现象，全部 510 项仍可编码探索；相近地点可直接对照，按卷/相同/不同/缺值筛选并导出。移除界面的整书阅读和书页导出路径，资料打包限定 16 份运行文件；不复制书页图片或 PDF。涉及 geolinguistics 页面/model/export/平台、数据打包器、前端领域测试、Qt 夹具及模块/计划文档。16 个领域/659 全部前端测试、类型/契约/UI 数据/构建/架构/源码入口检查通过。Qt qt-8d79d605c0df48259731c20bb788a6aa 实测四入口、10 项可读现象、无书页请求、两地比较及 205 行原编码导出一致、IPA/工程/CSV/SVG/PNG、浅深主题与三窗口尺寸通过。当批最终 EXE 验证已完成，见上方本地交付记录。
-
-
-- 2026-10-23 最新范围澄清：用户不希望随包加入整本书，原书阅读器候选暂不交付。保留已实现的分类/论文/个人地图，第三入口待调整为数据驱动的语言现象展示；未开始整包发行验收或公开同步。此项覆盖下述较早的阅读器交付计划。
-
-- 2026-10-23 按井韶子确认调整首版：新工程默认县级方言分布，原书地图直接浏览完整510页，支持缩放/滚动、收藏与单/双/四图、原书和交互数据并排；原书SVG嵌入原始图像并标明页码，PNG/交互数据导出分别选择。已有工程和51条核实释义保留，剩余全量释义改为按需资料工作，取消首版门槛。论文点详情直接显示MDS和两套聚类结果。
-- 涉及 OriginalMap.vue、GeolinguisticsPage.vue、model.ts、export.ts、模块README、定向领域/实际Qt检查、计划/状态/台账与本地打包。领域15项、类型/构建及首轮完整Qt流程通过，原书导出图像与源JPEG逐字节一致。首次目录筛选误用ref对象导致空目录已修正；人工预览后修正适合宽度时的旧滚动位置并稳定四图宽度，最终源码Qt通过（qt-a181f9501bfa42038c118409a252dc4a），完整前端658项与架构检查通过，已开始本地成品验收。未公开发布或三端同步。
-
-- 2026-10-23 续：新增逐类别私有审校输入和 `prepare_geolinguistics_labels.py`，分别检查原书文字/IPA 与编码对应，绑定 PDF 摘要、页码及证据，待核或撤回项不进入显示字典；全量构建通过 `--category-review` 保留审校成果。当前 51/15323 条原子类别释义已核实，10 幅图齐全、5 幅图部分补齐，其余保持待核。第120图 A8 经井韶子对照原图明确确认，正式收录咸[m/n/ã]、山[n/ŋ/ã]、宕[ŋ/ã]，确认依据与编码对应依据分别记录。确认后7项Python校验及实际目录经前端释义/图例/CSV函数的逐码位检查通过，科学资料摘要不变；本次单条数据确认未重跑Qt或EXE。
-- 地图图例、地点表格、全部特征、调查点对照和 CSV/SVG/PNG 共用具体释义，保留原编码、地点数和 PDF 页码。补入阳声韵尾图的分类注释，保留 `#` 的变体顺序及 IPA 斜线含义；换行按同一字体测量，组合附标和连续数字保持完整。涉及 model.ts、GeolinguisticsPage.vue、GeoMap.vue、export.ts、资源构建、README 与定向测试。
-- 本轮 Python 审校校验 3 项、前端领域 13 项、typecheck/工作台构建通过；实际源码 Qt 通过原生 CSV/SVG/PNG 下载回读、已核对释义、IPA 字体和四图导出，最终证据 `qt-710200084e7c482b885065ba5a282dff`。图例换行导致首轮测试用连续 XML 字符串匹配失败，改为解析文本节点后检查实际内容，未放宽内容要求；人工预览发现计数被拆成两行数字，随后修正分词换行并再次通过 Qt。临时测试目录已清理。观测表、坐标、整理表、论文结果及五个矩阵摘要保持一致。 标题/类别联合重建目录字节相同，标题及类别Python共7项通过；契约/UI数据/类型及2445份文档检查通过，定向差异无格式错误。
-- 核对发现语法43图北京、45图广州、48图北京的原图/原表疑点，三图释义仍待核，不改源值。完整类别补齐继续进行。本轮属于当前源码和本地数据验证，上一版 EXE 尚未包含这些代码更新，未重新打包或公开同步。
-
-- 新增统一工作台语言地图入口，接入 Zenodo 930×510 特征、论文 MDS/聚类/五张距离矩阵，以及井韶子的 3666/3281/356 条原表记录。加入三卷目录、联动地图/表格、完整分类路径计数、地点比较、个人校订、自建地点/绘图、导入预览和工程/表格/图像导出。
-- 补入台湾 22 县市/368 乡镇区，形成 34/393/3244 条分层底图；科学点位原坐标保留。原书全部 510 图标题逐项目视核对，去除乱码副标题，保留页码和可放大图例。程序包裹值提取可追溯，不猜改 C1C1。Qt 发现台湾“桃源县”使用湖南代码的源记录，匹配增加省份核对，原值保留。
-- 统一模块按钮文字字号/字重，IPA 标题与导出使用专用字体；四图导出分别保留图例和来源，工程持久化地区与筛选状态，论文结果和分类表格各按当前内容导出。标题独立更新，不重算 Zenodo 已有统计。新增 FeatureTitle.vue、export.ts、私有标题索引读取校验及相关定向测试。
-- 510 张原书对照改为完整原页并支持 35%–150% 缩放，避免页首裁切遗漏长图例及脚注；完整扫描页优先保留原 JPEG 字节。新增 verify_geolinguistics_resources.py 精确核对源表、论文结果、矩阵及完整原页，通过 474300 个单元格与三个整理工作表的原值比较。
-- 成品检查补充 `verify_geolinguistics_package.py`，在实际 EXE、隔离配置及 Windows-only PATH 中核验语言地图。整包验收脚本 `verify_compact_pages.py` 按当前 M13 流程等待 PNG 预览后确认导出，保留真实文件断言；构建元数据模块范围更新到 M19。
-- OpenLayers 及 23 项运行依赖登记许可，新增 8 项资料/方法/软件来源。资料生成目录不进 Git；本地试用数据独立放在 EXE 旁的 geolinguistics-data，构建排除私有研究资料，程序包继续遵守 500 MB 上限。
-- 涉及 frontend 模块/平台/宿主入口、桌面静态资源读取、启动与资料构建脚本、来源登记/通知/覆盖及测试；计划、状态、台账和验收原位更新。用户原始材料未改写，未 push 或公开部署。
-- 已通过完整前端 650 项、定向 17 项、标题索引校验 4 项、23 项桌面资源测试、typecheck/工作台构建及 M19 入口检查。实际 Qt 第 14 轮通过全部标题、按钮字形、完整原页缩放、分类路径、论文距离、IPA 导入/保存重开及真实工程/表格/四图导出。最终 EXE 496379410 字节的实际语言地图及整包运行、安装/更新/退出清理检查通过，启动性能比较通过，三次冷启动中位数为旧版 49.09 秒、本版 46.23 秒，热启动 8.94–9.80 秒；正常 GPU 可见验收单独通过。
-- 成品和启动验收的自有临时数据已清理，保留报告与截图；按项目脚本计划并清理三个旧 EXE 及三个构建目录，保留本次资料/成品/缓存、最新安装版和四个历史未完成目录。试用说明补充编码层级与地点数量的区别，文档核查零错误。
-- 按导出图反馈复核 Zenodo 在线压缩包目录、README、两个本机 Excel 的工作表/批注和论文第 2.1–2.2 节：材料给出编码与层级规则，未找到完整逐图释义表，语法 36/37 图还涉及作者重分类。计划明确逐图语义字典及地点/符号交叉核对方法，保留原观测和论文结果；大多数类别仍只有编码，不将标题核对扩大为全部图例已完成。完整类别释义/历史地名关联仍待继续。原始审计与失败诊断保留，详见 docs/testing/m19-geolinguistics.md。
+- 3.1.2（2026-10-26）及更早版本、早期官网维护与历史候选记录见 [docs/archive/CHANGELOG-pre-3.1.3.md](docs/archive/CHANGELOG-pre-3.1.3.md)。

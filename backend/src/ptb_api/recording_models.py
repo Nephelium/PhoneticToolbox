@@ -8,6 +8,8 @@ class RecordingConfig(WireModel):
     inputs: list[Identifier] = Field(min_length=1, max_length=2)
     hashes: dict[str,str]
     action: Literal['noise','denoise','gain','keep','delete','cut','paste','export']
+    method: Literal['spectral','dpdfnet'] = 'spectral'
+    auto_noise: bool = False
     start: int = Field(default=0, ge=0, strict=True)
     end: int | None = Field(default=None, ge=0, strict=True)
     reference_start: int = Field(default=0, ge=0, strict=True)
@@ -26,7 +28,7 @@ class RecordingConfig(WireModel):
         import re
         if len(set(self.inputs))!=len(self.inputs) or set(self.hashes)!=set(self.inputs):raise ValueError('input references')
         if any(not re.fullmatch('[a-f0-9]{64}',h) for h in self.hashes.values()):raise ValueError('input hashes')
-        if self.action in ('paste','denoise') and len(self.inputs)!=2 and self.reference_end is None:raise ValueError('reference required')
+        if (self.action=='paste' or self.action=='denoise' and self.method=='spectral' and not self.auto_noise) and len(self.inputs)!=2 and self.reference_end is None:raise ValueError('reference required')
         if len(set(self.channels))!=len(self.channels) or any(type(c)!=int or not 0<=c<len(self.roles) for c in self.channels):raise ValueError('channels')
         return self
 

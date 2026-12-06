@@ -45,9 +45,9 @@ export function m08Port(transport:M08Transport):M08Port {
  }
  async function audio(r:Result){const value=results.get(r.id);if(!value)throw uiError(uiMessage('platform.results_are_no_longer_available_refresh_the_list'));const raw=await transport.read(value.job_id,value.id,value.sha256);if(await sha256(raw)!==value.sha256)throw uiError(uiMessage('platform.result_verification_failed'));return raw;}
  return {
-  async preview(file,signal){
+  async preview(file,signal,method='praat'){
    const ref=await source(file);
-   const created=await transport.request<JobView>('create',{project_id:transport.project,audio:ref,config:{action:'preview'},idempotency_key:'m08-preview-'+crypto.randomUUID()});
+   const created=await transport.request<JobView>('create',{project_id:transport.project,audio:ref,config:{action:'preview',f0_method:method},idempotency_key:'m08-preview-'+crypto.randomUUID()});
    const job=await wait(created,signal);const files=job.result_manifest&&'files' in job.result_manifest?job.result_manifest.files:[];
    const metadata=files.find(f=>f.name==='m08.ptb.json'),wav=files.find(f=>f.name==='m08-preview.wav');
    if(!metadata||!wav)throw uiError(uiMessage('platform.the_time_and_pitch_preview_file_is_incomplete'));

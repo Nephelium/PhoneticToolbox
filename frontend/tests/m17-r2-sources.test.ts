@@ -27,16 +27,17 @@ test('M17 R2 names match independently transcribed user chart 4 terms',()=>{
 
 test('M17 R2 merged consonant placement preserves scope and all original IDs',()=>{
  const matrix=data.charts.ipa.find(s=>s.id==='extended')!;
- assert.equal(matrix.rows!.length,13);assert.equal(matrix.columns!.length,14);
- assert(matrix.columns!.includes('龈'));assert(matrix.columns!.includes('喉'));
+ assert.equal(matrix.rows!.length,13);assert.equal(matrix.columns!.length,15);
+ assert.equal(matrix.columnGroups?.length,2);
+ assert(matrix.columns!.includes('龈'));assert(matrix.columns!.includes('上喉（咽）'));
  assert(matrix.subtitle.includes('空格不表示构音不可能'));
  assert(matrix.rows!.every(r=>r.cells.every(c=>!c.shaded&&!c.rightHalfShaded)));
  const values=(row:string,column:string)=>matrix.rows!.find(r=>r.label===row)!.cells[matrix.columns!.indexOf(column)]!.ids.map(id=>data.entries.find(e=>e.id===id)!.insertText);
- assert(values('喷音','龈后').includes('t͡ʃʼ'));assert(values('内爆音','小舌').includes('ʛ̥'));
- assert(values('爆发音','龈后').includes('t̠ʲ'));assert(!values('爆发音','龈-腭').includes('t̠ʲ'));
- assert(values('啧音','龈后').includes('ǃ'));
+ assert(values('喷音','龈后').includes('tʃʼ'));assert(values('内爆音','小舌').includes('ʛ̥'));
+ assert(values('爆发音','龈后').includes('t̠'));assert(values('爆发音','龈-腭').includes('ȶ'));
+ assert(values('啧音','龈').includes('ǃ'));assert(values('啧音','硬腭').includes('ǂ'));
  assert(data.entries.find(e=>e.id==='ipa-pulmonic-003')?.insertText);
- const ids=data.charts.ipa.flatMap(s=>s.ids);assert.equal(ids.length,351);assert.equal(new Set(ids).size,351);
+ const ids=data.charts.ipa.flatMap(s=>s.ids);assert.equal(ids.length,381);assert.equal(new Set(ids).size,381);
 });
 
 test('M17 R2 explanations cite exact editions and preserve the VoQS and extIPA distinctions',()=>{
@@ -53,5 +54,9 @@ test('M17 R2 explanations cite exact editions and preserve the VoQS and extIPA d
  assert(dento.descriptionZh.startsWith('上唇与下齿'));assert(dento.sourceRefs.some(s=>s.sourceId==='extipa-ball-2018'));
  const denasal=data.entries.find(e=>e.system==='extipa'&&e.insertText==='͊')!;
  assert.equal(denasal.nameZh,'部分去鼻化');assert(denasal.sourceRefs.some(s=>s.sourceId==='extipa-ball-2024'));
+ assert.equal(ipa('ʔ').nameEn,'glottal plosive');
+ assert.equal(data.entries.find(e=>e.system==='ipa'&&e.insertText==='p̪')!.nameEn,'voiceless labiodental plosive');
+ const jaCat=JSON.parse(fs.readFileSync(new URL('../src/i18n/locales/ja/ipa-plus-catalog.json',import.meta.url),'utf8')) as Record<string,string>;
+ assert.equal(jaCat['modules.ipa-plus.catalog.voqs-lingual-012.nameZh'],'口峡を広げた声');
  for(const e of data.entries)for(const r of e.sourceRefs)assert(!/[A-Z]:[\\/]/.test(r.locator));
 });

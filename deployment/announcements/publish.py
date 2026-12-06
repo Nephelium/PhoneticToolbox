@@ -29,7 +29,7 @@ def validate_feed(raw):
         raise ValueError('Invalid announcement count')
     ids = set()
     for item in feed['items']:
-        if not isinstance(item, dict) or not {'id', 'title', 'body', 'publishedAt'} <= set(item) or set(item) - {'id', 'title', 'body', 'publishedAt', 'expiresAt', 'minVersion', 'maxVersion', 'platforms', 'action'}:
+        if not isinstance(item, dict) or not {'id', 'title', 'body', 'publishedAt'} <= set(item) or set(item) - {'id', 'title', 'body', 'publishedAt', 'expiresAt', 'minVersion', 'maxVersion', 'platforms', 'action', 'images'}:
             raise ValueError('Invalid announcement fields')
         if not isinstance(item['id'], str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,79}', item['id']) or item['id'] in ids:
             raise ValueError('Invalid or duplicate announcement ID')
@@ -69,6 +69,19 @@ def validate_feed(raw):
                     or re.search(r'[\s\\]', action['url']) or re.search(r'[\\\x00-\x1f]', path)
                     or re.search(r'\.(?:exe|msi|msix|zip|7z|dmg|pkg|app|apk|ipa|mobileconfig|bat|cmd|ps1|sh)(?:/|$)', path, re.I)):
                 raise ValueError('Only official HTTPS announcement actions are allowed')
+        if 'images' in item:
+            images = item['images']
+            if not isinstance(images, list) or not images or len(images) > 4:
+                raise ValueError('Invalid announcement images')
+            for img in images:
+                if not isinstance(img, dict) or set(img) != {'src', 'alt'} or not valid_text(img['alt'], 160) or not isinstance(img['src'], str) or len(img['src']) > 2048:
+                    raise ValueError('Invalid announcement image entry')
+                img_url = urlsplit(img['src'])
+                img_path = unquote(img_url.path, errors='strict')
+                if (img_url.scheme != 'https' or img_url.netloc != 'www.phonetictoolbox.com' or img_url.query or img_url.fragment
+                        or re.search(r'[\s\\]', img['src']) or re.search(r'[\\\x00-\x1f]', img_path)
+                        or not re.search(r'\.(?:webp|png|jpg)$', img_path, re.I)):
+                    raise ValueError('Only official HTTPS announcement images are allowed')
     return feed
 
 

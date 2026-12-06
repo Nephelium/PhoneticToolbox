@@ -9,7 +9,9 @@ import ModuleToolbar from '../../components/ModuleToolbar.vue';
 import ModuleStatus from '../../components/ModuleStatus.vue';
 import {computed,ref,onMounted,onUnmounted,watch,markRaw} from 'vue';
 import type {ResearchContext,ResearchFile,DirectoryGrant,SpectrogramView,BatchView,JobView,BatchSelection,BatchConfig} from '../../platform/research.ts';
-import {researchAudio} from '../../platform/research.ts';
+import {researchAudio,fileKind} from '../../platform/research.ts';
+import {MEDIA_ACCEPT} from '../../platform/media-formats.ts';
+import {importResearchFiles} from '../../platform/media-import.ts';
 import {m01State,saveM01} from './store.ts';
 import {association,matchAssociation,associateLips,isLipFile,directoryResources,resetAssociations,reconcile,applyParameters,applySettings,dirty,effectiveOutput,eggDefaults,type Settings} from './state.ts';
 import {stop} from '../../state/audio.ts';
@@ -21,14 +23,33 @@ import SettingsDrawer from '../../components/SettingsDrawer.vue';
 import AppIcon from '../../components/AppIcon.vue';
 import BatchResults from './BatchResults.vue';
 import JointEggSettings from './JointEggSettings.vue';
+const denoised=ref<Record<string,ResearchFile>>({}),useDenoised=ref(false),denoiseCancel=ref(false);
+async function denoiseSelected(){
+ if(!tasks.value?.denoise||busy.value||taskBusy.value)return;
+ busy.value=true;denoiseCancel.value=false;
+ let done=0;const failures:string[]=[];
+ try{for(const file of markedFiles.value){
+  if(denoiseCancel.value||disposed)break;
+  notice.value=tr('modules.neural.processing',{name:file.name});
+  try{const channel=state.channelOverrides[file.id]??state.extended.audio_channel??null;
+   const result=await tasks.value.denoise(file,channel);if(disposed)return;
+   denoised.value[file.id]=result.file;done++;
+  }catch(error){failures.push(file.name+' '+String(error instanceof Error?error.message:error));}
+ }
+ useDenoised.value=true;
+ notice.value=tr('modules.neural.batch_done',{count:done})+(failures.length?' '+failures.join(' / '):'');
+ if(selected.value)await selectFile(selected.value);
+ }finally{busy.value=false;}
+}
+const analysisFile=(file:ResearchFile)=>useDenoised.value?(denoised.value[file.id]??file):file;
 const props=defineProps<{context:ResearchContext;active?:boolean}>();const emit=defineEmits<{references:[];help:[]}>();
 const state=m01State(props.context.key),picker=ref<HTMLInputElement>(),busy=ref(false),notice=messageRef('');
-const previewNote=ref('');
+const previewNote=ref(''),dropActive=ref(false);
 const audioFiles=computed(()=>state.files.filter(f=>f.kind==='audio'));
 const markedFiles=computed(()=>audioFiles.value.filter(f=>state.marked.includes(f.id)));
 function listKey(event:KeyboardEvent){if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='a'){event.preventDefault();state.marked=audioFiles.value.map(f=>f.id);}}
 const selected=computed(()=>audioFiles.value.find(f=>f.id===state.selected));
-const spectrogramLoader=computed(()=>{const file=selected.value;return props.context.files.spectrogram&&file?(view:SpectrogramView)=>props.context.files.spectrogram!(file,view):undefined;});
+const spectrogramLoader=computed(()=>{const file=selected.value?analysisFile(selected.value):undefined;return props.context.files.spectrogram&&file?(view:SpectrogramView)=>props.context.files.spectrogram!(file,view):undefined;});
 const linked=computed(()=>association(state));
 const intervals=computed(()=>linked.value.tiers[linked.value.layer]?.intervals??[]);
 const segments=computed(()=>intervals.value.filter(i=>i.xmax>i.xmin&&!['','sil','eps','<sil>','<eps>'].includes(i.text.trim().toLowerCase())).length);
@@ -62,8 +83,8 @@ async function startBatch(operation:'acoustic_analysis'|'textgrid_segment',scope
   if(operation==='textgrid_segment'&&!layer)throw uiError(uiMessage('modules.parameter-estimation.select_a_textgrid_segmentation_tier'));
   if(props.context.files.kind==='desktop'&&!effectiveOutput(state))throw uiError(uiMessage('modules.parameter-estimation.select_a_results_folder_first'));
   const inputs:BatchSelection[]=[];let noParent=0;
-  for(const file of chosen){const a=association(state,file.id);if(a.error||(operation==='acoustic_analysis'&&a.lipError))throw uiError(joinMessages(file.name,'：',getMessageProperty(a,a.error?'error':'lipError')));if(operation==='textgrid_segment'&&!a.textgrid)throw uiError(joinMessages(file.name,uiMessage('modules.parameter-estimation.has_no_associated_textgrid')));
-   const item:BatchSelection={audio:file,textgrid:a.textgrid,lip:operation==='acoustic_analysis'?a.lip:null};
+  for(const file of chosen){if(operation==='acoustic_analysis'&&useDenoised.value&&Object.keys(denoised.value).length&&!denoised.value[file.id])throw Error(tr('modules.neural.missing_copy',{name:file.name}));const a=association(state,file.id);if(a.error||(operation==='acoustic_analysis'&&a.lipError))throw uiError(joinMessages(file.name,'：',getMessageProperty(a,a.error?'error':'lipError')));if(operation==='textgrid_segment'&&!a.textgrid)throw uiError(joinMessages(file.name,uiMessage('modules.parameter-estimation.has_no_associated_textgrid')));
+   const item:BatchSelection={audio:operation==='acoustic_analysis'?analysisFile(file):file,textgrid:a.textgrid,lip:operation==='acoustic_analysis'?a.lip:null};
    if(operation==='textgrid_segment'&&sliceParameters.value){
     if(parameterSource.value==='legacy'){if(!a.legacy)throw uiError(joinMessages(file.name,uiMessage('modules.parameter-estimation.has_no_explicitly_associated_historical_parameter_table_select_one')));item.legacy_result=a.legacy;}
     else{const parent=await tasks.value.parent(file);if(parent)item.parent_result=parent;else noParent++;}
@@ -83,8 +104,9 @@ let disposed=false,previewAbort=new AbortController();
 watch(()=>dirty(state),value=>state.wave.dirty=value,{immediate:true});
 async function refresh(){
  const version=++state.listVersion;busy.value=true;notice.value='';
- try{if(props.context.files.kind==='desktop'&&!state.input)return;
+ try{
   const inputs=await props.context.files.list(state.input?.id,state.recursive);
+  if(props.context.files.kind==='desktop'&&!state.input&&!inputs.length)return;
   const directories=new Map<string,ResearchFile[]>();if(state.input)directories.set(state.input.id,inputs);
   for(const directory of [state.associationDirectory,state.lipDirectory])if(directory&&!directories.has(directory.id))directories.set(directory.id,await props.context.files.list(directory.id,state.recursive));
   const values=directoryResources(inputs,state.associationDirectory?directories.get(state.associationDirectory.id):inputs,state.lipDirectory?directories.get(state.lipDirectory.id):inputs);
@@ -116,7 +138,18 @@ async function chooseAssociation(kind:'textgrid'|'lip',sameDirectory=false){
   resetAssociations(state,kind);await refresh();
  }catch(e){if(!disposed)notice.value=e instanceof Error?uiErrorMessage(e):uiMessage('modules.parameter-estimation.failed_to_select_folder');}finally{if(!disposed)busy.value=false;}
 }
-async function add(event:Event){const input=event.target as HTMLInputElement;props.context.files.add?.(Array.from(input.files??[]));input.value='';await refresh();}
+async function importIncoming(incoming:File[]){
+ const valid=incoming.filter(f=>!!fileKind(f.name));if(!valid.length)return;
+ busy.value=true;notice.value='';
+ try{
+  const beforeIds=new Set(audioFiles.value.map(f=>f.id));
+  await importResearchFiles(props.context.files,valid);await refresh();
+  const addedAudio=audioFiles.value.find(f=>!beforeIds.has(f.id))??audioFiles.value[0];
+  if(!state.selected&&addedAudio)await selectFile(addedAudio);
+ }catch(e){notice.value=uiErrorMessage(e);}finally{busy.value=false;}
+}
+async function add(event:Event){const input=event.target as HTMLInputElement;const list=Array.from(input.files??[]);input.value='';await importIncoming(list);}
+function onDropFiles(event:DragEvent){dropActive.value=false;const list=Array.from(event.dataTransfer?.files??[]);if(list.length)void importIncoming(list);}
 async function loadGrid(fileId:string,version:number){
  const a=association(state,fileId),grid=a.textgrid;if(!grid){a.tiers=[];return;}
  const data=await props.context.files.textgrid(grid);
@@ -126,8 +159,8 @@ async function loadGrid(fileId:string,version:number){
 async function selectFile(file:ResearchFile){
  previewAbort.abort();previewAbort=new AbortController();
  stop();const version=++state.loadVersion;state.selected=file.id;state.wave.asset=null;state.wave.loading=true;state.wave.error='';previewNote.value='';
- try{const data=await researchAudio(props.context.files,file,previewAbort.signal);if(disposed||version!==state.loadVersion)return;previewNote.value=data.previewNote;
-  Object.assign(state.wave,{asset:markRaw(data.asset),start:0,end:data.asset.duration,channel:0,zoom:1,offset:0});file.sha256=data.sha256;
+ try{const data=await researchAudio(props.context.files,analysisFile(file),previewAbort.signal);if(disposed||version!==state.loadVersion)return;previewNote.value=data.previewNote;
+  Object.assign(state.wave,{asset:markRaw(data.asset),start:0,end:data.asset.duration,channel:0,zoom:1,offset:0});if(analysisFile(file)===file)file.sha256=data.sha256;
   try{await loadGrid(file.id,version);}catch(e){if(!disposed&&version===state.loadVersion)association(state,file.id).error=e instanceof Error?e.message:tr('modules.parameter-estimation.failed_to_read_textgrid');}
  }catch(e){if(!disposed&&version===state.loadVersion)state.wave.error=e instanceof Error?e.message:tr('modules.parameter-estimation.failed_to_read_audio');}
  finally{if(!disposed&&version===state.loadVersion)state.wave.loading=false;}
@@ -159,18 +192,18 @@ onUnmounted(()=>{disposed=true;clearTimeout(taskTimer);previewAbort.abort();stat
 useWebSettings(props.context.key,{...settingsFields(state,['settings','sameDirectory','recursive']),...settingsFields(state.wave,['parameters','showBoth','showSpectrogram']),...settingsFields(state.extended,['max_duration_s','audio_channel']),egg:computed({get:()=>({enabled:state.extended.egg!==null,values:state.extended.egg??eggDefaults()}),set:value=>{state.extended.egg=value.enabled?value.values:null;}})});
 </script>
 <template>
-<ModuleFrame unified fit :label="tr('modules.parameter-estimation.parameter_estimation_workspace')" class="workspace-page m01-page">
+<ModuleFrame unified fit :label="tr('modules.parameter-estimation.parameter_estimation_workspace')" class="workspace-page m01-page" :class="{'drop-highlight':dropActive}" @dragover.prevent="dropActive=true" @dragleave.prevent="dropActive=false" @drop.prevent="onDropFiles">
 
-<template #toolbar><ModuleToolbar :label="tr('modules.parameter-estimation.parameter_estimation_actions')"><ResearchUpload :files="context.files" accept=".wav,.TextGrid,.lip.json,.xlsx,.ptb.sqlite,.ptb.sqlite3" @uploaded="refresh"/><div class="m01-directory-bar">
-<template v-if="context.files.kind==='desktop'"><button class="primary" :disabled="busy" @click="choose('input')"><AppIcon name="folder"/>{{tr('modules.parameter-estimation.open_audio_folder')}}</button><span class="directory-label" :title="state.input?.label">{{state.input?.label??tr('modules.parameter-estimation.no_folder_selected')}}</span>
-<div class="m01-directory-choice"><button :disabled="busy" @click="chooseAssociation('textgrid')">{{tr('modules.parameter-estimation.select_textgrid_folder')}}</button><span class="directory-label" :title="state.associationDirectory?.label??state.input?.label">{{state.associationDirectory?.label??tr('modules.parameter-estimation.audio_folder')}}</span><button v-if="state.associationDirectory" class="directory-reset" :disabled="busy" :aria-label="tr('modules.parameter-estimation.use_audio_folder_for_textgrid')" :title="tr('modules.parameter-estimation.restore_audio_folder_association')" @click="chooseAssociation('textgrid',true)">{{tr('modules.parameter-estimation.reset')}}</button></div>
-<div class="m01-directory-choice"><button :disabled="busy" @click="chooseAssociation('lip')">{{tr('modules.parameter-estimation.select_lip_folder')}}</button><span class="directory-label" :title="state.lipDirectory?.label??state.input?.label">{{state.lipDirectory?.label??tr('modules.parameter-estimation.audio_folder')}}</span><button v-if="state.lipDirectory" class="directory-reset" :disabled="busy" :aria-label="tr('modules.parameter-estimation.use_audio_folder_for_lip_data')" :title="tr('modules.parameter-estimation.restore_audio_folder_association')" @click="chooseAssociation('lip',true)">{{tr('modules.parameter-estimation.reset')}}</button></div></template>
-<template v-else-if="context.files.kind==='preview'"><input ref="picker" class="visually-hidden" type="file" accept=".wav" multiple :aria-label="tr('modules.parameter-estimation.select_audio_list')" @change="add"/><button class="primary" @click="picker?.click()">{{tr('modules.parameter-estimation.add_wav_to_list')}}</button><span class="hint">{{tr('modules.parameter-estimation.local_preview_no_upload')}}</span></template>
+<template #toolbar><ModuleToolbar class="m01-toolbar" :label="tr('modules.parameter-estimation.parameter_estimation_actions')"><ResearchUpload :files="context.files" :accept="MEDIA_ACCEPT+',.TextGrid,.lip.json,.xlsx,.ptb.sqlite,.ptb.sqlite3'" @uploaded="refresh"/><div class="m01-directory-bar">
+<template v-if="context.files.kind==='desktop'"><button class="primary" :disabled="busy" :title="state.input?.label??tr('modules.parameter-estimation.no_folder_selected')" @click="choose('input')"><AppIcon name="folder"/>{{tr('modules.parameter-estimation.open_audio_folder')}}</button>
+<div class="m01-directory-choice"><button :disabled="busy" :title="state.associationDirectory?.label??state.input?.label??tr('modules.parameter-estimation.audio_folder')" @click="chooseAssociation('textgrid')">{{tr('modules.parameter-estimation.select_textgrid_folder')}}</button><button v-if="state.associationDirectory" class="directory-reset" :disabled="busy" :aria-label="tr('modules.parameter-estimation.use_audio_folder_for_textgrid')" :title="tr('modules.parameter-estimation.restore_audio_folder_association')" @click="chooseAssociation('textgrid',true)">{{tr('modules.parameter-estimation.reset')}}</button></div>
+<div class="m01-directory-choice"><button :disabled="busy" :title="state.lipDirectory?.label??state.input?.label??tr('modules.parameter-estimation.audio_folder')" @click="chooseAssociation('lip')">{{tr('modules.parameter-estimation.select_lip_folder')}}</button><button v-if="state.lipDirectory" class="directory-reset" :disabled="busy" :aria-label="tr('modules.parameter-estimation.use_audio_folder_for_lip_data')" :title="tr('modules.parameter-estimation.restore_audio_folder_association')" @click="chooseAssociation('lip',true)">{{tr('modules.parameter-estimation.reset')}}</button></div></template>
+<template v-else-if="context.files.kind==='preview'"><input ref="picker" class="visually-hidden" type="file" :accept="MEDIA_ACCEPT+',.TextGrid,.lip.json,.xlsx,.ptb.sqlite,.ptb.sqlite3'" multiple :aria-label="tr('modules.parameter-estimation.select_audio_list')" @change="add"/><button class="primary" @click="picker?.click()">{{tr('modules.parameter-estimation.add_wav_to_list')}}</button><span class="hint">{{tr('modules.parameter-estimation.local_preview_no_upload')}}</span></template>
 <template v-else><span>{{tr('modules.parameter-estimation.project_resources')}} {{context.label}}</span><small class="muted">{{tr('modules.parameter-estimation.upload_wav_textgrid_lip_files_and_parameter_tables_directly')}}</small></template>
 <label v-if="context.files.kind==='desktop'" class="recursive-option"><input v-model="state.recursive" type="checkbox" :disabled="busy" @change="refresh"/>{{tr('modules.parameter-estimation.include_subfolders')}}</label>
 <button :disabled="busy||!audioFiles.length" :title="tr('modules.parameter-estimation.match_all_audio_again_using_the_current_lip_folder')" @click="linkAllLips">{{tr('modules.parameter-estimation.associate_lip_data')}}</button>
 <button :disabled="busy||(context.files.kind==='desktop'&&!state.input)" @click="refresh">{{busy?tr('modules.parameter-estimation.reading'):tr('modules.parameter-estimation.refresh_list')}}</button>
-<div v-if="context.files.kind==='desktop'" class="m01-output-row"><label><input v-model="state.sameDirectory" type="checkbox"/>{{tr('modules.parameter-estimation.save_results_beside_wav')}}</label><button :disabled="state.sameDirectory||busy" @click="choose('output')">{{tr('modules.parameter-estimation.select_results_folder')}}</button><span class="directory-label" :title="effectiveOutput(state)?.label">{{effectiveOutput(state)?.label??tr('modules.parameter-estimation.no_results_folder_selected')}}</span></div></div><template #actions><button :disabled="!dirty(state)" @click="save">{{tr('modules.parameter-estimation.save_draft')}}</button><button type="button" data-action="module-help" @click="emit('help')">{{tr('modules.parameter-estimation.help')}}</button><button @click="emit('references')"><AppIcon name="book"/>{{tr('modules.parameter-estimation.methods_and_references')}}</button></template></ModuleToolbar></template>
+<div v-if="context.files.kind==='desktop'" class="m01-output-row"><label :title="effectiveOutput(state)?.label"><input v-model="state.sameDirectory" type="checkbox"/>{{tr('modules.parameter-estimation.save_results_beside_wav')}}</label><button :disabled="state.sameDirectory||busy" :title="effectiveOutput(state)?.label??tr('modules.parameter-estimation.no_results_folder_selected')" @click="choose('output')">{{tr('modules.parameter-estimation.select_results_folder')}}</button></div></div><template #actions><button :disabled="!dirty(state)" @click="save">{{tr('modules.parameter-estimation.save_draft')}}</button><button type="button" data-action="module-help" @click="emit('help')">{{tr('modules.parameter-estimation.help')}}</button><button @click="emit('references')"><AppIcon name="book"/>{{tr('modules.parameter-estimation.methods_and_references')}}</button></template></ModuleToolbar></template>
 <ModuleStatus v-if="notice" :message="notice"/><ModuleStatus v-if="state.wave.error" kind="error" :message="state.wave.error"/>
 <ModuleWorkbench unified :state-key="context.key" :left-label="tr('modules.parameter-estimation.input_and_parameters')" :right-label="tr('modules.parameter-estimation.tasks_and_records')">
 <template #left><div class="file-panel m01-input-panel workbench-card" tabindex="0" :aria-label="tr('modules.parameter-estimation.audio_list_scroll_area')" @keydown="listKey"><div class="panel-heading"><h2>{{tr('modules.parameter-estimation.audio_list')}}</h2><small>{{tr('modules.parameter-estimation.fileCount',{count:audioFiles.length})}}</small></div><p class="hint">{{tr('modules.parameter-estimation.click_a_file_to_listen_check_files_for_analysis')}}</p>
@@ -187,7 +220,7 @@ useWebSettings(props.context.key,{...settingsFields(state,['settings','sameDirec
 <template v-if="state.wave.asset"><p v-if="previewNote" class="hint" role="note">{{previewNote}}</p><WaveformViewport :state="state.wave" :spectrogram-loader="spectrogramLoader"><template #controls><label class="channel-picker">{{tr('modules.parameter-estimation.playback_channel')}}<select v-model.number="state.wave.channel" @change="stop"><option v-for="(_,i) in state.wave.asset.channels" :key="i" :value="i">{{tr('modules.parameter-estimation.channel')}} {{i+1}}</option></select></label></template><template #timeline="{start,end}"><TextGridTimeline v-if="linked.tiers.length" :state="state.wave" :tiers="linked.tiers" :start="start" :end="end" :selected="linked.layer" :selection-start="state.wave.start" :selection-end="state.wave.end" @select="(tier,start,end)=>{linked.layer=tier;intervalSelect(start,end)}"/></template></WaveformViewport>
 
 </template></template><div v-else class="wave-empty"><AppIcon name="wave"/><h2>{{tr('modules.parameter-estimation.select_an_audio_segment')}}</h2><p>{{tr('modules.parameter-estimation.select_a_file_from_the_left_to_view_its')}}</p></div></div></template>
-<template #right><div class="m01-batch-bar"><div><strong>{{tr('modules.parameter-estimation.processListCount',{count:audioFiles.length})}}</strong><p class="hint">{{tr('modules.parameter-estimation.batchSelectionHint',{count:markedFiles.length})}}</p></div><button class="primary" :disabled="!taskReady||taskBusy||busy||!audioFiles.length" @click="startBatch('acoustic_analysis')">{{tr('modules.parameter-estimation.analyse_entire_list')}}</button><button class="primary" :disabled="!taskReady||taskBusy||busy||!markedFiles.length" @click="startBatch('acoustic_analysis','marked')">{{tr('modules.parameter-estimation.analyse_selected_files')}}</button><span class="task-operation-status muted" :style="{visibility:taskBusy?'visible':'hidden'}" role="status">{{taskBusy?tr('modules.parameter-estimation.processing_task_action'):'\u00a0'}}</span></div><h2>{{tr('modules.parameter-estimation.analysis_results')}}</h2><BatchResults :batches="batchList" :active="activeBatch" :jobs="jobResults" :busy="taskBusy" :desktop="context.files.kind==='desktop'" @select="loadBatch" @cancel="cancelBatch" @save="saveResults" @retry="retryJob" @download="downloadResult"/></template>
+<template #right><div class="m01-batch-bar"><button v-if="tasks?.denoise" :disabled="busy||taskBusy||!markedFiles.length" @click="denoiseSelected">{{tr('modules.neural.batch_denoise')}}</button><button v-if="busy&&tasks?.denoise" @click="denoiseCancel=true">{{tr('modules.neural.cancel_batch')}}</button><label v-if="Object.keys(denoised).length"><input v-model="useDenoised" type="checkbox" @change="selected&amp;&amp;selectFile(selected)"/>{{tr('modules.neural.use_denoised')}}</label><div><strong>{{tr('modules.parameter-estimation.processListCount',{count:audioFiles.length})}}</strong><p class="hint">{{tr('modules.parameter-estimation.batchSelectionHint',{count:markedFiles.length})}}</p></div><button class="primary" :disabled="!taskReady||taskBusy||busy||!audioFiles.length" @click="startBatch('acoustic_analysis')">{{tr('modules.parameter-estimation.analyse_entire_list')}}</button><button class="primary" :disabled="!taskReady||taskBusy||busy||!markedFiles.length" @click="startBatch('acoustic_analysis','marked')">{{tr('modules.parameter-estimation.analyse_selected_files')}}</button><span class="task-operation-status muted" :style="{visibility:taskBusy?'visible':'hidden'}" role="status">{{taskBusy?tr('modules.parameter-estimation.processing_task_action'):'\u00a0'}}</span></div><h2>{{tr('modules.parameter-estimation.analysis_results')}}</h2><BatchResults :batches="batchList" :active="activeBatch" :jobs="jobResults" :busy="taskBusy" :desktop="context.files.kind==='desktop'" @select="loadBatch" @cancel="cancelBatch" @save="saveResults" @retry="retryJob" @download="downloadResult"/></template>
 </ModuleWorkbench>
 
 <ParameterDrawer v-if="state.drawer==='parameters'" :selected="state.wave.parameters" :draft="state.parameterDraft" :columns="4" require-selection @draft="state.parameterDraft=$event" @close="state.drawer=''" @apply="parameters"/>
@@ -196,7 +229,11 @@ useWebSettings(props.context.key,{...settingsFields(state,['settings','sameDirec
 <style scoped>
 .recursive-option{display:flex;align-items:center;gap:4px;white-space:nowrap}.task-operation-status{display:block;width:100%;min-height:1.5em}
 .m01-page .m01-batch-bar>button{width:100%}
-.m01-directory-choice{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}.m01-directory-choice .directory-reset{color:var(--muted)}
+.m01-toolbar{flex-wrap:nowrap;overflow-x:auto}
+.m01-toolbar :deep(.module-toolbar-primary),.m01-toolbar :deep(.module-toolbar-actions){flex-wrap:nowrap;flex-shrink:0;max-width:none}
+.m01-page .m01-toolbar .m01-directory-bar,.m01-page .m01-toolbar .m01-output-row{flex-wrap:nowrap;align-items:center}
+.m01-toolbar :deep(button),.m01-output-row label{flex-shrink:0;white-space:nowrap}
+.m01-directory-choice{display:flex;align-items:center;flex-wrap:nowrap;gap:6px;min-width:0}.m01-directory-choice .directory-reset{color:var(--muted)}
 .legacy-source-row{display:flex;flex-wrap:wrap;gap:12px}.legacy-source-row label{display:flex;flex:1 1 100%;min-width:0;flex-direction:column;gap:6px}.legacy-source-row select{min-width:0;max-width:100%}
 .m01-input-panel{min-height:0;border-right:1px solid var(--border);display:flex;flex-direction:column}.m01-input-panel .m01-file-list{max-height:28vh;min-height:120px;overflow:auto}.m01-analysis-settings{padding:10px;border:1px solid var(--border);border-radius:var(--radius)}.m01-analysis-settings h2{font-size:0.928571rem;margin:0 0 6px}.m01-analysis-settings .parameter-count{display:inline-flex;gap:6px;margin-right:8px}.m01-analysis-settings .parameter-count strong{font-size:1.428571rem}.m01-analysis-settings button{margin:3px 0}.m01-analysis-settings hr{margin:8px 0}.m01-analysis-settings .hint{margin:6px 0}.m01-analysis-settings .mono{margin:4px 0}.signal-panel{padding:10px;border:1px solid var(--border);border-radius:var(--radius)}
 .m01-slicing{margin-top:10px;padding-top:10px}.m01-slicing>label{align-items:stretch;flex-direction:column}.m01-slicing select{min-width:0;max-width:100%;width:100%}.m01-slicing>button{width:100%}.m01-slicing>label:has(input){flex-direction:row;align-items:center}

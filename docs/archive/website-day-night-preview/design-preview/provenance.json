@@ -1,0 +1,34 @@
+{
+  "schema": "ptb-website-design-assets/1",
+  "created_on": "2026-10-22",
+  "generator": "built-in image_gen",
+  "usage": "Local design prototype; original decorative illustrations, not scientific output",
+  "reference": "User-provided video still used as an aesthetic reference; reference image is not redistributed",
+  "rejected": "First detailed realistic room illustration was rejected by the user and is not used.",
+  "assets": [
+    {
+      "path": "assets/day.png",
+      "prompt": "Make a NEW original wide landscape website background illustration for 'sunlit handmade sound laboratory'. The attached forest image is a STYLE REFERENCE ONLY. Match its bold flat opaque color masses, intentionally naive expressive drawing, rough dry-brush edges, visible scratchy brush marks, restricted vivid palette, non-realistic perspective, strongly simplified silhouettes, graphic storybook / painted print aesthetic. Do NOT reproduce its horse, forest composition, lettering or any branded content. Our subject is a highly simplified little study open to a sunny garden. Composition: LEFT 45% is one large calm flat buttery cream area with subtle coarse brush marks, empty for future HTML type. RIGHT side has a single big roughly drawn arched window, with a very simple yellow sun, cobalt blue sky and just TWO broad green foliage silhouettes visible outside; no individual tiny leaves. Lower right is a single sweeping COBALT BLUE tabletop shape, slightly tilted, like a swath of color. On it only THREE extremely simplified objects: a coral pink vintage tape machine drawn as a plain rectangle with two cream circles and one dark line, an open cream book drawn as two irregular polygons with just ONE lavender wavy stroke, and a tiny yellow pencil. A few large green leaf strokes frame the far right edge and bottom edge, strongly graphic like the reference foreground grass. Limit to 6 flat colors: warm cream, strong cobalt blue, lime/sage green, coral pink, egg-yolk yellow, dark navy. Each object must be recognizable through silhouette and a maximum of a few marks. Spacious, surprising, artistic, handmade, slightly asymmetric. NO realism, NO photorealism, NO 3D, NO gradients, NO cinematic lighting, NO volumetric light, NO realistic wood, NO detailed interior, NO intricate foliage, NO small clutter, NO multiple books, NO detailed electronic buttons. Texture is broad dry brush scraping within LARGE shapes, not tiny mottled noise everywhere. Absolutely no text, letters, numbers, title, logo or UI. 16:9 horizontal composition. Think striking flat-color art print, not cozy realistic room rendering.",
+      "role": "sunlit handmade laboratory",
+      "sha256": "236f1714b0239c27573cca0afcb87afdb09c47d4b87c93974fedbbf2edffc6a3",
+      "bytes": 2287929
+    },
+    {
+      "path": "assets/night.png",
+      "prompt": "Create the NIGHT version by editing this exact flat painted illustration. The image is the edit target. Preserve ALL contours, shapes, layout, perspective, object sizes and the camera EXACTLY so two images can smoothly dissolve into each other without moving objects. Keep the deliberately simplified flat art print / naive gouache style and bold scratchy dry-brush marks. Replace the sunny yellow disc in the window with a soft pale butter-yellow MOON disc in precisely the same location and size. Change the window sky from bright blue to deep dark navy; add only four very small loose star marks. Change the large LEFT empty cream wall area to a flat deep muted INDIGO #172841, keep this whole left area calm, empty, and dark enough for cream website typography. Change the green foliage to a muted moonlit jade and dark teal two-tone palette. The blue table becomes deep cobalt/navy. The coral tape machine becomes dusty lavender, same cream reels and simple markings, do not add details. The open book remains warm cream with its one purple wavy line; pencil remains muted honey yellow. Subtle pale blue brush marks suggest moonlight on shape edges; do NOT add lighting gradients, beams, any furniture, any extra lamp, any shadows beyond the existing flat shapes, or any realistic detail. The exact same simple graphic room at night. Strict limited flat palette of indigo, midnight navy, jade, dusty lavender, butter cream and amber. Original broad dry brush paper texture only, no cinematic lighting, no realistic rendering. No text or interface. Preserve original 16:9 aspect ratio.",
+      "role": "aligned moonlit study",
+      "sha256": "f5f2e3cdbc6505a5a654824b56d95ad7c0f95ed39c18cc748a7e5b48e922e98d",
+      "bytes": 2278091
+    },
+    {
+      "path": "assets/world.png",
+      "prompt": "Create a NEW ORIGINAL tall 2:3 portrait environmental background for the continuing scroll of a painted personal phonetics website. The supplied image is STYLE AND PALETTE REFERENCE ONLY, keep its bold flat cobalt, lime/jade foliage, dry gouache scraping and simplified large silhouettes. This new image is the scene BELOW that image: imagine the saturated blue tabletop opening into an expansive blue painted garden of sound, seen from overhead, an abstract continuous environment. Composition MUST be 75 percent OPEN BLUE SPACE with restrained broad paint texture, ready to place live HTML text and software screenshots over it. In the extreme LEFT and RIGHT 10 percent edges, a few HUGE cropped green reed/leaf silhouettes in dark navy and jade, very simple broad strokes, with irregular spacing. The TOP and BOTTOM 15 percent must be unobstructed uniform cobalt blue paint texture to blend between vertical sections. Across the large blue field only two very broad slow curving midnight-blue brush bands suggesting a flowing pathway, very subtle tonal contrast, and three large pale blue dry-brush curves suggesting sound ripples at the outer edges. NO horizon, NO room view, NO furniture, NO recorder, NO book, NO paper panels, NO cards, NO frames, NO little objects, NO lettering, NO text, NO logos, NO UI. NO realistic water reflections, NO detailed foliage, NO gradients, NO 3D. Evocative simplified flat picture-book print, beautifully irregular large shapes and coarse material brush marks. An uninterrupted painted world behind scrolling content, not a standalone scene illustration. Overall calm vivid cobalt center with only peripheral artistic foliage. Match the reference coarse opaque hand-painted language carefully.",
+      "role": "continuous painted environment beneath the opening scene",
+      "width": 1024,
+      "height": 1536,
+      "sha256": "813279b786a2103336b6d5810a081a3a111aacb4326b5d80ba61ecf5fdf2d397",
+      "bytes": 2423440
+    }
+  ],
+  "animation": "Two circular windows into the original illustration rotate as SVG image layers; original PNG bytes remain intact. Day and night share coordinates and continuous CSS animation phases."
+}

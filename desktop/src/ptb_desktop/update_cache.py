@@ -1,5 +1,4 @@
 """Seven-day maintenance restricted to registered updater UUID directories."""
-import json
 import math
 from pathlib import Path
 import re

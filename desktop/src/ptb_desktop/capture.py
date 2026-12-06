@@ -1,7 +1,6 @@
 """Capture only after this window has left the desktop compositor."""
 import sys
 from PyQt6.QtCore import QEventLoop, QTimer
-from PyQt6.QtWidgets import QApplication
 
 
 def capture_hidden(window):

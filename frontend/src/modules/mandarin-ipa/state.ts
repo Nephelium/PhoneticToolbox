@@ -147,6 +147,21 @@ export function moveErhuaPairs(previous:string,next:string,pairs:Readonly<Record
   return moved;
 }
 export function plainOutput(tokens:readonly ConversionToken[]){return tokens.map(token=>token.kind==='mapped'?token.value:token.char).join('');}
+const wordLikeChar=/[\p{L}\p{N}]/u;
+export function copyOutput(tokens:readonly ConversionToken[]){
+  let text='';
+  for(let i=0;i<tokens.length;i++){
+    const token=tokens[i],previous=tokens[i-1];
+    if(previous){
+      const needsSpace=(previous.kind==='mapped'&&token.kind==='mapped')
+        ||(previous.kind==='mapped'&&token.kind==='literal'&&wordLikeChar.test(token.char))
+        ||(previous.kind==='literal'&&token.kind==='mapped'&&wordLikeChar.test(previous.char));
+      if(needsSpace)text+=' ';
+    }
+    text+=token.kind==='mapped'?token.value:token.char;
+  }
+  return text;
+}
 export function effectiveIpaSize(draft:Pick<MandarinIpaDraft,'display'|'ipaSize'|'ipaSizeUserSet'>){return draft.display==='ipa-only'&&!draft.ipaSizeUserSet?28:draft.ipaSize;}
 
 export function createDraft():MandarinIpaDraft{return {version:1,text:'',standard:'Standard Chinese (Beijing)',display:'paired',layout:'side-by-side',hanziSize:24,ipaSize:16,ipaSizeUserSet:false,gap:0,lineHeight:1.8,bold:false,italic:false,underline:false,selectedVariants:{},showTone:true,ipaColor:'',hanziColor:'',hanziFont:'',erhuaPairs:{},equalWidth:false};}

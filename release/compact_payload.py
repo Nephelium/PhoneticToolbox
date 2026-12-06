@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tarfile
 import sys
+from lossless_xz import PROFILE, tar_writer, repack
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from release_content_policy import assert_dependency_policy
@@ -53,10 +54,10 @@ def prepare(stage, destination, cache=None):
         if previous != dict(schema='ptb-runtime-files/1', files=files) or digest(cache / archive.name) != descriptor['sha256']:
             raise ValueError('Cached runtime archive differs from the selected stage')
         shutil.copyfile(cache / archive.name, archive)
-        return descriptor
+        return repack(archive, descriptor)
     # Identical files from the isolated environments are neighbours in the solid
     # stream. Preserve both paths and every original byte; do not merge versions.
-    with tarfile.open(archive, 'w:xz', preset=9) as output:
+    with tar_writer(archive) as output:
         for relative in sorted(files, key=lambda p: (files[p]['sha256'], p)):
             info = output.gettarinfo(str(sources[relative]), arcname=relative)
             info.uid = info.gid = 0
@@ -65,6 +66,7 @@ def prepare(stage, destination, cache=None):
             with sources[relative].open('rb') as stream:
                 output.addfile(info, stream)
     return dict(schema='ptb-runtime-archive/1', archive=archive.name,
+                compression=PROFILE,
                 size=archive.stat().st_size, sha256=digest(archive),
                 manifest=manifest.name, manifestSha256=digest(manifest),
                 expandedBytes=sum(row['size'] for row in files.values()), files=len(files))

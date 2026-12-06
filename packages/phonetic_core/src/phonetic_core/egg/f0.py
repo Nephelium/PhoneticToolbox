@@ -21,14 +21,14 @@ def praat_pitch(audio: np.ndarray, fs: int, *, pitch_floor=75., pitch_ceiling=60
     check_cancel(cancel_event)
     sample_rate(fs)
     audio = vector(audio)
+    if not 0 < pitch_floor < pitch_ceiling < fs / 2:
+        raise EggError('invalid_pitch_range')
+    # Praat AC needs at least three periods at pitch_floor; short inputs have no complete frame.
+    if len(audio) / fs < 3.0 / pitch_floor:
+        return PitchTrack(np.array([]), np.array([]), np.array([]))
     try:
         import parselmouth
         sound = parselmouth.Sound(np.asarray(audio, dtype=float), sampling_frequency=fs)
-        if not 0 < pitch_floor < pitch_ceiling < fs/2:
-            raise ValueError('invalid_pitch_range')
-        # A 30 Hz AC window needs 100 ms. Short files contain no complete frame.
-        if pitch_floor <= 30. and len(audio)/fs < 3/pitch_floor:
-            return PitchTrack(np.array([]),np.array([]),np.array([]))
         pitch = sound.to_pitch(time_step=.01, pitch_floor=pitch_floor, pitch_ceiling=pitch_ceiling)
     except Exception as exc:
         raise EggError('pitch_failed') from exc

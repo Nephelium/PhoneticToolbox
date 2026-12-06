@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {compareFeatures,hasCompleteMeanings,categoryCounts,diversity,emptyProject,defaultSettings,inRegion,validateProject,nearest,csvText,observation,type ClassificationRow,type Admin,type Resources} from '../src/modules/geolinguistics/model.ts';
+import {compareFeatures,hasCompleteMeanings,categoryCounts,diversity,emptyProject,defaultSettings,inRegion,adminNodeInRegion,validateProject,nearest,csvText,observation,type ClassificationRow,type Admin,type Resources} from '../src/modules/geolinguistics/model.ts';
+import {showsAdminLabels,showsPointLabels,selectVisibleAdminLabels} from '../src/modules/geolinguistics/map-options.ts';
 import {composeMapSvgs,dimensionColor,wrapMapText} from '../src/modules/geolinguistics/export.ts';
 import {categoryText,observationText,type AtlasFeature} from '../src/modules/geolinguistics/model.ts';
 
@@ -60,4 +61,32 @@ test('comparisons distinguish missing values, retain variant order, and use pers
  const p=emptyProject();assert.deepEqual(compareFeatures(data,p,[]),[]);
  assert.deepEqual(compareFeatures(data,p,[0,1]).map(r=>r.status),['same','different','missing','missing','different']);
  p.edits['S2:F5_P']='A';assert.equal(compareFeatures(data,p,[0,1])[4].status,'same');assert.equal(data.observations.F5_P.values[1],'B');
+});
+test('place name visibility follows active boundary granularity, selected region ancestry, and declutter priority',()=>{
+ assert.equal(showsAdminLabels('province',true),true);assert.equal(showsPointLabels('province',true),false);
+ assert.equal(showsAdminLabels('city',true),true);assert.equal(showsPointLabels('city',true),false);
+ assert.equal(showsAdminLabels('district',true),false);assert.equal(showsPointLabels('district',true),true);
+ assert.equal(showsAdminLabels('province',false),false);assert.equal(showsPointLabels('district',false),false);
+ const index=new Map([
+  ['province:440000',{id:'province:440000',parent:'100000',province:'province:440000',level:'province',name:'广东省'}],
+  ['city:440100',{id:'city:440100',parent:'province:440000',province:'province:440000',level:'city',name:'广州市'}],
+  ['city:441900',{id:'city:441900',parent:'province:440000',province:'province:440000',level:'city',name:'东莞市'}],
+  ['district:440103',{id:'district:440103',parent:'city:440100',province:'province:440000',level:'district',name:'荔湾区'}],
+  ['province:430000',{id:'province:430000',parent:'100000',province:'province:430000',level:'province',name:'湖南省'}]
+ ] as [string,Admin][]);
+ assert.equal(adminNodeInRegion('province:440000','',index),true);
+ assert.equal(adminNodeInRegion('city:440100','province:440000',index),true);
+ assert.equal(adminNodeInRegion('district:440103','province:440000',index),true);
+ assert.equal(adminNodeInRegion('province:430000','province:440000',index),false);
+ assert.equal(adminNodeInRegion('district:440103','city:440100',index),true);
+ assert.equal(adminNodeInRegion('city:441900','city:440100',index),false);
+ assert.equal(adminNodeInRegion('province:440000','city:440100',index),false);
+ assert.equal(adminNodeInRegion('custom-city:1','province:440000',index,'province:440000','province:440000'),true);
+ assert.equal(adminNodeInRegion('custom-city:2','province:440000',index,'province:430000','province:430000'),false);
+ const kept=selectVisibleAdminLabels([
+  {id:'small',name:'澳门',x:100,y:100,priority:10},
+  {id:'large',name:'广东省',x:104,y:102,priority:500},
+  {id:'far',name:'福建省',x:260,y:100,priority:300}
+ ],text=>text.length*12,12,1);
+ assert.deepEqual(kept.map(item=>item.id),['large','far']);
 });

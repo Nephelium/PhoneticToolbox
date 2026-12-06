@@ -34,6 +34,18 @@
         ]
       },
       {
+        "type": "paragraph",
+        "attrs": {
+          "id": "m03-neural-audio-preview"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "本地测试版的 EGG F0（Praat）对滤波后的 EGG 波形运行 Praat AC，使用页面F0范围，10 ms帧距。音频声道新增SwiftF0对照曲线，原生16 ms、范围46.875–2093.75 Hz，完整导出附原生F0和置信度CSV。下面旧版截图中的 GCI F0 对应旧方法标签，历史任务按其原始记录解释。"
+          }
+        ]
+      },
+      {
         "type": "heading",
         "attrs": {
           "textAlign": null,

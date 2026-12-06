@@ -18,6 +18,62 @@ def atomic(path,value):
             if attempt==50:raise
             time.sleep(.02)
 
+def _merge_backend_observations(events):
+    grouped = {}
+    others = []
+    for event in events:
+        stage = event.get('stage')
+        if stage in ('egg_praat', 'swift') and 'times_s' in event and 'f0_hz' in event:
+            grouped.setdefault(stage, []).append(event)
+        else:
+            others.append(event)
+    merged = [json.loads(v) for v in sorted({json.dumps(e, sort_keys=True) for e in others})]
+    for stage in sorted(grouped):
+        blocks = sorted(
+            grouped[stage],
+            key=lambda e: (
+                e.get('owned_start_s', e['times_s'][0] if e['times_s'] else 0.0),
+                e.get('owned_end_s', e['times_s'][-1] if e['times_s'] else 0.0),
+            ),
+        )
+        base = dict(blocks[0])
+        times = []
+        values = []
+        has_conf = any('confidence' in b for b in blocks)
+        confidence = []
+        owned_starts = []
+        owned_ends = []
+        for block in blocks:
+            b_times = block.get('times_s') or []
+            b_vals = block.get('f0_hz') or []
+            b_conf = block.get('confidence') if has_conf else None
+            lo = block.get('owned_start_s')
+            hi = block.get('owned_end_s')
+            if lo is not None:
+                owned_starts.append(lo)
+            if hi is not None:
+                owned_ends.append(hi)
+            for idx, (t, val) in enumerate(zip(b_times, b_vals)):
+                if lo is not None and t < lo:
+                    continue
+                if hi is not None and t >= hi:
+                    continue
+                times.append(t)
+                values.append(val)
+                if has_conf:
+                    confidence.append(b_conf[idx] if b_conf is not None and idx < len(b_conf) else None)
+        base['times_s'] = times
+        base['f0_hz'] = values
+        if has_conf:
+            base['confidence'] = confidence
+        if owned_starts:
+            base['owned_start_s'] = min(owned_starts)
+        if owned_ends:
+            base['owned_end_s'] = max(owned_ends)
+        merged.append(base)
+    return merged
+
+
 def run(root,request):
     for name in ('OPENBLAS_NUM_THREADS','OMP_NUM_THREADS','MKL_NUM_THREADS'):os.environ[name]='1'
     import tempfile
@@ -29,6 +85,7 @@ def run(root,request):
     from phonetic_core.services.acoustic_stream import iter_parameters,validate_source
     from phonetic_core.models.associations import AcousticAssociations
     from phonetic_core.ports.acoustic import AcousticBackends
+    from .neural_runtime import swift
     from .io.parameter_bundle import BundleWriter,export_xlsx,digest
     from .io.annotations import decode_textgrid
     from .io.lip import decode_lip
@@ -65,13 +122,13 @@ def run(root,request):
         writer=BundleWriter(root/'result.ptb.sqlite');events=[];metadata={}
         try:
             for kind,arrays,info in iter_parameters(read,audio.frames,audio.samplerate,audio.channels,
-                    to_core_config(config),options,AcousticBackends(reaper=backend),associations,progress,check):
+                    to_core_config(config),options,AcousticBackends(reaper=backend,swift=swift),associations,progress,check):
                 writer.append(kind,arrays);metadata=info
                 events.extend(info.get('backends',[]))
             metadata.update(config=config.model_dump(),audio_sha256=request['audio_sha256'],
                 core_version=core_version,config_sha256=config_digest(config),
                 source_ids=[*SOURCE_IDS,*(['PENDING-EGG'] if options['egg'] else [])],
-                backend_observations=[json.loads(v) for v in sorted({json.dumps(e,sort_keys=True) for e in events})],
+                backend_observations=_merge_backend_observations(events),
                 reaper_sha256=backend.native_sha256 if backend else None)
             if not writer.tables.get('params',{}).get('rows'):raise ValueError('no_parameter_frames')
             metadata=writer.finish(metadata)

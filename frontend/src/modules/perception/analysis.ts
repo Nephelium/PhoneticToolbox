@@ -1,6 +1,8 @@
 import {keys,roles,type Attempt,type Project,type Session} from './model.ts';
 
 export const ANALYSIS_METHOD='completed-last-per-trial; finite-nonnegative-RT; quantile-R7; sample-SD/v1';
+export const RT_TIMING_NOTE='client-software-clock-uncalibrated (excludes audio hardware output & keyboard polling latency)';
+export const UNIT_INDEPENDENCE_NOTE='multi-trial-within-participant-summary (trials within a participant are repeated measures, not independent units)';
 export type AnswerSource='session'|'current';
 
 export function participantLabel(s:Session){
@@ -43,13 +45,14 @@ export function summarizeSession(s:Session,current?:Project){
   sd:n>1?Math.sqrt(rt.reduce((sum,v)=>sum+(v-mean!)**2,0)/(n-1)):null,min:n?rt[0]:null,max:n?rt[n-1]:null,
   scored:scored.length,correct,incorrect:scored.length-correct,unscored:answers.length-scored.length,accuracy:scored.length?correct/scored.length:null,
   answerSource:current?'current':'session',method:ANALYSIS_METHOD,
+  rtTimingNote:RT_TIMING_NOTE,unitIndependenceNote:UNIT_INDEPENDENCE_NOTE,
  };
 }
 
 export function analysisRows(sessions:Session[],current?:Project){
- const fields=['participant','participantId','sessionId','createdAt','status','total','completed','unanswered','interrupted','invalid','duplicateCompleted','rtN','missingRT','mean','median','q1','q3','iqr','sd','min','max','scored','correct','incorrect','unscored','accuracy','answerSource','method'] as const;
+ const fields=['participant','participantId','sessionId','createdAt','status','total','completed','unanswered','interrupted','invalid','duplicateCompleted','rtN','missingRT','mean','median','q1','q3','iqr','sd','min','max','scored','correct','incorrect','unscored','accuracy','answerSource','method','rtTimingNote','unitIndependenceNote'] as const;
  return [
-  ['Participant','Participant_UUID','Session_ID','Created_At','Status','Total_Trials','Completed_Trials','Unanswered_Trials','Interrupted_Attempts','Invalid_Attempts','Duplicate_Completed_Attempts','RT_N','Missing_RT','Mean_RT_ms','Median_RT_ms','Q1_RT_ms','Q3_RT_ms','IQR_RT_ms','Sample_SD_RT_ms','Min_RT_ms','Max_RT_ms','Scored_Trials','Correct','Incorrect','Unscored_Completed','Accuracy_0_to_1','Answer_Source','Analysis_Method'],
+  ['Participant','Participant_UUID','Session_ID','Created_At','Status','Total_Trials','Completed_Trials','Unanswered_Trials','Interrupted_Attempts','Invalid_Attempts','Duplicate_Completed_Attempts','RT_N','Missing_RT','Mean_RT_ms','Median_RT_ms','Q1_RT_ms','Q3_RT_ms','IQR_RT_ms','Sample_SD_RT_ms','Min_RT_ms','Max_RT_ms','Scored_Trials','Correct','Incorrect','Unscored_Completed','Accuracy_0_to_1','Answer_Source','Analysis_Method','RT_Timing_Note','Unit_Independence_Note'],
   ...sessions.map(s=>{const summary=summarizeSession(s,current);return fields.map(k=>summary[k]??'');}),
  ];
 }

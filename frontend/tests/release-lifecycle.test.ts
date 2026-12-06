@@ -11,6 +11,8 @@ import {MediaBank} from '../src/modules/perception/media.ts';
 import type {M06Port} from '../src/modules/speech-synthesis/port.ts';
 import * as i18n from '../src/i18n/index.ts';
 import * as localization from '../src/modules/module-localization.ts';
+import * as registry from '../src/app/registry.ts';
+import * as moduleDescriptors from '../src/app/module-descriptors.ts';
 
 const source=(path:string)=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
 // Run actual SFC declarations with only storage/media/host boundaries replaced.
@@ -25,23 +27,35 @@ function component(path:string,names:string[],env:Record<string,any>,state:strin
  const get=(map:Map<string,string>,key:string)=>{assert(map.has(key),`Missing ${path}.${key}`);return map.get(key)!;};
  const statements=effects.map(pattern=>{const matches=file.statements.filter(n=>pattern.test(n.getText(file)));assert.equal(matches.length,1,String(pattern));return matches[0].getText(file);});
  const body=[...state.map(key=>get(variables,key)),...names.map(key=>get(functions,key)),...statements,`return {${[...names,...state].join(',')}};`].join('\n');
- const bindings={...i18n,...localization,...env};
+ const bindings={...i18n,...localization,...registry,...moduleDescriptors,...env};
  return new Function(...Object.keys(bindings),ts.transpileModule(body,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText)(...Object.values(bindings));
 }
 function deferred<T>(){let resolve!:(v:T)=>void;return {promise:new Promise<T>(r=>resolve=r),resolve:(v:T)=>resolve(v)};}
 const turn=()=>new Promise(r=>setImmediate(r));
 
-test('AppShell does not leave a project after M13 save fails, and awaits M06 save',async()=>{
- const names=['m16Page','m17Page','settingsPage','m07Page','m05Page','m11Page','m15Page','m06Page','m14Page','m08Page','m13Page','m09Page','m12Page'];
+test('AppShell does not leave a project after M13 save fails, awaits M06 save, and checks all 19 modules including M01/M02/M03/M04/M10/M19',async()=>{
+ const names=['m02Page','m03Page','m04Page','m05Page','m06Page','m07Page','m08Page','m09Page','m11Page','m12Page','m13Page','m14Page','m15Page','m16Page','m17Page','m19Page','settingsPage'];
  const env:Record<string,any>=Object.fromEntries(names.map(name=>[name,ref()]));
- let leaves=0,m13Saves=0;const dirty=new Set(['M13']);
- Object.assign(env,{closingBusy:ref(false),m15Focus:ref(false),settingsDirty:ref(false),moduleDirty:(id:string)=>dirty.has(id),emit:()=>leaves++});
+ let leaves=0,m13Saves=0,m01Saves=0,m19Saves=0;const dirty=new Set(['M13']);
+ Object.assign(env,{closingBusy:ref(false),m15Focus:ref(false),settingsDirty:ref(false),notice:ref(''),m01:ref({drawer:false}),researchContext:ref({key:'server:p1:M01'}),previewKey:(id:string)=>id,saveM01:()=>{m01Saves++;return true;},saveDraft:()=>true,cancelClose:()=>{},moduleDirty:(id:string)=>dirty.has(id),emit:()=>leaves++});
  env.m13Page.value={save:()=>{m13Saves++;return false;}};
- const api=component('app/AppShell.vue',['leaveProject'],env);
+ const api=component('app/AppShell.vue',['pageRefFor','createSaveHost','leaveProject'],env);
  await api.leaveProject();assert.equal(m13Saves,1);assert.equal(leaves,0);assert.equal(env.closingBusy.value,false);
  env.m13Page.value.save=()=>true;const pending=deferred<boolean>();dirty.add('M06');env.m06Page.value={save:()=>pending.promise};
  const leaving=api.leaveProject();await turn();assert.equal(leaves,0);pending.resolve(false);await leaving;assert.equal(leaves,0);
- env.m06Page.value.save=async()=>true;await api.leaveProject();assert.equal(leaves,1);
+ env.m06Page.value.save=async()=>true;
+ // Verify previously missed modules M01, M02, M03, M04, M10, M19 all gate leaveProject
+ dirty.add('M01');env.m01.value={drawer:true};await api.leaveProject();assert.equal(leaves,0);assert.equal(m01Saves,0);
+ env.m01.value={drawer:false};await api.leaveProject();assert.equal(m01Saves,1);assert.equal(leaves,1);dirty.delete('M01');
+ for(const id of ['M02','M03','M04'] as const){
+  const prop=id.toLowerCase()+'Page';let called=0;dirty.add(id);
+  env[prop].value={save:()=>{called++;return false;}};await api.leaveProject();assert.equal(called,1);assert.equal(leaves,1);
+  env[prop].value={save:()=>{called++;return true;}};await api.leaveProject();assert.equal(called,2);assert.equal(leaves,2);
+  dirty.delete(id);leaves=1;
+ }
+ dirty.add('M10');await api.leaveProject();assert.equal(leaves,1);assert.ok(env.notice.value);dirty.delete('M10');
+ dirty.add('M19');env.m19Page.value={save:async()=>{m19Saves++;return false;}};await api.leaveProject();assert.equal(m19Saves,1);assert.equal(leaves,1);
+ env.m19Page.value={save:async()=>{m19Saves++;return true;}};await api.leaveProject();assert.equal(m19Saves,2);assert.equal(leaves,2);
 });
 
 test('M15 hiding or disposing during decode discards late media and never revives on return',async()=>{
@@ -141,9 +155,9 @@ test('M06 pending first write already participates in dirty and close negotiatio
 
 test('AppShell M06 close saves asynchronously and releases pending bytes only after explicit discard',async()=>{
  const waiting=deferred<boolean>();let removed=0,discarded=0;
- const env={closing:ref('M06'),closingBusy:ref(false),m06Page:ref({save:()=>waiting.promise,discardPendingSave:()=>{discarded++;}}),notice:ref(''),remove:()=>removed++,finishRecordingClose:async()=>{}};
- const api=component('app/AppShell.vue',['saveClose','discardClose'],env);
- const saving=api.saveClose();assert.equal(removed,0);assert.equal(env.closingBusy.value,true);waiting.resolve(false);await saving;assert.equal(removed,0);assert.equal(discarded,0);
+ const env={closing:ref('M06'),closingBusy:ref(false),m02Page:ref(),m03Page:ref(),m04Page:ref(),m05Page:ref(),m06Page:ref({save:()=>waiting.promise,discardPendingSave:()=>{discarded++;}}),m07Page:ref(),m08Page:ref(),m09Page:ref(),m11Page:ref(),m12Page:ref(),m13Page:ref(),m14Page:ref(),m15Page:ref(),m16Page:ref(),m17Page:ref(),m19Page:ref(),settingsPage:ref(),m01:ref({drawer:false}),researchContext:ref({key:'local:M01'}),previewKey:(id:string)=>id,moduleDirty:()=>true,saveM01:()=>true,saveDraft:()=>true,cancelClose:()=>{},notice:ref(''),remove:()=>removed++,finishRecordingClose:async()=>{}};
+ const api=component('app/AppShell.vue',['pageRefFor','createSaveHost','saveClose','discardClose'],env);
+ const saving=api.saveClose();assert.equal(removed,0);assert.equal(env.closingBusy.value,true);waiting.resolve(false);await saving;assert.equal(removed,0);assert.equal(discarded,0);assert.ok(env.notice.value);
  const discard=env.m06Page.value.discardPendingSave;env.m06Page.value.discardPendingSave=()=>{throw Error('请先取消当前任务');};await api.discardClose();assert.equal(removed,0);assert.match(env.notice.value,/取消/);env.m06Page.value.discardPendingSave=discard;
  await api.discardClose();assert.equal(discarded,1);assert.equal(removed,1);
 });

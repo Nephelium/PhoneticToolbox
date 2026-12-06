@@ -318,5 +318,125 @@
   {
     "key": "LipCirc",
     "label": "唇圆度"
+  },
+  {
+    "key": "sF0",
+    "label": "F0 - SwiftF0"
+  },
+  {
+    "key": "H1_sF0",
+    "label": "H1 (sF0)"
+  },
+  {
+    "key": "H2_sF0",
+    "label": "H2 (sF0)"
+  },
+  {
+    "key": "H4_sF0",
+    "label": "H4 (sF0)"
+  },
+  {
+    "key": "A1_sF0",
+    "label": "A1 (sF0)"
+  },
+  {
+    "key": "A2_sF0",
+    "label": "A2 (sF0)"
+  },
+  {
+    "key": "A3_sF0",
+    "label": "A3 (sF0)"
+  },
+  {
+    "key": "H1H2u_sF0",
+    "label": "H1-H2 (sF0)"
+  },
+  {
+    "key": "H2H4u_sF0",
+    "label": "H2-H4 (sF0)"
+  },
+  {
+    "key": "H1A1u_sF0",
+    "label": "H1-A1 (sF0)"
+  },
+  {
+    "key": "H1A2u_sF0",
+    "label": "H1-A2 (sF0)"
+  },
+  {
+    "key": "H1A3u_sF0",
+    "label": "H1-A3 (sF0)"
+  },
+  {
+    "key": "H1A1c_sF0",
+    "label": "H1*-A1* (sF0)"
+  },
+  {
+    "key": "H1A2c_sF0",
+    "label": "H1*-A2* (sF0)"
+  },
+  {
+    "key": "H1A3c_sF0",
+    "label": "H1*-A3* (sF0)"
+  },
+  {
+    "key": "H1H2c_sF0",
+    "label": "H1*-H2* (sF0)"
+  },
+  {
+    "key": "H2H4c_sF0",
+    "label": "H2*-H4* (sF0)"
+  },
+  {
+    "key": "H2K_sF0",
+    "label": "2K (sF0)"
+  },
+  {
+    "key": "H5K_sF0",
+    "label": "5K (sF0)"
+  },
+  {
+    "key": "H42Ku_sF0",
+    "label": "H4-2K (sF0)"
+  },
+  {
+    "key": "H2KH5Ku_sF0",
+    "label": "2K-5K (sF0)"
+  },
+  {
+    "key": "H42Kc_sF0",
+    "label": "H4*-2K* (sF0)"
+  },
+  {
+    "key": "H2KH5Kc_sF0",
+    "label": "2K*-5K* (sF0)"
+  },
+  {
+    "key": "CPP_sF0",
+    "label": "CPP (sF0)"
+  },
+  {
+    "key": "HNR05_sF0",
+    "label": "HNR05 (sF0)"
+  },
+  {
+    "key": "HNR15_sF0",
+    "label": "HNR15 (sF0)"
+  },
+  {
+    "key": "HNR25_sF0",
+    "label": "HNR25 (sF0)"
+  },
+  {
+    "key": "HNR35_sF0",
+    "label": "HNR35 (sF0)"
+  },
+  {
+    "key": "SHR_sF0",
+    "label": "SHR (sF0)"
+  },
+  {
+    "key": "SpectralSlope_sF0",
+    "label": "Slope (sF0)"
   }
 ]

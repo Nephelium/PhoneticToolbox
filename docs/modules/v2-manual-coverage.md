@@ -24,7 +24,7 @@
 
 ## M01 第 2.1 节对照
 
-继承源码：[parameter_estimation_widget.py](../../phonetic_toolbox/gui/widgets/parameter_estimation_widget.py)，只作为受控迁移来源，不在 v3 运行时导入。
+继承源码：`phonetic_toolbox/gui/widgets/parameter_estimation_widget.py`，只作为受控迁移来源，不在 v3 运行时导入。
 
 | 说明书操作或承诺 | 当前源码证据 | v3 入口与状态 | 验收 ID / 后续要求 |
 | --- | --- | --- | --- |

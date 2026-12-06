@@ -36,6 +36,7 @@ export class LipCapture {
   private stopPromise:Promise<void>|null=null;
   private resolveStop:(()=>void)|null=null;
   private timer:ReturnType<typeof setTimeout>|null=null;
+  private disposed=false;
   private changed:()=>void;
   private video:HTMLVideoElement;
   private acquire:(constraints:MediaStreamConstraints)=>Promise<MediaStream>;
@@ -44,6 +45,7 @@ export class LipCapture {
   }
   private publish(){this.changed();}
   async start(settings:CaptureSettings){
+    if(this.disposed)return;
     if(!['idle','ready','failed'].includes(this.state.phase)||this.state.dirty)throw uiError(uiMessage("modules.lip-extraction.save_or_explicitly_discard_the_current_recording_first"));
     if(!this.video.requestVideoFrameCallback)throw uiError(uiMessage("modules.lip-extraction.this_browser_lacks_per_frame_timing_callbacks_use_a"));
     const recording=settings.mode!=='preview';
@@ -190,5 +192,5 @@ export class LipCapture {
   markSaved(){this.state.dirty=false;this.publish();}
   discard(){if(!['idle','ready','failed'].includes(this.state.phase))throw uiError(uiMessage("modules.lip-extraction.stop_recording_first"));this.generation++;this.previewFrame?.close();this.previewFrame=null;this.frames=[];this.chunks=[];this.chunkTimes=[];Object.assign(this.state,{dirty:false,phase:'idle',latest:null,error:'',stats:newStats()});this.publish();}
   private release(){this.meter?.close();this.meter=null;if(this.callback)this.video.cancelVideoFrameCallback(this.callback);this.callback=0;if(this.timer)clearTimeout(this.timer);this.timer=null;this.resolveStop?.();this.engine?.close();this.engine=null;this.stream?.getTracks().forEach(t=>t.stop());this.stream=null;this.video.srcObject=null;this.video.pause();this.recorder=null;this.stopPromise=null;this.resolveStop=null;this.filter=null;}
-  dispose(){this.generation++;if(this.callback)this.video.cancelVideoFrameCallback(this.callback);if(this.timer)clearTimeout(this.timer);if(this.recorder?.state!=='inactive')this.recorder?.stop();this.release();this.previewFrame?.close();this.previewFrame=null;}
+  dispose(){this.disposed=true;this.generation++;if(this.callback)this.video.cancelVideoFrameCallback(this.callback);if(this.timer)clearTimeout(this.timer);if(this.recorder?.state!=='inactive')this.recorder?.stop();this.release();this.previewFrame?.close();this.previewFrame=null;}
 }

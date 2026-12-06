@@ -51,7 +51,7 @@ def prepare():
 def main():
     out,inputs,saved,db,cache,manifest=prepare();provider=FileProvider()
     try:
-        with LocalService(db,local_files_root=cache,reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe') as service:
+        with LocalService(db,local_files_root=cache,reaper_binary=ROOT/'resources/research/reaper.exe') as service:
             bridge=TaskBridge(provider,service)
             grants={role:provider.choose(role,lambda p=p:str(p)) for role,p in [('input',inputs),('output',saved),('association',saved)]}
             print(json.dumps(dict(ready=True,out=str(out),short=manifest[0]['copy']),ensure_ascii=False),flush=True)

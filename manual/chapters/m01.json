@@ -34,6 +34,18 @@
         ]
       },
       {
+        "type": "paragraph",
+        "attrs": {
+          "id": "m01-neural-audio-preview"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "本地测试版新增 SwiftF0，可在输出参数中选择 sF0 和对应派生参数。模型原生帧距16 ms、范围46.875–2093.75 Hz，原生时间和置信度随来源保存。批量降噪按钮为选中音频生成 DPDFNet 副本，勾选使用已生成的降噪版后再计算，可切回原音。联合 EGG 时先指定音频声道，EGG 声道保留。新版联合 EGG 使用滤波 EGG 的 Praat AC，导出 eF0，历史 gF0 仍指GCI周期倒数。"
+          }
+        ]
+      },
+      {
         "type": "heading",
         "attrs": {
           "textAlign": null,

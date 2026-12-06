@@ -33,7 +33,7 @@ def verify():
         old=conn.execute('SELECT * FROM jobs').fetchall()
     provider=FileProvider();directory=provider.choose('input',lambda:str(input_dir));destination=provider.choose('output',lambda:str(target))
     entries={f['kind']:f['id'] for f in provider.list(directory['id'])};checks={};ids=[]
-    options=dict(local_files_root=cache,reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe')
+    options=dict(local_files_root=cache,reaper_binary=ROOT/'resources/research/reaper.exe')
     def record():
         (out/'report.json').write_text(json.dumps(dict(checks=checks,batches=ids,cache=str(cache)),indent=2)+'\n',encoding='utf-8')
     def wait(bridge,batch):

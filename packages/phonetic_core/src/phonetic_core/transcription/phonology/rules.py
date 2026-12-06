@@ -228,7 +228,7 @@ class PhonologyRules:
         return (place_idx, manner_idx, len(symbol), symbol)
 
     def _classify_initial(self, symbol: str) -> tuple[str, str]:
-        s = symbol
+        s = symbol.replace("\u0361", "").replace("\u035c", "")
         if any(x in s for x in ["m", "n", "ŋ", "ɲ", "ɳ", "ɴ", "ȵ"]):
             manner = "鼻音"
         elif any(x in s for x in ["ts", "tɕ", "dʑ", "tʂ", "ɖʐ", "tʃ", "dʒ"]):
@@ -254,14 +254,14 @@ class PhonologyRules:
             place = "唇齿"
         elif any(x in s for x in ["θ", "ð"]):
             place = "舌尖前"
-        elif any(x in s for x in ["t", "d", "n", "s", "z", "l", "ɾ", "r"]):
-            place = "舌尖中"
+        elif any(x in s for x in ["ɕ", "ʑ", "ȶ", "ȡ", "ȵ", "tɕ", "dʑ"]):
+            place = "龈腭"
         elif any(x in s for x in ["ʈ", "ɖ", "ɳ", "ʂ", "ʐ", "ɻ"]):
             place = "卷舌"
         elif any(x in s for x in ["ʃ", "ʒ"]):
             place = "龈后"
-        elif any(x in s for x in ["ɕ", "ʑ", "ȶ", "ȡ", "ȵ", "tɕ", "dʑ"]):
-            place = "龈腭"
+        elif any(x in s for x in ["t", "d", "n", "s", "z", "l", "ɾ", "r"]):
+            place = "舌尖中"
         elif any(x in s for x in ["c", "ɟ", "ɲ", "j"]):
             place = "硬腭"
         elif any(x in s for x in ["k", "ɡ", "x", "ɣ", "ŋ", "w", "ɰ"]):

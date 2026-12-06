@@ -33,6 +33,8 @@ def test_sixty_second_sequence_budget_and_complete_native_buffers(engine):
     result=prepare_animation(engine,frames)
     assert result['duration']==60. and len(result['audio'])==60*engine.sr
     assert len(result['pictures'])==1801 and result['times'][-1]==60.
+    # 60 seconds of a steady pose must not allocate 1801 large snapshots.
+    assert len({id(p) for p in result['pictures']})<20
     assert np.isfinite(result['audition_audio']).all() and np.max(np.abs(result['audio']))>0
     with pytest.raises(ValueError,match='60 秒'):
         validate_frames(engine,frames+[pose(engine)])
@@ -53,7 +55,7 @@ def test_every_boundary_interpolates_without_a_single_ulp_overflow(engine):
         b=pose(engine,tongue_shape=end,larynx_height=1.,source={'pressure_pa':1600.})
         a['lip_width']=b['lip_width']=1.6
         for t in np.linspace(0,.1,1001):
-            p=sample_frame([a,b],float(t));validate_tongue_shape(p['tongue_shape']);validate_source(p['source'])
+            p=sample_frame([a,b],float(t),engine.source_presets);validate_tongue_shape(p['tongue_shape']);validate_source(p['source'],engine.source_presets)
             assert .55<=p['lip_width']<=1.6 and -1<=p['larynx_height']<=1
     # Exact user path: belly reaches 0.4, followed by short preview (two equal poses).
     r=Runtime(engine,MemoryProfile(),BrowserAudio(engine))
@@ -151,7 +153,7 @@ def test_closed_tract_prevoicing_survives_before_oral_release(engine):
         p=list(engine.presets['a' if symbol=='b' else 't']);p[7]=0
         if symbol=='b':p[5]=-1
         assert min(engine.prepare_tube(p)['areas'])<=.00011
-        held=dict(params=p,duration=.2,f0=150,source={'mode':'voiced'})
+        held=dict(params=p,duration=.2,f0=150,source={'mode':'modal'})
         release={**held,'duration':.05}
         vowel={**pose(engine),'duration':.2}
         y=prepare_animation(engine,[held,release,vowel],pictures_enabled=False)['audio']
@@ -172,11 +174,11 @@ def test_f0_compensation_preserves_pressure_and_perturbation(engine):
         for vowel in ['a','i','u']:
             tube=engine.prepare_tube(engine.presets[vowel]);levels=[]
             for f0 in [60,80,120,200,300,350]:
-                g=engine.glottis(f0,source={'mode':'voiced'});gain=engine.pitch_level_gain(tube,f0)
+                g=engine.glottis(f0,source={'mode':'modal'});gain=engine.pitch_level_gain(tube,f0)
                 engine.reset_tube(tube,g);raw=engine.block_tube(tube,g,24000)[9600:]
                 levels.append(float(np.sqrt(np.mean((raw*gain)**2))))
                 assert gain==engine.pitch_level_gain(tube,f0,{'pressure_pa':400})
-                assert engine.pitch_level_gain(tube,f0,{'mode':'voiceless'})==1
+                assert engine.pitch_level_gain(tube,f0,{'mode':'voiceless-fricative'})==1
             assert 20*np.log10(max(levels)/min(levels))<1.0
         # Reference calculation must not reset synthesis or shimmer state.
         p=engine.presets['a'];tube=engine.prepare_tube(p);g=engine.glottis(150)
@@ -188,9 +190,26 @@ def test_f0_compensation_preserves_pressure_and_perturbation(engine):
         np.testing.assert_allclose(np.concatenate([first,second]),expected,atol=1e-12,rtol=0)
 
 
+def test_unavailable_audition_reference_leaves_physical_audio_unscaled(engine,monkeypatch):
+    tube=engine.prepare_tube(engine.presets['a'])
+    native_reference=engine.analysis.vtlSynthesisAddTube
+    def unstable_reference(n,out,*args):
+        status=native_reference(n,out,*args)
+        if n and args[-1][0]==240.:
+            out[n-1]=float('nan')
+        return status
+    monkeypatch.setattr(engine.analysis,'vtlSynthesisAddTube',unstable_reference)
+    assert engine.pitch_level_gain(tube,240.)==1.
+    assert engine.pitch_level_gain(tube,240.)==1.  # Same result from the reference cache.
+    glottis=engine.glottis(240.)
+    engine.reset_tube(tube,glottis)
+    pcm=engine.block_tube(tube,glottis,4800)
+    assert np.all(np.isfinite(pcm)) and np.max(np.abs(pcm))>0.
+
+
 def test_portable_preset_pack_roundtrip_and_model_boundaries(engine):
     from phonetic_core.vocal_tract.preset_pack import make_pack,validate_pack
-    catalog=[{**pose(engine),'name':'/ã/','source':{'mode':'voiced'},'id':'private-id'},
+    catalog=[{**pose(engine),'name':'/ã/','source':{'mode':'modal'},'id':'private-id'},
              {**pose(engine,'i'),'name':'t͡s','tongue_shape':[.1,-.5,0,.2]}]
     original=copy.deepcopy(catalog)
     pack=make_pack(engine,{'title':'测试音标','presets':catalog})

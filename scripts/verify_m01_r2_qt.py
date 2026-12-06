@@ -45,7 +45,7 @@ def main():
     register_scheme();app=QApplication(['M01-R2-owned-offscreen-QA'])
     w=Workbench(ROOT/'frontend/dist',test=True,jobs_path=db,
         local_files_root=ROOT/'output/validation/m01'/config['cache'],
-        reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe',vocal_profile=out/'vocal')
+        reaper_binary=ROOT/'resources/research/reaper.exe',vocal_profile=out/'vocal')
     w.resize(1800,1000);w.show();folder=[inputs]
     QFileDialog.getExistingDirectory=lambda *a,**k:str(folder[0])
     report={'success':False,'checks':[],'layouts':[],'schema_applied':[],

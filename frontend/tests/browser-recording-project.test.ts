@@ -51,3 +51,13 @@ test('batch export needs no current take, raw and history options retain exact i
  await m.export({mode:'current'});await done();assert.equal(m.exportState?.state,'failed');assert.match(m.exportState?.error??'',/选择/);
  await m.export({mode:'invalid'},t);await done();assert.equal(m.exportState?.state,'failed');assert.match(m.exportState?.error??'',/范围/);
 });
+
+test('rejected task changes retain the original lists and revision, including on retry',async()=>{
+ const p=project();p.task_lists=[{id:'old',name:'old',tasks:[]}];p.active_task_list='old';
+ let attempts=0;
+ const manager=new BrowserRecordingProject(p,{async save(){if(!attempts++)throw Error('offline');return 'saved';}} as unknown as RecordingServer);
+ const update={tasks:[],active_task_list:'new',task_lists:[{id:'new',name:'new',tasks:[]}],revision:1};
+ await assert.rejects(manager.save(update),/offline/);
+ assert.equal(p.active_task_list,'old');assert.equal(p.task_lists[0].id,'old');assert.equal(p.revision,0);
+ await manager.save(update);assert.equal(p.active_task_list,'new');assert.equal(p.revision,1);
+});

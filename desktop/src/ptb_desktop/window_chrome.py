@@ -51,19 +51,29 @@ def configure_integrated_frame(handle):
     position(HWND(handle), HWND(0), 0, 0, 0, 0, 0x37)
 
 
+_USER32 = None
+
+
+def _user32():
+    global _USER32
+    if _USER32 is None:
+        from ctypes.wintypes import HWND, RECT
+        dll = ctypes.WinDLL('user32')
+        dll.GetWindowRect.argtypes = [HWND, ctypes.POINTER(RECT)]
+        _USER32 = dll
+    return _USER32
+
+
 def integrated_frame_event(message, window):
-    from ctypes.wintypes import HWND, MSG, RECT
+    from ctypes.wintypes import MSG, RECT
     msg = MSG.from_address(int(message))
-    user = ctypes.WinDLL('user32')
     # FramelessWindowHint already handles WM_NCCALCSIZE in Qt. Let the
     # platform plugin update its cached frame margins across minimize/restore.
     # Consuming it here bypasses the platform-window lookup needed for that cache.
     if msg.message != 0x84 or window.isMaximized() or window.isFullScreen():
         return None
     bounds = RECT()
-    get_bounds = user.GetWindowRect
-    get_bounds.argtypes = [HWND, ctypes.POINTER(RECT)]
-    if not get_bounds(msg.hWnd, ctypes.byref(bounds)):
+    if not _user32().GetWindowRect(msg.hWnd, ctypes.byref(bounds)):
         return None
     x, y = ctypes.c_short(msg.lParam & 0xffff).value, ctypes.c_short((msg.lParam >> 16) & 0xffff).value
     margin = round(5 * window.devicePixelRatioF())

@@ -52,8 +52,8 @@ def run(resources):
                 output['transfer_raw'][key] = {'magnitude': mag[:513].tolist(), 'phase': phase[:513].tolist()}
                 tube = e.prepare_tube(e.presets[name], **options)
                 output['tubes'][key] = {key: value.tolist() for key, value in tube.items()}
-            for name, source in [('a', {'mode': 'voiced'}), ('s', {'mode': 'voiceless'}),
-                                 ('u', {'mode': 'whisper'})]:
+            for name, source in [('a', {'mode': 'modal'}), ('s', {'mode': 'voiceless-fricative'}),
+                                 ('u', {'mode': 'h'})]:
                 frame = dict(params=e.presets[name], duration=.5, f0=150, lip_width=1., source=source)
                 before = time.perf_counter()
                 result = prepare_animation(e, [frame], pictures_enabled=False)

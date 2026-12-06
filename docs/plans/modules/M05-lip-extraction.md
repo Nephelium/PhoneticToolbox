@@ -5,9 +5,9 @@
 ## 现有代码与目标文件
 现有路径均已确认存在；目录内逐函数对应由实施第一步记录，避免把旧类名机械套给新实现。
 
-- [phonetic_toolbox/gui/widgets/lip_gui.py](../../../phonetic_toolbox/gui/widgets/lip_gui.py)
-- [phonetic_toolbox/core/lip](../../../phonetic_toolbox/core/lip)
-- [phonetic_toolbox/services/io/lip.py](../../../phonetic_toolbox/services/io/lip.py)
+- `phonetic_toolbox/gui/widgets/lip_gui.py`
+- `phonetic_toolbox/core/lip`
+- `phonetic_toolbox/services/io/lip.py`
 
 拟创建/修改路径（未来实现，不代表已经存在）：
 

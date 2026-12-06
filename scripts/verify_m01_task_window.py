@@ -24,7 +24,7 @@ def main():
     legacy=create_legacy_fixtures(inputs)
     original={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs.iterdir()}
     register_scheme();app=QApplication(['PhoneticToolbox']);window=Workbench(ROOT/'frontend/dist',test=True,
-        jobs_path=ROOT/'output/validation/p06/local-state.sqlite3',local_files_root=cache,reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe');window.show()
+        jobs_path=ROOT/'output/validation/p06/local-state.sqlite3',local_files_root=cache,reaper_binary=ROOT/'resources/research/reaper.exe');window.show()
     result={'success':False,'stages':[]};start=time.monotonic();stage=0;pending=False
     click=lambda label:"[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==="+json.dumps(label,ensure_ascii=False)+")?.click()"
     def select(label,value):return "(()=>{const e=document.querySelector('select[aria-label=\""+label+"\"]');e.value=[...e.options].find(o=>o.textContent==="+json.dumps(value,ensure_ascii=False)+").value;e.dispatchEvent(new Event('change',{bubbles:true}));})()"

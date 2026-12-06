@@ -11,8 +11,14 @@ from .process_entry import command
 
 
 @memoized_preview('spec2wav')
-def render(payload, config, timeout=40):
+def render(payload, config, timeout=None):
     if not 0 < len(payload) <= 64_000_000:raise PreviewError('spectrogram_budget')
+    if timeout is None:
+        timeout = 40
+        if config.get('mode') != 'audio_draw' and config.get('auto_parameters'):
+            from .neural_runtime import has_local_component
+            if not has_local_component('spec2wav_parameters'):
+                timeout = 120
     if sys.platform=='darwin':
         from .native.darwin import preview
         return preview('spec2wav_preview',dict(size=len(payload),config=config),payload,timeout=timeout,output_bytes=12000064)
@@ -23,7 +29,7 @@ def render(payload, config, timeout=40):
     try:
         job=win.checked(win.create_job(None,None));limits=win.ExtendedLimit()
         limits.basic.flags=0x2000|0x100|0x200
-        limits.process_memory=3_000_000_000 if config.get('algorithm')=='neural_pipeline' else 1_000_000_000;limits.job_memory=limits.process_memory
+        limits.process_memory=4_000_000_000 if config.get('algorithm')=='amplitude_pipeline' else 3_000_000_000 if config.get('algorithm')=='neural_pipeline' else 1_000_000_000;limits.job_memory=limits.process_memory
         win.checked(win.set_job(job,9,win.c.byref(limits),win.c.sizeof(limits)))
         process=subprocess.Popen(command('ptb_worker.spec2wav_preview'),stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NO_WINDOW,

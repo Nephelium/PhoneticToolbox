@@ -1,7 +1,7 @@
 """P07 byte policy. All amounts are decimal bytes, never display-rounded GB."""
 import re
 
-from .storage_policy import QUOTA_BYTES, RETENTION_SECONDS, TEMP_SECONDS
+from .storage_policy import QUOTA_BYTES, RETENTION_SECONDS, TEMP_SECONDS as TEMP_SECONDS
 CHUNK_BYTES = 256 * 1024
 
 

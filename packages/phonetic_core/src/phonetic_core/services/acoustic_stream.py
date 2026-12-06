@@ -4,10 +4,11 @@ Local pitch paths and zero-phase filter edges are explicitly versioned, not
 claimed to be bit-identical to an unbounded whole-recording invocation.
 Sources: existing M01 and PENDING-EGG cores. Original cycle values are retained.
 """
+from fractions import Fraction
 import math
 import numpy as np
 from ..models.audio import AudioInput
-from ..models.audio_bounds import MAX_SECONDS,validate_source
+from ..models.audio_bounds import validate_source
 from ..models.associations import AcousticAssociations
 from ..acoustic.energy import compute_energy
 from ..acoustic.alignment import align_track_to_grid, smooth_preserving_gaps
@@ -20,7 +21,7 @@ from ..egg._legacy import LegacyCalculations
 from ..egg.model import EGGAnalysisResult
 from .acoustic import analyze_audio
 
-REVISION = 'acoustic-bounded/2'
+REVISION = 'acoustic-bounded/3'
 
 
 def layout(frames, rate, config, block_seconds=20.):
@@ -33,11 +34,17 @@ def layout(frames, rate, config, block_seconds=20.):
                   2 * max(config.windowsize_ms,config.energy_window_ms) / 1000.,
                   max(config.smooth_win_size,config.lip_smooth_win_size) * hop + .2)
     padding = int(math.ceil(context / hop))
+    # Align chunk origin to SwiftF0's 16 ms hop when frameshift divides cleanly,
+    # eliminating 8 ms cross-boundary phase shifts on native SwiftF0 tracks.
+    swift_ratio = Fraction(hop).limit_denominator(10000) / Fraction(2, 125)
+    align_frames = swift_ratio.denominator if swift_ratio.denominator <= 32 else 1
     for first in range(0, count, step):
         last = min(count, first + step)
-        origin = max(0, first-padding)
-        stop = min(frames, int(round((last+padding)*hop*rate)))
-        yield first, last, origin, int(round(origin*hop*rate)), stop
+        origin = max(0, first - padding)
+        if align_frames > 1:
+            origin -= origin % align_frames
+        stop = min(frames, int(round((last + padding) * hop * rate)))
+        yield first, last, origin, int(round(origin * hop * rate)), stop
 
 
 def gap_interpolate(times, values, target, max_gap):
@@ -51,7 +58,13 @@ def gap_interpolate(times, values, target, max_gap):
         r = right[pos]
         gap = times[r] - times[r-1]
         # Exact samples remain valid even after a long gap.
-        result[pos[(gap > max_gap) & (np.abs(target[pos]-times[r]) > 1e-10)]] = np.nan
+        result[
+            pos[
+                (gap > max_gap)
+                & (np.abs(target[pos]-times[r]) > 1e-10)
+                & (np.abs(target[pos]-times[r-1]) > 1e-10)
+            ]
+        ] = np.nan
     return result
 
 
@@ -91,6 +104,7 @@ def egg_cycles(read, frames, rate, config, options, reference, progress=lambda *
     egg_channel=options['egg_channel']; audio_channel=options['audio_channel']
     peak=max(reference['peaks'][egg_channel],1e-30)
     events=[[],[],[]]
+    egg_pitch_times=[];egg_pitch_values=[]
     # Event analysis uses integer sample boundaries and a one-second halo.
     step=rate*20; pad=rate
     for first in range(0,frames,step):
@@ -99,6 +113,11 @@ def egg_cycles(read, frames, rate, config, options, reference, progress=lambda *
         times=np.arange(start,stop)/rate
         y=(y-reference['intercepts'][egg_channel]-reference['slopes'][egg_channel]*times)*(.7/peak)
         y=apply_lowpass_filter(apply_highpass_filter(y,ec.highpass_cutoff,rate),ec.lowpass_cutoff,rate)
+        if options.get('f0_method')=='praat/2':
+            from ..egg.f0 import praat_pitch
+            track=praat_pitch(y,rate,pitch_floor=config.min_f0,pitch_ceiling=config.max_f0)
+            t=track.times+start/rate;owned=(t>=first/rate)&(t<last/rate)
+            egg_pitch_times.extend(t[owned]);egg_pitch_values.extend(track.values[owned])
         found=find_gci_goi_peak_min_criterion(y,rate,peak_prominence=ec.peak_prominence,
             valley_prominence=ec.valley_prominence,gci_method=ec.gci_method,goi_method=ec.goi_method,
             criterion_level=ec.criterion_level,use_local_prominence=ec.auto_prominence,
@@ -135,8 +154,12 @@ def egg_cycles(read, frames, rate, config, options, reference, progress=lambda *
         mask[selected]=np.interp(times[selected],np.arange(start,stop)/rate,envelope)<options['silence_threshold']
         fselected=(mid>=first/rate)&(mid<last/rate)
         f0_mask[fselected]=np.interp(mid[fselected],np.arange(start,stop)/rate,envelope)<options['silence_threshold']
-    cq[mask]=np.nan;sq[mask]=np.nan;f0[f0_mask]=np.nan
-    return dict(Time_s=times,GCI_s=gci[:-1],Next_GCI_s=gci[1:],GOI_s=opening,CQ=cq,SQ=sq,gF0=f0,F0_Time_s=mid)
+    if options.get('f0_method') == 'praat/2':
+        f0 = align_track_to_grid(egg_pitch_times, egg_pitch_values, mid)
+    cq[mask] = np.nan
+    sq[mask] = np.nan
+    f0[f0_mask] = np.nan
+    return dict(Time_s=times, GCI_s=gci[:-1], Next_GCI_s=gci[1:], GOI_s=opening, CQ=cq, SQ=sq, gF0=f0, F0_Time_s=mid)
 
 
 def iter_parameters(read,frames,rate,channels,config,options,backends=None,associations=None,
@@ -164,7 +187,16 @@ def iter_parameters(read,frames,rate,channels,config,options,backends=None,assoc
         'gF0':'1 / GCI_period in Hz, legacy global MAD filter, retained values below 100 Hz',
         'times':'CQ/SQ at GCI start, gF0 at consecutive-GCI midpoint',
         'derived':'acoustic samples with interpolated GCI F0; separate gF0 columns; no extra jitter/shimmer'} if egg else None
-    if cycles is not None:yield 'egg_cycles',cycles,metadata
+    if egg and egg.get('f0_method')=='praat/2':
+        metadata['egg_revision']='egg-praat/2'
+        metadata['egg_definitions'].pop('gF0')
+        metadata['egg_definitions'].update(
+            eF0='Praat AC on filtered EGG; native pitch.xs(); 10 ms',
+            times='CQ/SQ at GCI start; cycle-table eF0 aligned to GCI midpoints, parameter eF0 aligned from native Praat frame centers',
+            derived='acoustic samples with filtered-EGG Praat F0; separate eF0 columns; no extra jitter/shimmer')
+    if cycles is not None:
+        output_cycles={key.replace('gF0','eF0'):value for key,value in cycles.items()} if egg.get('f0_method')=='praat/2' else cycles
+        yield 'egg_cycles',output_cycles,metadata
     hop=config.frameshift_ms/1000.
     blocks=list(layout(frames,rate,config))
     for number,(first,last,origin,start,stop) in enumerate(blocks):
@@ -173,6 +205,17 @@ def iter_parameters(read,frames,rate,channels,config,options,backends=None,assoc
         offset=origin*hop
         def gci_track(local_times):
             return gap_interpolate(cycles['F0_Time_s'],cycles['gF0'],local_times+offset,egg['max_gap_ms']/1000.)
+        egg_praat = bool(egg and egg.get('f0_method') == 'praat/2')
+        if egg_praat:
+            from ..egg.f0 import praat_pitch
+            from ..egg.filters import apply_highpass_filter, apply_lowpass_filter
+            signal = np.asarray(data[:,egg['egg_channel']],dtype=float)
+            signal_times=np.arange(start,stop)/rate
+            signal=(signal-reference['intercepts'][egg['egg_channel']]-reference['slopes'][egg['egg_channel']]*signal_times)*(.7/max(reference['peaks'][egg['egg_channel']],1e-30))
+            signal = apply_lowpass_filter(apply_highpass_filter(signal,egg['highpass_cutoff'],rate),egg['lowpass_cutoff'],rate)
+            egg_track = praat_pitch(signal,rate,pitch_floor=config.min_f0,pitch_ceiling=config.max_f0)
+            def gci_track(local_times):
+                return align_track_to_grid(egg_track.times,egg_track.values,local_times)
         result=analyze_audio(AudioInput(source,rate),config,backends=backends,cancellation=check,
             extra_f0=gci_track if egg and egg['derived'] else None,
             silence_reference_db=reference['energy_max'],selective=True)
@@ -183,14 +226,49 @@ def iter_parameters(read,frames,rate,channels,config,options,backends=None,assoc
         values={k:frame[k].to_numpy() for k in frame.columns}
         target=values['Time_s']
         all_times=np.arange(origin,origin+len(result.time_axis))*hop
-        if egg and egg['storage']=='aligned':
+        owned_start_s = first * hop
+        owned_end_s = last * hop
+        if egg and egg['storage'] == 'aligned':
             # Include halo for smoothing so chunk edges do not restart its window.
-            for name in ('CQ','SQ','gF0'):
-                src_t=cycles['F0_Time_s'] if name=='gF0' else cycles['Time_s']
-                track=gap_interpolate(src_t,cycles[name],all_times,egg['max_gap_ms']/1000.)
-                width=max(1,int(round(egg['smooth_ms']/config.frameshift_ms)))
-                values[name]=smooth_preserving_gaps(track,width)[owned]
-        if cycles is not None and egg['storage']=='cycles':values.pop('gF0',None)
+            width = max(1, int(round(egg['smooth_ms'] / config.frameshift_ms)))
+            for name in ('CQ', 'SQ', 'gF0'):
+                if name == 'gF0' and egg_praat:
+                    raw_ef0 = gci_track(all_times - offset)
+                    if width > 1:
+                        values[name] = smooth_preserving_gaps(raw_ef0, width)[owned]
+                    elif not (egg['derived'] and 'gF0' in values and config.smooth_win_size > 1):
+                        values[name] = raw_ef0[owned]
+                    continue
+                src_t = cycles['F0_Time_s'] if name == 'gF0' else cycles['Time_s']
+                track = gap_interpolate(src_t, cycles[name], all_times, egg['max_gap_ms'] / 1000.)
+                values[name] = smooth_preserving_gaps(track, width)[owned]
+        if cycles is not None and egg['storage'] == 'cycles':
+            values.pop('gF0', None)
+        if egg_praat:
+            values = {key.replace('gF0', 'eF0'): value for key, value in values.items()}
+            egg_times = egg_track.times + offset
+            keep_egg = (egg_times >= owned_start_s - 1e-12) & (egg_times < owned_end_s - 1e-12)
+            result.backend_events.append(
+                dict(
+                    stage='egg_praat',
+                    actual='Praat AC on filtered EGG',
+                    owned_start_s=owned_start_s,
+                    owned_end_s=owned_end_s,
+                    times_s=egg_times[keep_egg].tolist(),
+                    f0_hz=[float(v) if np.isfinite(v) else None for v in egg_track.values[keep_egg]],
+                )
+            )
+        for event in result.backend_events:
+            if event.get('stage') == 'swift':
+                swift_times = np.asarray(event['times_s'], dtype=float) + offset
+                keep_swift = (swift_times >= owned_start_s - 1e-12) & (swift_times < owned_end_s - 1e-12)
+                event['owned_start_s'] = owned_start_s
+                event['owned_end_s'] = owned_end_s
+                event['grid_origin_s'] = offset
+                event['times_s'] = swift_times[keep_swift].tolist()
+                event['f0_hz'] = [v for v, keep in zip(event['f0_hz'], keep_swift) if keep]
+                if 'confidence' in event:
+                    event['confidence'] = [v for v, keep in zip(event['confidence'], keep_swift) if keep]
         if associations.lip is not None:
             lip=interpolate_lip(associations.lip,all_times,smooth_win=config.lip_smooth_win_size,companion_start=associations.lip_companion_start)
             for key,value in lip.items():

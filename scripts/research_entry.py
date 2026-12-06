@@ -23,6 +23,7 @@ def main():
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--local-root', type=Path)
+    parser.add_argument('--verify-neural', type=Path)
     parser.add_argument('--verify-repair', type=Path)
     parser.add_argument('--verify-m12', type=Path)
     parser.add_argument('--verify-m12-r1', type=Path)
@@ -30,13 +31,15 @@ def main():
     parser.add_argument('--verify-m12-r3', type=Path)
     args = parser.parse_args()  # Unknown switches fail closed, never open a GUI.
     bundle = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parents[1])).resolve()
+    if args.verify_neural:
+        restore_worker_pipes()
+        from verify_neural_qt import verify
+        return verify(bundle,args.verify_neural)
     from ptb_desktop.platform_paths import user_data_root
     root = args.local_root or user_data_root() / 'research-v1'
     from ptb_worker.local_workspace import prepare_workspace
     database, files = prepare_workspace(root, bundle / 'backend/migrations')
     reaper = bundle / 'resources/research' / ('reaper.exe' if sys.platform=='win32' else 'reaper')
-    if not getattr(sys, 'frozen', False) and sys.platform=='win32':
-        reaper = bundle / 'phonetic_toolbox/core/acoustic/reaper.exe'
     if args.verify_repair:
         restore_worker_pipes()
         from verify_research_repair import verify

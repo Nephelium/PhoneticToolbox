@@ -54,3 +54,18 @@ test('server settings take precedence over stale account-scoped browser records'
  try{const a=await new AccountPreferences('alice',()=> 'csrf',s.fetcher).open();assert.equal(a.read('M04').draft.order,'72');assert.equal(s.rows.get('alice:M04').revision,3);a.close();}
  finally{Object.defineProperty(globalThis,'localStorage',{configurable:true,value:old});}
 });
+test('R3 deterministic HTTP 422 dequeues rejected module with diagnostic notice without blocking other modules',async()=>{
+ const s=server();
+ const transport:typeof fetch=async(url,init)=>{
+  if(init?.body&&String(url).endsWith('/M04'))return Response.json({detail:'invalid_settings_field'},{status:422});
+  return s.fetcher(url,init);
+ };
+ const a=await new AccountPreferences('alice',()=> 'csrf',transport).open();
+ a.write('M04',{draft:{order:'bad'}});
+ a.write('M18',{readerZoom:1.25});
+ await a.flush();
+ assert.equal(a.pending.size,0);
+ assert.equal(s.rows.get('alice:M18')?.values.readerZoom,1.25);
+ assert.match(accountSettingsError.value,/M04.*422/);
+ a.close();
+});

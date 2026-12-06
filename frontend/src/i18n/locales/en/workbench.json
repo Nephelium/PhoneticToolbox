@@ -191,5 +191,14 @@
   "workbench.retrieve_papers_by_date_and_read_originals_alongside_chinese": "Retrieve papers by date and read originals alongside Chinese translations",
   "workbench.language_maps": "Language maps",
   "workbench.language_features_county_level_dialect_distributions_and_editable_research": "Language features, county-level dialect distributions and editable research maps",
-  "workbench.unsavedModuleDraft": "{title} has unsaved parameters or settings. Saving preserves the current parameter draft."
+  "workbench.unsavedModuleDraft": "{title} has unsaved parameters or settings. Saving preserves the current parameter draft.",
+  "workbench.ai_assistant": "AI Assistant",
+  "workbench.save_the_map_project": "Save map project?",
+  "workbench.save_the_keyframe_edits": "Save keyframe edits?",
+  "workbench.save_the_lip_tracking_results": "Save lip tracking and results?",
+  "workbench.save_the_mfa_settings": "Save MFA settings?",
+  "workbench.save_the_phonological_analysis_draft": "Save phonological analysis draft?",
+  "workbench.unknown_module_title": "Module unavailable",
+  "workbench.unknown_module_notice": "This workbench build does not yet include a dedicated page for module \"{id}\". Return to Home to choose an available research tool.",
+  "workbench.return_home": "Return to Home"
 }

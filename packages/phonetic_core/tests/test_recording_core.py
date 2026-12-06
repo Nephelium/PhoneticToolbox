@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from phonetic_core.recording import meter,noise_profile,denoise,gain_audio,select,remove,insert,frames
+from phonetic_core.recording import meter,noise_profile,auto_noise_profile,denoise,auto_denoise,gain_audio,select,remove,insert,frames
 
 def test_meter_raw_and_digital_clipping_separate():
     x=np.array([[.9,-1.0],[.1,.5]],np.float32);m=meter(x,6)
@@ -28,3 +28,24 @@ def test_gain_is_explicit_and_does_not_touch_egg():
 
 def test_dual_audio_channels_both_processed_when_explicitly_selected():
     rng=np.random.default_rng(11);x=rng.normal(0,.01,(8000,2)).astype(np.float32);profile,_=noise_profile(x[:4000,0]);y=denoise(x,profile,[0,1]);assert not np.array_equal(x[:,0],y[:,0]);assert not np.array_equal(x[:,1],y[:,1]);z=gain_audio(x,6,[0,1]);assert np.allclose(z,x*10**.3);assert y.shape==x.shape
+
+
+def test_auto_denoise_attenuates_noise_and_preserves_unselected():
+    rng = np.random.default_rng(17)
+    t = np.arange(16000) / 16000.0
+    speech = np.zeros_like(t)
+    speech[4000:12000] = 0.35 * np.sin(2 * np.pi * 220 * t[4000:12000])
+    noise = rng.normal(0, 0.03, len(t))
+    ch0 = (speech + noise).astype(np.float32)
+    ch1 = rng.normal(0, 0.02, len(t)).astype(np.float32)
+    x = np.column_stack((ch0, ch1))
+    y, details = auto_denoise(x, channels=[0], strength=1.2)
+    assert y.shape == x.shape
+    assert np.isfinite(y).all()
+    assert np.array_equal(y[:, 1], x[:, 1])
+    assert 0 in details and details[0]['noise_estimation'] == 'auto-quiet-frames'
+    noise_rms_before = float(np.sqrt(np.mean(x[:3000, 0] ** 2)))
+    noise_rms_after = float(np.sqrt(np.mean(y[:3000, 0] ** 2)))
+    assert noise_rms_after < noise_rms_before * 0.5
+    with pytest.raises(ValueError):
+        auto_noise_profile(np.zeros(4000, dtype=np.float32))

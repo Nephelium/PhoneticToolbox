@@ -1,7 +1,6 @@
 """P05 loopback account server. Reads private config from stdin, never from URL/argv."""
 import argparse
 import json
-import socket
 import sys
 import threading
 from urllib.parse import urlsplit

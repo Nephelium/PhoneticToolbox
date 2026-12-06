@@ -1,27 +1,22 @@
 """M01-E shared static workbench, native directory capabilities and owned service."""
 import base64
 import json
-import mimetypes
 import os
 import threading
 import sys
 from pathlib import Path
 from dataclasses import asdict
-from urllib.parse import urlsplit,unquote
 from PyQt6.QtCore import QObject,QBuffer,QIODevice,QUrl,pyqtSlot,pyqtSignal,QStandardPaths,QEvent,QTimer,Qt
 from PyQt6.QtGui import QDesktopServices,QColor,QPalette
 from PyQt6.QtWidgets import QApplication,QMainWindow,QFileDialog,QMessageBox
 from PyQt6.QtWebChannel import QWebChannel
-from PyQt6.QtWebEngineCore import (QWebEnginePage,QWebEngineProfile,QWebEngineSettings,
-    QWebEngineUrlRequestJob,QWebEngineUrlScheme,QWebEngineUrlSchemeHandler,QWebEngineUrlRequestInterceptor)
+from PyQt6.QtWebEngineCore import QWebEnginePage,QWebEngineProfile,QWebEngineSettings
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from phonetic_core.textgrid import parse_textgrid
 from .file_provider import FileProvider,FileAccessError
 from .local_service import LocalService
 from .native_i18n import NativeLocale,native_text,native_error_payload
-
-
-from .web_assets import Assets,LocalOnly,register_scheme,permitted_url
+from .web_assets import Assets as Assets,LocalOnly as LocalOnly,register_scheme as register_scheme,permitted_url as permitted_url
 
 
 class Bridge(QObject):
@@ -35,6 +30,7 @@ class Bridge(QObject):
         self.test_dialog=test_dialog
         self.preview_lock=threading.Lock()
         self.task_lock=threading.Lock()
+        self.neural_lock=threading.Lock()
         self.m11_component_lock=threading.Lock()
         self.recording_lock=threading.Lock()
         self.manual_slots=threading.BoundedSemaphore(4)
@@ -84,15 +80,16 @@ class Bridge(QObject):
     def writeClipboard(self,text):
         # QWebChannel invokes this on the GUI thread. Keep clipboard permission
         # narrowly scoped to plain-text writes; never return existing contents.
+        window=getattr(self,'window',None)
         try:
-            if len(text)>2_000_000:raise ValueError(native_text(self.window,'clipboard.tooLong'))
+            if len(text)>2_000_000:raise ValueError(native_text(window,'clipboard.tooLong'))
             clipboard=QApplication.clipboard()
             if clipboard is None:raise RuntimeError('clipboard unavailable')
             clipboard.setText(text)
             if clipboard.text()!=text:raise RuntimeError('clipboard write failed')
             return json.dumps({'ok':True},ensure_ascii=False)
         except ValueError as exc:return json.dumps({'ok':False,'error':str(exc)},ensure_ascii=False)
-        except Exception:return json.dumps({'ok':False,'error':native_text(self.window,'clipboard.unavailable')},ensure_ascii=False)
+        except Exception:return json.dumps({'ok':False,'error':native_text(window,'clipboard.unavailable')},ensure_ascii=False)
 
     @pyqtSlot(str,result=str)
     def pickColor(self, initial):
@@ -125,26 +122,37 @@ class Bridge(QObject):
 
     @pyqtSlot(str,str)
     def vocal(self,request_id,raw):
-        if len(request_id)>64 or len(raw)>8_000_000:return
+        if len(request_id)>64:return
+        # Audio fallback accepts one bounded 32 MiB import. Other operations retain
+        # their existing sequence message budget.
+        if len(raw)>44_739_400:
+            error=native_text(self.window,'errors.vocalTract.gestureMessageLimit')
+            self.vocalReady.emit(request_id,json.dumps({'ok':False,'error':error,
+                'display':{'key':'native.errors.vocalTract.gestureMessageLimit','values':{}}}))
+            return
         if not self.vocal_slots.acquire(False):
             self.vocalReady.emit(request_id,json.dumps({'ok':False,'error':'声道请求繁忙，请稍候。'}));return
         try:
             body=json.loads(raw);op=body['op'];selected=None
-            if op in ('document/open','document/save','preset-pack/open','preset-pack/save','video/begin'):
+            if len(raw)>8_000_000:
+                raise ValueError(native_text(self.window,'errors.vocalTract.gestureMessageLimit'))
+            if op in ('document/open','document/save','preset-pack/open','preset-pack/save'):
                 if self.test_dialog and hasattr(self,'test_vocal_picker'):
                     selected=self.test_vocal_picker(op)
                 elif op in ('document/open','preset-pack/open'):
                     pack=op.startswith('preset-pack/')
                     selected=QFileDialog.getOpenFileName(self.window,native_text(self.window,'vocal.importPack') if pack else native_text(self.window,'vocal.importFrames'),'',native_text(self.window,'vocal.packFilter') if pack else native_text(self.window,'vocal.framesFilter'))[0]
                 else:
-                    video=op=='video/begin';pack=op.startswith('preset-pack/')
-                    selected=QFileDialog.getSaveFileName(self.window,native_text(self.window,'vocal.saveVideo') if video else native_text(self.window,'vocal.exportPack') if pack else native_text(self.window,'vocal.exportFrames'),'声道动作.mp4' if video else '声道构型包.ptb-poses.json' if pack else '声道关键帧.ptb-vocal.json',native_text(self.window,'files.mp4Filter') if video else native_text(self.window,'vocal.packSaveFilter') if pack else native_text(self.window,'vocal.framesSaveFilter'))[0]
-                    if video and selected and not Path(selected).suffix:selected+='.mp4'
+                    pack=op.startswith('preset-pack/')
+                    selected=QFileDialog.getSaveFileName(self.window,native_text(self.window,'vocal.exportPack') if pack else native_text(self.window,'vocal.exportFrames'),'声道构型包.ptb-poses.json' if pack else '声道关键帧.ptb-vocal.json',native_text(self.window,'vocal.packSaveFilter') if pack else native_text(self.window,'vocal.framesSaveFilter'))[0]
         except Exception as exc:
             self.vocal_slots.release();self.vocalReady.emit(request_id,json.dumps({'ok':False,'error':str(exc)}));return
         def work():
             try:
-                if op in ('document/open','document/save','preset-pack/open','preset-pack/save') or op.startswith('video/'):
+                if op=='factory/download':
+                    from .vocal_tract.factory import download_factory_pack
+                    value=download_factory_pack(body.get('body',{}))
+                elif op in ('document/open','document/save','preset-pack/open','preset-pack/save'):
                     value=self.vocal_files.invoke(op,body.get('body',{}),self.window.vocal,selected)
                 else:
                     if op=='shutdown':self.vocal_files.close()
@@ -166,9 +174,10 @@ class Bridge(QObject):
             self.taskReady.emit(request_id,json.dumps({'ok':False,'error':'请求结构或大小不正确。'}));return
         # Component transfer can take minutes. Keep catalogue/progress reads and
         # unrelated task operations responsive while serializing installations.
-        manual=decoded.get('op')=='manual_packs'
-        task_lock=self.manual_slots if manual else self.m11_component_lock if decoded.get('op') in ('m11_component','m09_vocoder_download') else self.task_lock
-        if not task_lock.acquire(False):
+        op=decoded.get('op')
+        manual=op=='manual_packs'
+        task_lock=None if op=='m05_cancel_export' else self.manual_slots if manual else self.neural_lock if op=='neural_denoise' else self.m11_component_lock if op in ('m11_component','m09_vocoder_download') else self.task_lock
+        if task_lock is not None and not task_lock.acquire(False):
             self.taskReady.emit(request_id,json.dumps({'ok':False,'error':'manual.pack.installBusy' if manual else '任务操作正在进行，请稍候。'}));return
         def work():
             try:result={'ok':True,'value':self.tasks.invoke(decoded)}
@@ -177,7 +186,8 @@ class Bridge(QObject):
                 import logging
                 logging.getLogger(__name__).error('desktop_task_failed type=%s',type(exc).__name__)
                 result={'ok':False,'error':'任务操作失败，请检查文件关联、目录权限或任务服务。'}
-            finally:task_lock.release()
+            finally:
+                if task_lock is not None:task_lock.release()
             try:self.taskReady.emit(request_id,json.dumps(result,ensure_ascii=False,allow_nan=False))
             except RuntimeError:pass
         threading.Thread(target=work,daemon=True).start()
@@ -262,9 +272,7 @@ class Bridge(QObject):
             elif op=='m05_media_status':
                 value=self.window.m05_media.status()
             elif op=='m16_choose':
-                purpose=body.get('purpose')
-                if purpose not in ('new','open','export'):raise FileAccessError('不支持的录音目录选择。')
-                value=self.recording_bridge().choose(purpose)
+                value=self.recording_bridge().choose(body.get('purpose'))
             elif op=='fonts':
                 from PyQt6.QtGui import QFontDatabase
                 value=sorted(QFontDatabase.families())
@@ -295,7 +303,7 @@ class Bridge(QObject):
                     if self.test_dialog:options|=QFileDialog.Option.DontUseNativeDialog
                     return QFileDialog.getExistingDirectory(self.window,native_text(self.window,'files.directory',purpose=native_text(self.window,{'input':'files.audio','output':'files.results','association':'files.association'}.get(purpose,''))),'',options)
                 value=self.provider.choose(purpose,picker)
-            elif op=='list':value=self.provider.list(body.get('id'))
+            elif op=='list':value=self.provider.list_with_imported(body.get('id'))
             elif op in ('read','textgrid'):
                 payload,sha=self.provider.read(body.get('id'))
                 if op=='read':value={'base64':base64.b64encode(payload).decode('ascii'),'sha256':sha}
@@ -443,7 +451,7 @@ class Workbench(QMainWindow):
         self.channel.registerObject('updates',self.updates_bridge)
         from .papers_bridge import PapersBridge
         papers_root=updates_root/'papers-qa' if test else user_data_root()/'papers'
-        self.papers_bridge=PapersBridge(papers_root,self,export_picker=self.pick_paper_export,root_picker=self.pick_paper_library,import_picker=self.pick_local_papers)
+        self.papers_bridge=PapersBridge(papers_root,self,export_picker=self.pick_paper_export,root_picker=self.pick_paper_library,import_picker=self.pick_local_papers,capture_workbench=self.capture_workbench)
         self.channel.registerObject('papers',self.papers_bridge)
         from .feedback_bridge import FeedbackBridge
         feedback_root=updates_root/'feedback-qa' if test else user_data_root()/'feedback'
@@ -525,6 +533,28 @@ class Workbench(QMainWindow):
             self.bridge.windowStateChanged.emit(self.isMaximized())
         if event.type()==QEvent.Type.ActivationChange and hasattr(self,'_caption_colors'):
             self.apply_caption_colors()
+
+    def capture_workbench_image(self):
+        # QWidget's backing store can still contain the assistant after Chromium
+        # hides it. Render the owned Quick surface directly without capture.
+        self._first_maximize.attach()
+        quick=self._first_maximize.quick
+        if quick is not None and quick.size()==self.view.size():
+            image=quick.grabFramebuffer()
+            if not image.isNull():
+                return image
+        return self.view.grab().toImage()
+
+    def capture_workbench(self):
+        image=self.capture_workbench_image()
+        if max(image.width(),image.height())>1600:
+            image=image.scaled(1600,1600,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation)
+        for quality in (88,70,50):
+            buffer=QBuffer()
+            buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+            if image.save(buffer,'JPEG',quality) and buffer.size()<=2*1024*1024:
+                return 'data:image/jpeg;base64,'+bytes(buffer.data().toBase64()).decode('ascii')
+        raise ValueError('工作台截图失败。')
 
     def fit_screen(self,screen=None,*,initial=False):
         screen=screen or self.screen()

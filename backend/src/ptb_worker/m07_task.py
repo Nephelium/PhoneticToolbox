@@ -43,6 +43,7 @@ def submit(store,owner,body,*,retry_of=None):
             if not tx.execute('SELECT 1 FROM ptb_accounts.projects p JOIN ptb_accounts.users u ON p.owner_id=u.id WHERE p.id=? AND p.owner_id=? AND u.active',(body.project_id,owner)).fetchone():raise JobError('project_not_found',404)
         elif owner!='local' or body.project_id!=LOCAL_PROJECT:raise JobError('project_not_found',404)
         if store.capacity_used(tx,owner)>=1000:raise JobError('job_limit_reached')
+        store.check_web_queue(tx,owner)
         now=tx.now();inputs=[];refs={}
         for role in ('source','target'):
             ref=getattr(body,role).model_dump();refs[role]=ref

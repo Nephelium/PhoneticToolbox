@@ -2,28 +2,32 @@
   "schema": "ptb-website-assets/1",
   "sources": [
     {
-      "id": "ASSET-DOULOS",
-      "file": "fonts/DoulosSIL-Regular.ttf",
+      "id": "ASSET-PTB-IPA",
+      "file": "fonts/PTB-IPA-Regular.ttf",
       "license": "SIL OFL 1.1",
-      "usage": "annotation text and reference geometry for independently redrawn decorative glyphs",
+      "license_file": "licenses/Doulos-OFL.txt",
+      "usage": "IPA annotation subset derived from Doulos SIL 7.000 and renamed per SIL OFL 1.1 Reserved Font Name terms; copyright and full OFL 1.1 text retained",
       "upstream": "https://software.sil.org/doulos/",
-      "sha256": "cc89b87c047bcc8dc00246398218bb6343e0f2372b153cf560c29a77f27068ef"
+      "sha256": "638bd941913b7b91db8c4b83aa1b99d113151ecf2943663c20ea2bcb8673c76f"
     },
     {
       "id": "WEBSITE-ZCOOL-KUAILE",
       "file": "fonts/ZCOOLKuaiLe-Regular.ttf",
       "license": "SIL OFL 1.1",
+      "license_file": "licenses/ZCOOL-OFL.txt",
       "authors": "Liu Bingke, Yang Kang, Wu Shaojie; ZCOOL KuaiLe Project Authors",
       "upstream": "https://raw.githubusercontent.com/google/fonts/main/ofl/zcoolkuaile/ZCOOLKuaiLe-Regular.ttf",
-      "version": "Version 2.001",
-      "sha256": "812a6fc1fe54b6d73a419245c32dfeba8aa33104d5be90d1cf6af082007cb71d"
+      "version": "Version 2.001 (website glyph subset)",
+      "sha256": "022f577705ea73471ee0d9c2ad1a0c57f4ae0dd74941c6f6e8a6ab54d4ae18fd"
     },
     {
       "id": "ASSET-MASCOT",
       "file": "brand.png",
+      "webp": "brand.webp",
       "source": "frontend/public/app-icons/sheets/w1-edited.png",
-      "usage": "existing approved W1 cropped per catalog and downsampled, no redraw",
-      "sha256": "95d63b584d1db76aa802664b9b19ead27009bd62c5d560e5f1cc70f12e9d5fd5"
+      "usage": "existing approved W1 cropped per catalog and downsampled to 96x96 PNG/WebP, no redraw",
+      "sha256": "0d6f9712f120e388a51ad40c469595680d5e1ab8e98c888085653c878f2abbe5",
+      "webp_sha256": "9b9ce5bc5a93a603a3670c987c5ee386451cca69702c05060a6fe3648f8e2f9d"
     }
   ],
   "ipa_artwork": [
@@ -58,19 +62,58 @@
       "sha256": "01934c89d9ed6fc86c39b21f170051930702befb4471d5a578167d5155ce3b2f"
     }
   ],
-  "spectrogram": "Deterministic procedural decorative texture, no measured-data claim",
+  "spectrogram": {
+    "description": "Real Mandarin recording 《你们是几位.wav》 ([0.16s..1.04s], 0.88s) crisp narrowband + sheer broadband hybrid watercolor spectrogram R2-tall (920x860), tall & wide borderless feathered aurora",
+    "webp": "hero-spectrum.webp",
+    "webp_sha256": "330c43e18a5f1016314245b38b1989a823dd056cce4d4e5380eebfe7594938c0",
+    "png": "hero-spectrum.png",
+    "png_sha256": "4a1e0b42a96e67d3be0fd20fa4b791fab0a2d5c6809ec3036ded4aa0d27833e7"
+  },
   "screenshots": "screens/provenance.json",
   "hero_lettering": {
     "file": "hero-lettering.svg",
-    "source": "User-selected generated wordmark I, preserved original pixels; native SVG hand-drawn yellow wave with variable pen pressure across the first row; no font software embedded",
+    "wordmark_png": "hero-lettering-wordmark.png",
+    "source": "Cropped transparent 64-color quantized wordmark PNG derived from user-selected master I + pure vector SVG hand-drawn yellow wave; zero Base64 raster embedded in SVG",
     "source_image": "hero-handwritten-i.png",
     "source_sha256": "8120f6c0eefb53f71c20270fd5aaa66f739eefec1ebedfe95c63eeeeb5be48f9",
     "recipe": "hero-lettering-source.json",
-    "sha256": "3df7b589e9df3358f5583284f9f70116c3481f7fa17474c5a84f123466e6f531"
+    "sha256": "4333427410957baec72c78606eb0d1c6ea6cd3f94c2d53eaf8d1ceec94ce613c",
+    "wordmark_png_sha256": "9d8f7c4e419796165b8011f9fe1ff16064cf367de1d643edf4900497cbc3815d"
   },
-  "more_lettering": {
-    "file": "more-lettering.svg",
-    "source": "ZCOOL KuaiLe OFL 1.1 outlines, individualized proportions, rounded expansion, bounce, rotation and custom underline; display artwork, not a new font",
-    "sha256": "adbe403c2ba54c07b50de1cba6da56b2e4bc1f0294f8959f27a140414e578ba7"
-  }
+  "hero_vocal_tract": {
+    "source": "VocalTractLab 2.4 / W02 R21 midsagittal contours ([a] -> [i] -> [u], moderated [u] lip LP=0.34/LD=0.36), M10 inward-normal tongue tissue bands clamped above mouth floor, B6 pearl-lilac card SMIL SVG morph",
+    "sha256": "1921adf0dec9190dcdbf1e4ec9d140187cdec328acc22a1d885171317c11a000"
+  },
+  "hero_annotation_waveform": {
+    "sources": [
+      "audio/vowel-a.wav",
+      "audio/vowel-i.wav",
+      "audio/vowel-u.wav"
+    ],
+    "description": "Artistic multi-layer SVG oscillogram sampled from 3 steady-state glottal cycles (48 kHz, F0=160 Hz) per vowel aligned under [a] [i] [u]",
+    "svg_sha256": "f9108cd692ac4b3b92c8ce65219d212c41df4bb7c5264129885ca52fca788a1b"
+  },
+  "voxfigura_notice_previews": [
+    {
+      "file": "voxfigura-synthesis-thumb.webp",
+      "source": "VoxFigura docs/media/screenshots/03-synthesis.webp",
+      "width": 640,
+      "height": 400,
+      "sha256": "c5dc3f0ff0be1a4aadd5f104aef2fd690f00716b15471736c1ceab8e6750f8fe"
+    },
+    {
+      "file": "voxfigura-reconstruct-thumb.webp",
+      "source": "VoxFigura docs/media/screenshots/05-reconstruct.webp",
+      "width": 640,
+      "height": 400,
+      "sha256": "b38a9764af289b553b3cd248a501c163cc01d4d296bf0db5d4070c9971555732"
+    },
+    {
+      "file": "voxfigura-arranger-thumb.webp",
+      "source": "VoxFigura docs/media/screenshots/07-arranger.webp",
+      "width": 640,
+      "height": 400,
+      "sha256": "ab0285687f428ac7c260a2e12b847a3f9a859b632fb2e441d13243384dde6034"
+    }
+  ]
 }

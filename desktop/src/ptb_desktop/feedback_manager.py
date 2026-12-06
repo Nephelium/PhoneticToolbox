@@ -1,7 +1,6 @@
 """Standalone administrator window, using the shared static Vue bundle."""
 import json
 from pathlib import Path
-import sys
 import hashlib
 import getpass
 from PyQt6.QtCore import QUrl,Qt,QTimer,pyqtSlot

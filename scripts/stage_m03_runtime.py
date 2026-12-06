@@ -74,7 +74,7 @@ def stage(output):
     for name in ('__init__.py','limits.py'):copy(ROOT/'backend/src/ptb_worker/io'/name,Path('backend/ptb_worker/io')/name,'application-adapter')
     copy(ROOT/'backend/src/ptb_worker/assets/DoulosSIL-Regular.ttf','backend/ptb_worker/assets/DoulosSIL-Regular.ttf','ASSET-DOULOS')
     copy(ROOT/'tests/fixtures/m03/EGG-SYN-PCM16.npz','fixture.npz','M03-public-synthetic')
-    copy(ROOT/'desktop/experiments/m03_probe_child.py','probe_child.py','application-probe')
+    copy(ROOT/'scripts/bundle_hooks/m03_probe_child.py','probe_child.py','application-probe')
     copy(ROOT/'third_party/source-registry.json','sources/source-registry.json','application-source-registry')
     for source in (ROOT/'third_party/licenses').rglob('*'):
         if source.is_file():copy(source,Path('sources/licenses')/source.relative_to(ROOT/'third_party/licenses'),'existing-license-evidence')

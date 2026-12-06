@@ -1,0 +1,25 @@
+{
+  "schema": "ptb-spec2wav-parameters/2",
+  "model": "parameters-convnext-rgb-20261113",
+  "architecture": "ConvNeXt V2 Atto backbone + four-scale spatial regression",
+  "checkpoint_sha256": "9f13760570902951a733419324cf7b890d0aef7dc6c1a89084083885d91c7d8d",
+  "step": 3584,
+  "parameters": 4319306,
+  "bytes": 16073898,
+  "sha256": "407c17ff1b970bf631e6869aa494dacc402988240fa588557facda424f488c38",
+  "dtype": "float32",
+  "input": [
+    1,
+    3,
+    256,
+    384
+  ],
+  "outputs": [
+    "window_ms",
+    "dynamic_range_db"
+  ],
+  "preprocessing": "Pillow RGB bilinear 384x256; /255; (x-.5)/.25; log2(seconds),log2(fmax/5000),fmin/1000,is_log",
+  "model_source_sha256": "64a67e0d77d2edb07da30b02e431a5d28c543eb4348775ca0a67cbdb645af434",
+  "origin": "Project-trained ConvNeXt V2 Atto; only inference tensors, no data or optimizer.",
+  "distribution": "Application component download authorized by the author on 2026-11-16; weights remain excluded from the public source repository."
+}

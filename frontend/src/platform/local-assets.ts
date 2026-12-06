@@ -28,17 +28,24 @@ export class MemoryAssetDatabase implements AssetDatabase {
  async compare(key:string,expected:unknown,value:unknown){const current=this.values.get(key) as Value|undefined;if(current?.value===value)return;if((current?.value??null)!==expected)throw new LocalStorageError(uiMessage('platform.the_recording_project_was_updated_in_another_window_reload'),'local_record_revision_conflict');this.values.set(key,structuredClone({key,value}));}
 }
 class IndexedAssetDatabase implements AssetDatabase {
- private database:Promise<IDBDatabase>;
- constructor(){this.database=new Promise((resolve,reject)=>{
-  if(typeof indexedDB==='undefined'){reject(new LocalStorageError(uiMessage('platform.the_browser_cannot_save_local_files_allow_site_storage')));return;}
-  const request=indexedDB.open('ptb-research-files-v1',1);
-  request.onupgradeneeded=()=>{const db=request.result;db.createObjectStore('files',{keyPath:'id'}).createIndex('scope',['owner','project']);db.createObjectStore('values',{keyPath:'key'});};
-  request.onsuccess=()=>{request.result.onversionchange=()=>request.result.close();resolve(request.result);};
-  request.onerror=()=>reject(new LocalStorageError(uiMessage('platform.the_local_file_database_could_not_be_opened_check')));
-  request.onblocked=()=>reject(new LocalStorageError(uiMessage('platform.the_local_file_database_is_in_use_by_another')));
- });void this.database.catch(()=>{});}
+ private database:Promise<IDBDatabase>|null=null;
+ private open(){
+  if(!this.database){
+   this.database=new Promise((resolve,reject)=>{
+    if(typeof indexedDB==='undefined'){reject(new LocalStorageError(uiMessage('platform.the_browser_cannot_save_local_files_allow_site_storage')));return;}
+    const request=indexedDB.open('ptb-research-files-v1',1);
+    request.onupgradeneeded=()=>{const db=request.result;db.createObjectStore('files',{keyPath:'id'}).createIndex('scope',['owner','project']);db.createObjectStore('values',{keyPath:'key'});};
+    request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>{db.close();this.database=null;};db.onclose=()=>{this.database=null;};resolve(db);};
+    request.onerror=()=>reject(new LocalStorageError(uiMessage('platform.the_local_file_database_could_not_be_opened_check')));
+    request.onblocked=()=>reject(new LocalStorageError(uiMessage('platform.the_local_file_database_is_in_use_by_another')));
+   });
+   void this.database.catch(()=>{this.database=null;});
+  }
+  return this.database;
+ }
+ constructor(){}
  private async transaction<T>(bucket:Bucket,mode:IDBTransactionMode,work:(store:IDBObjectStore,done:(value:T)=>void)=>void){
-  const db=await this.database;return new Promise<T>((resolve,reject)=>{const tx=db.transaction(bucket,mode);let result:T;
+  const db=await this.open();return new Promise<T>((resolve,reject)=>{const tx=db.transaction(bucket,mode);let result:T;
    tx.oncomplete=()=>resolve(result);tx.onabort=tx.onerror=()=>reject(new LocalStorageError(tx.error?.name==='QuotaExceededError'?uiMessage('platform.browser_storage_is_full_export_or_clean_up_local'):uiMessage('platform.local_file_saving_did_not_finish_keep_this_page')));
    try{work(tx.objectStore(bucket),value=>{result=value;});}catch(error){tx.abort();reject(error);}
   });
@@ -48,7 +55,7 @@ class IndexedAssetDatabase implements AssetDatabase {
  put(bucket:Bucket,value:Entry){return this.transaction<void>(bucket,'readwrite',store=>{store.put(value);});}
  remove(bucket:Bucket,key:string){return this.transaction<void>(bucket,'readwrite',store=>{store.delete(key);});}
  async compare(key:string,expected:unknown,value:unknown){
-  const db=await this.database;return new Promise<void>((resolve,reject)=>{const tx=db.transaction('values','readwrite'),store=tx.objectStore('values');let conflict=false;
+  const db=await this.open();return new Promise<void>((resolve,reject)=>{const tx=db.transaction('values','readwrite'),store=tx.objectStore('values');let conflict=false;
    tx.oncomplete=()=>resolve();tx.onabort=tx.onerror=()=>reject(new LocalStorageError(conflict?uiMessage('platform.the_recording_project_was_updated_in_another_window_reload'):uiMessage('platform.local_project_saving_did_not_finish_try_again'),conflict?'local_record_revision_conflict':undefined));
    const r=store.get(key);r.onsuccess=()=>{const current=r.result?.value??null;if(current===value)return;if(current!==expected){conflict=true;tx.abort();return;}store.put({key,value});};
   });

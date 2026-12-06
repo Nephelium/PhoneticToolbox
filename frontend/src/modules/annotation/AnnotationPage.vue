@@ -1,9 +1,5 @@
 <script setup lang="ts">
-import {joinMessages as joinStatusMessages} from '../module-localization.ts';
-import {uiMessage as localizedMessage} from '../module-localization.ts';
-import {uiErrorMessage as displayErrorValue,uiError as displayError,uiMessage as displayMessage} from '../module-localization.ts';
-
-import {localized} from '../module-localization.ts';
+import {joinMessages as joinStatusMessages,uiMessage as localizedMessage,uiErrorMessage as displayErrorValue,uiError as displayError,uiMessage as displayMessage,localized} from '../module-localization.ts';
 import {tr,messageRef} from '../../i18n/index.ts';
 import {useWebSettings,settingsFields} from '../../state/web-settings.ts';
 import ResearchUpload from '../../components/ResearchUpload.vue';
@@ -12,15 +8,13 @@ import AppIcon from '../../components/AppIcon.vue';
 import {vTimePrecision} from '../../design/time-precision.ts';
 import {vResizablePanels} from '../../layout/resizablePanels.ts';
 import {annotationShortcut} from './shortcuts.ts';
-import ModuleToolbar from '../../components/ModuleToolbar.vue';
-import ModuleFrame from '../../components/ModuleFrame.vue';
-import ModuleStatus from '../../components/ModuleStatus.vue';
+import ModuleToolbar from '../../components/ModuleToolbar.vue';import ModuleFrame from '../../components/ModuleFrame.vue';import ModuleStatus from '../../components/ModuleStatus.vue';
 import {ref,shallowRef,computed,watch,reactive,onMounted,onUnmounted,markRaw,nextTick,defineAsyncComponent} from 'vue';
-import type {ResearchContext,ResearchFile} from '../../platform/research.ts';import {annotationAudio} from '../../platform/annotation.ts';
-import {portableAnnotation,lipTrack,type LipTrack,type AnnotationTarget} from '../../platform/annotation.ts';
+import type {ResearchContext,ResearchFile} from '../../platform/research.ts';import {annotationAudio,portableAnnotation,lipTrack,type LipTrack,type AnnotationTarget} from '../../platform/annotation.ts';
+import {MEDIA_ACCEPT,stripMediaExtension,mediaImporters} from '../../platform/media-import.ts';
 import {host,workspace} from '../../state/workspace.ts';import {stop,play,pause,playback,volume,isCurrentAudio} from '../../state/audio.ts';
 import WaveformViewport from '../../components/WaveformViewport.vue';import ModalDialog from '../../components/ModalDialog.vue';
-import AnnotationTracks from './AnnotationTracks.vue';import {createEditor,type Grid} from './editor.mjs';import {parseGrid,serializeGrid,decodeText,loadEditingGrid,validateEditingAudio,preferredGrid,selectedInterval} from './format.ts';import dictionary from './default.dict?raw';
+import AnnotationTracks from './AnnotationTracks.vue';import {createEditor,type Grid} from './editor.mjs';import {associatedGrids,parseGrid,serializeGrid,decodeText,loadEditingGrid,validateEditingAudio,preferredGrid,selectedInterval} from './format.ts';import dictionary from './default.dict?raw';
 import type {KeyboardSymbol} from './IpaKeyboardChart.vue';
 import {insertSymbol} from '../ipa-plus/editor.ts';
 const IpaKeyboard=defineAsyncComponent(()=>import('./IpaKeyboard.vue'));
@@ -39,7 +33,7 @@ const fitChannel=ref('');
 const keyboardOpen=ref(false),labelInput=ref<HTMLInputElement>();
 const sequenceEnabled=ref(false),sequenceText=ref(''),nudgeStep=ref('1');
 const port=props.context.files.annotation??portableAnnotation(props.context.files);
-let ticket=0,alive=true,timer:ReturnType<typeof setInterval>,repeat:ReturnType<typeof setTimeout>|undefined;
+let ticket=0,alive=true,timer:ReturnType<typeof setInterval>,autoSaveTimer:ReturnType<typeof setTimeout>|undefined,repeat:ReturnType<typeof setTimeout>|undefined;
 let reading:AbortController|undefined,saveFlight:Promise<boolean>|undefined;
 const previewNote=ref('');
 const historyStore=new AnnotationHistory(props.context.ownerId??'local',props.context.files.annotationScope??props.context.key);
@@ -67,21 +61,29 @@ const editingReady=computed(()=>{revision.value;return !!editor.wordTier()&&!!ed
 const boundaries=computed(()=>{revision.value;const times=new Map<number,string>();for(const [tier,kind] of [[editor.tierByName(s.extraTierName),'extra'],[editor.phoneTier(),'phone'],[editor.wordTier(),'word']] as const)for(const item of tier?.intervals??[])for(const t of [item.xmin,item.xmax])times.set(t,kind);return [...times].map(([time,kind])=>({time,kind}));});
 const lipDirty=computed(()=>!!lip.value&&lipOffset.value!==savedLipOffset.value);
 const pairs=computed(()=>files.value.filter(f=>f.kind==='audio').map(audio=>{try{return {audio,grid:preferredGrid(audio,files.value)};}catch{return {audio,grid:undefined};}}));
-function associatedGrids(audio:ResearchFile){const stem=audio.name.replace(/\.wav$/i,'').toLowerCase();return files.value.filter(f=>f.kind==='textgrid'&&(f.name.toLowerCase()===stem+'.textgrid'||f.name.toLowerCase().startsWith(stem+'_')));}
 const visibleFiles=computed(()=>pairs.value.filter(p=>p.audio.name.toLowerCase().includes(filter.value.toLowerCase())));
 const gridChoices=computed(()=>{const name=source.value?.name??'',parent=name.includes('/')?name.slice(0,name.lastIndexOf('/')+1):'';return files.value.filter(f=>f.kind==='textgrid'&&(!parent||f.name.startsWith(parent)));});
 const lipChoices=computed(()=>{const name=source.value?.name??'',parent=name.includes('/')?name.slice(0,name.lastIndexOf('/')+1):'';return files.value.filter(f=>['lip','lip_pickle'].includes(f.kind)&&!f.name.toLowerCase().endsWith('_timestamps.pkl')&&(!parent||f.name.startsWith(parent)));});
-const targetName=computed(()=>source.value?source.value.name.replace(/\.wav$/i,'')+suffix.value+'.TextGrid':tr('modules.annotation.text.a96f374e86bc'));
+const targetName=computed(()=>source.value?stripMediaExtension(source.value.name)+suffix.value+'.TextGrid':tr('modules.annotation.text.a96f374e86bc'));
 const selected=computed(()=>{revision.value;return selectedInterval(s.textgrid,s.selected);});
 // The migrated document is deliberately raw. Text changes retain object identity.
 const labelDirty=computed(()=>{revision.value;return !!selected.value&&label.value!==selected.value.text;});
 const matchCount=computed(()=>{revision.value;return s.searchResults.length;});
 const matchPosition=computed(()=>{revision.value;return s.searchResults.length?s.searchIndex+1:0;});
+function scheduleAutoSave(){
+ clearTimeout(autoSaveTimer);
+ if(props.context.files.kind==='preview'||!alive)return;
+ autoSaveTimer=setTimeout(()=>{
+  if(!alive||props.context.files.kind==='preview'||busy.value||saving.value||dialog.value||composing.value||s.drag)return;
+  if(s.dirty&&!labelDirty.value)void savePending();
+ },1200);
+}
 function changed(){
  if(!alive)return;revision.value++;wave.dirty=s.dirty||lipDirty.value;
  label.value=selectedInterval(s.textgrid,s.selected)?.text??'';
  const range=editorSelection(s);if(range)[wave.start,wave.end]=range;
  if(s.audioBuffer){wave.offset=s.visibleStart;wave.zoom=s.audioBuffer.duration/s.visibleDuration;}
+ if(s.dirty)scheduleAutoSave();
 }
 function waveformSelection(a:number,b:number){s.selected=null;s.selectedIndices=[];s.selectedBoundary=null;s.lastMouseTime=a;label.value='';wave.start=a;wave.end=b;controls.fitStart.value=String(a);controls.fitEnd.value=String(b);revision.value++;}
 watch(()=>[wave.start,wave.end],([a,b])=>{controls.fitStart.value=String(a);controls.fitEnd.value=String(b);},{flush:'sync'});
@@ -168,13 +170,12 @@ function updateSaved(file:ResearchFile,original:ResearchFile){
  const named={...file,name:file.name.includes('/')?file.name:parent+file.name};
  files.value=files.value.filter(f=>f.id!==named.id&&f.name.toLowerCase()!==named.name.toLowerCase()).concat(named);return named;
 }
-async function saveGrid(auto=false,confirmed=false,kind:HistoryKind=auto?'auto':'manual'):Promise<boolean>{
+async function saveGrid(auto=false,_confirmed=false,kind:HistoryKind=auto?'auto':'manual'):Promise<boolean>{
  if(!finishInput())return false;
  if(!s.textgrid||!source.value)return true;
  if(!s.textgrid.tiers.length){if(auto)return true;error.value=localizedMessage('modules.annotation.text.ea55edc1c7e1');return false;}
- if(!auto&&suffix.value===''&&!confirmed&&props.context.files.kind==='desktop'){dialog.value='overwrite';return false;}
  if(saving.value)return false;
- const generation=ticket,document=s.textgrid,original=gridFile.value??source.value,audio=source.value,sourceHash=gridFile.value?gridSha.value:source.value.sha256!,suff=auto?'_自动保存':suffix.value;
+ const generation=ticket,document=s.textgrid,original=gridFile.value??source.value,audio=source.value,sourceHash=gridFile.value?gridSha.value:source.value.sha256!,suff=suffix.value;
  saving.value=true;error.value='';
  try{
   const text=serializeGrid(document);await checkpoint(kind);const target=await prepare('textgrid',audio,suff);
@@ -219,21 +220,22 @@ async function scan(choose=false){
  try{
   let next=directory.value;
   if(choose&&props.context.files.choose){const grant=await props.context.files.choose('input');if(!grant)return;next=grant.id;directoryLabel.value=grant.label;}
-  if(props.context.files.kind==='desktop'&&!next)return;
-  const values=await port.scan(next);if(!alive)return;files.value=values;directory.value=next;
+  const values=props.context.files.kind==='desktop'&&!next?await props.context.files.list(''):await port.scan(next);
+  if(!alive||(props.context.files.kind==='desktop'&&!next&&!values.length))return;
+  files.value=values;if(next)directory.value=next;
   notice.value=localizedMessage('modules.annotation.text.023aa903e47c',{v0:values.filter(f=>f.kind==='audio').length,v1:pairs.value.length});
  }catch(e){error.value=displayErrorValue(e);}finally{busy.value=false;}
 }
-async function addFiles(event:Event){const element=event.target as HTMLInputElement;props.context.files.add?.(Array.from(element.files??[]));element.value='';await scan();}
+const {add:addFiles,drop:onDropFiles}=mediaImporters(props.context.files,()=>scan(),v=>busy.value=v,e=>error.value=displayErrorValue(e));
 async function open(audio:ResearchFile,explicitGrid?:ResearchFile){
- if(busy.value||saving.value)return;busy.value=true;let own=ticket;
+ if(busy.value||saving.value)return;clearTimeout(autoSaveTimer);busy.value=true;let own=ticket;
  try{
   if(!await savePending())return;
   own=++ticket;reading?.abort();reading=new AbortController();error.value='';notice.value=localizedMessage('modules.annotation.text.79af5b36603b');stop();
   let grid:ResearchFile|undefined;try{grid=explicitGrid??workingGrid(audio);}catch{associationAudio.value=audio;associationId.value='';dialog.value='association';return;}
   const [decoded,read]=await Promise.all([annotationAudio(props.context.files,audio,reading.signal),grid?props.context.files.read(grid,reading.signal):Promise.resolve(undefined)]);
   validateEditingAudio(decoded.asset);const loaded=loadEditingGrid(read?decodeText(read.buffer):undefined,decoded.asset.duration),diskText=serializeGrid(loaded.grid);
-  const original=files.value.find(f=>f.kind==='textgrid'&&f.name.toLowerCase()===audio.name.replace(/\.wav$/i,'.TextGrid').toLowerCase());
+  const original=files.value.find(f=>f.kind==='textgrid'&&f.name.toLowerCase()===(stripMediaExtension(audio.name)+'.TextGrid').toLowerCase());
   const baseline=original&&original.id!==grid?.id?serializeGrid(loadEditingGrid(decodeText((await props.context.files.read(original,reading.signal)).buffer),decoded.asset.duration).grid):diskText;
   const session=await historyStore.open(audio.annotationKey??audio.id,decoded.sha256,baseline,diskText);
   const current=historyStore.head(session),document=!explicitGrid?loadEditingGrid(current.text,decoded.asset.duration).grid:loaded.grid,created=!document.tiers.length;
@@ -245,8 +247,8 @@ async function open(audio:ResearchFile,explicitGrid?:ResearchFile){
   s.selected=null;s.selectedBoundary=null;s.selectedIndices=[];s.undoStack=[];s.drag=null;s.dirty=serializeGrid(document)!==diskText;s.copiedWord='';s.copiedLabIndex=null;s.searchResults=[];s.searchIndex=-1;query.value='';s.sequenceIndex=0;s.sequenceStart=null;
   savedGrid.value=diskText;historySession.value=session;historyRevision.value++;historyChoice.value=explicitGrid?'':session.value.head;lip.value=null;lipFile.value=null;lipOffset.value=0;savedLipOffset.value=0;s.labSequence=[];s.labWords=new Set();labName.value='';
   fitChannel.value='';controls.fitStart.value='0';controls.fitEnd.value='0';controls.spliceStart.value='0';controls.spliceEnd.value=decoded.asset.duration.toFixed(3);targets.clear();
-  await prepare('textgrid',source.value,'_自动保存');
-  const lab=files.value.find(f=>f.kind==='lab'&&f.name.toLowerCase()===audio.name.replace(/\.wav$/i,'.lab').toLowerCase());
+  await prepare('textgrid',source.value,suffix.value);
+  const lab=files.value.find(f=>f.kind==='lab'&&f.name.toLowerCase()===(stripMediaExtension(audio.name)+'.lab').toLowerCase());
   if(lab){const bytes=await props.context.files.read(lab);if(own!==ticket||!alive)return;setLab(decodeText(bytes.buffer),lab.name);}
   const view=!explicitGrid?session.value.view:undefined;
   if(view){wave.zoom=Math.max(1,view.zoom);wave.offset=Math.max(0,Math.min(decoded.asset.duration-decoded.asset.duration/wave.zoom,view.offset));wave.channel=Math.max(0,Math.min(decoded.asset.channels.length-1,view.channel));
@@ -351,21 +353,21 @@ function key(event:KeyboardEvent){
 }
 watch(()=>props.active,active=>{if(!active)stopRepeat();});
 onMounted(()=>{window.addEventListener('keydown',key);window.addEventListener('blur',stopRepeat);timer=setInterval(()=>{if(props.context.files.kind!=='preview'&&!busy.value&&!saving.value&&!dialog.value&&!composing.value&&(s.dirty||lipDirty.value||labelDirty.value))void savePending();},60000);if(props.context.files.kind==='server')void scan();});
-onUnmounted(()=>{alive=false;++ticket;reading?.abort();clearInterval(timer);stopRepeat();window.removeEventListener('keydown',key);window.removeEventListener('blur',stopRepeat);});
+onUnmounted(()=>{alive=false;++ticket;reading?.abort();clearInterval(timer);clearTimeout(autoSaveTimer);stopRepeat();window.removeEventListener('keydown',key);window.removeEventListener('blur',stopRepeat);});
 defineExpose({save:savePending});
 useWebSettings(props.stateKey,{suffix,showOpen,showWidth,sidebar,settingsOpen,phoneSplit,durationInput,nudgeStep,snapEnabled,linkWordPhone,linkWordExtra,linkPhoneExtra,...settingsFields(wave,['showBoth','showSpectrogram'])});
 </script>
 <template>
-<ModuleFrame unified fit :label="tr('modules.annotation.text.e181fd112a63')" class="annotation-page" :data-revision="revision" :aria-busy="busy||saving">
-<template #toolbar><ModuleToolbar><ResearchUpload :files="context.files" accept=".wav,.mp3,.flac,.TextGrid" @uploaded="scan()"/><button class="primary" v-if="context.files.choose" :disabled="busy||saving" @click="scan(true)"><AppIcon name="folder"/>{{tr('modules.annotation.text.05f4f621d83d')}}</button><button class="primary" v-else-if="context.files.add" :disabled="busy||saving" @click="picker?.click()">{{tr('modules.annotation.text.5cfe692834d8')}}</button><button :disabled="busy||saving" @click="scan()">{{tr('modules.annotation.text.c2a291b64f6b')}}</button><button aria-haspopup="dialog" :disabled="busy||saving" @click="openTool('links')">{{tr('modules.annotation.text.d801b0746892')}}</button><button aria-haspopup="dialog" :disabled="!hasLayers||busy||saving" @click="openTool('intensity')">{{tr('modules.annotation.text.9906153dfb81')}}</button><button aria-haspopup="dialog" :disabled="!hasLayers||busy||saving" @click="openTool('search')">{{tr('modules.annotation.text.6bbc1cb4cfc7')}}</button><button :aria-pressed="keyboardOpen" :disabled="busy||saving" @click="keyboardOpen=!keyboardOpen">{{tr('modules.annotation.text.495962b5b403')}}</button><template #actions><button :aria-pressed="settingsOpen" @click="settingsOpen=!settingsOpen">{{tr('modules.annotation.text.972008fc4872')}}</button><button :aria-pressed="sidebar" @click="sidebar=!sidebar">{{tr('modules.annotation.text.d846847cc6c4')}}</button><button :disabled="!hasLayers||busy||saving" class="primary" @click="saveGrid()">{{saving?tr('modules.annotation.text.6bdb4435095e'):tr('modules.annotation.text.6814391911b5')}}{{s.dirty?' *':''}}</button><button type="button" data-action="module-help" @click="emit('help')">{{tr('modules.annotation.text.a57cfcb8428d')}}</button><button @click="emit('references')"><AppIcon name="book"/>{{tr('modules.annotation.text.7eaa43419522')}}</button></template></ModuleToolbar></template>
+<ModuleFrame unified fit :label="tr('modules.annotation.text.e181fd112a63')" class="annotation-page" :data-revision="revision" :aria-busy="busy||saving" @dragover.prevent @drop.prevent="onDropFiles">
+<template #toolbar><ModuleToolbar><ResearchUpload :files="context.files" :accept="MEDIA_ACCEPT+',.TextGrid'" @uploaded="scan()"/><button class="primary" v-if="context.files.choose" :disabled="busy||saving" @click="scan(true)"><AppIcon name="folder"/>{{tr('modules.annotation.text.05f4f621d83d')}}</button><button class="primary" v-else-if="context.files.add" :disabled="busy||saving" @click="picker?.click()">{{tr('modules.annotation.text.5cfe692834d8')}}</button><button :disabled="busy||saving" @click="scan()">{{tr('modules.annotation.text.c2a291b64f6b')}}</button><button aria-haspopup="dialog" :disabled="busy||saving" @click="openTool('links')">{{tr('modules.annotation.text.d801b0746892')}}</button><button aria-haspopup="dialog" :disabled="!hasLayers||busy||saving" @click="openTool('intensity')">{{tr('modules.annotation.text.9906153dfb81')}}</button><button aria-haspopup="dialog" :disabled="!hasLayers||busy||saving" @click="openTool('search')">{{tr('modules.annotation.text.6bbc1cb4cfc7')}}</button><button :aria-pressed="keyboardOpen" :disabled="busy||saving" @click="keyboardOpen=!keyboardOpen">{{tr('modules.annotation.text.495962b5b403')}}</button><template #actions><button :aria-pressed="settingsOpen" @click="settingsOpen=!settingsOpen">{{tr('modules.annotation.text.972008fc4872')}}</button><button :aria-pressed="sidebar" @click="sidebar=!sidebar">{{tr('modules.annotation.text.d846847cc6c4')}}</button><button :disabled="!hasLayers||busy||saving" class="primary" @click="saveGrid()">{{saving?tr('modules.annotation.text.6bdb4435095e'):tr('modules.annotation.text.6814391911b5')}}{{s.dirty?' *':''}}</button><button type="button" data-action="module-help" @click="emit('help')">{{tr('modules.annotation.text.a57cfcb8428d')}}</button><button @click="emit('references')"><AppIcon name="book"/>{{tr('modules.annotation.text.7eaa43419522')}}</button></template></ModuleToolbar></template>
  <ModuleStatus v-if="error" kind="error" :message="error"/><ModuleStatus v-if="notice&&busy" kind="loading" :message="notice"/>
  <div v-resizable-panels="{key:stateKey,center:'.annotation-editor',centerMin:350,panels:[{selector:'.annotation-files',side:'left',label:tr('modules.annotation.text.e00a01c34038'),initial:300,min:180,max:520},{selector:'.annotation-settings',side:'right',label:tr('modules.annotation.text.972008fc4872'),initial:300,min:210,max:560}]}" class="annotation-layout" :class="{collapsed:!sidebar,'settings-collapsed':!settingsOpen}">
  <aside v-show="sidebar" class="annotation-files annotation-card">
   <h2>{{tr('modules.annotation.text.401d2473112a')}}</h2>
-  <input ref="picker" hidden type="file" multiple accept=".wav,.TextGrid,.textgrid,.lab,.json" @change="addFiles"/><small>{{directoryLabel||context.label}} · {{pairs.length}} {{tr('modules.annotation.text.5c2fb21bb390')}}</small>
+  <input ref="picker" hidden type="file" multiple :accept="MEDIA_ACCEPT+',.TextGrid,.textgrid,.lab,.json'" @change="addFiles"/><small>{{directoryLabel||context.label}} · {{pairs.length}} {{tr('modules.annotation.text.5c2fb21bb390')}}</small>
   <input v-model="filter" :aria-label="tr('modules.annotation.text.8fb9af5d453e')" :placeholder="tr('modules.annotation.text.22a3c599b3c0')"/>
   <small class="file-legend"><span class="has-grid">{{tr('modules.annotation.text.ec7bb9c2333f')}}</span><span>{{tr('modules.annotation.text.ee34b14bec2e')}}</span></small>
-  <div class="annotation-file-list"><button v-for="pair in visibleFiles" :key="pair.audio.id" :class="{selected:source?.id===pair.audio.id,'has-grid':!!pair.grid||!!associatedGrids(pair.audio).length}" :disabled="busy||saving" :title="pair.audio.name" @click="chooseAudio(pair.audio)"><span>{{pair.audio.name}}</span></button><p v-if="!visibleFiles.length" class="hint">{{tr('modules.annotation.text.818989e4e875')}}</p></div>
+  <div class="annotation-file-list"><button v-for="pair in visibleFiles" :key="pair.audio.id" :class="{selected:source?.id===pair.audio.id,'has-grid':!!pair.grid||!!associatedGrids(pair.audio,files).length}" :disabled="busy||saving" :title="pair.audio.name" @click="chooseAudio(pair.audio)"><span>{{pair.audio.name}}</span></button><p v-if="!visibleFiles.length" class="hint">{{tr('modules.annotation.text.818989e4e875')}}</p></div>
  </aside>
  <div class="annotation-editor">
   <div class="annotation-card annotation-plots"><template v-if="wave.asset"><p v-if="playback.error" class="error-text" role="alert">{{playback.error}}</p>
@@ -434,8 +436,8 @@ useWebSettings(props.stateKey,{suffix,showOpen,showWidth,sidebar,settingsOpen,ph
  </ModalDialog>
  <ModalDialog v-if="dialog&&dialog!=='links'&&dialog!=='intensity'&&dialog!=='search'" :title="dialog==='layers'?tr('modules.annotation.text.564dfee2a9ba'):dialog==='association'?tr('modules.annotation.text.916c42314928'):dialog==='words'?tr('modules.annotation.text.c3d885a1781f'):dialog==='replace'?tr('modules.annotation.text.1861f2d2db44'):tr('modules.annotation.text.1cdce61e36ba')" :close-disabled="saving" @close="dialog=dialog==='replace'?'search':''">
   <template v-if="dialog==='layers'"><p>{{tr('modules.annotation.text.820f91fac751')}}</p><label v-if="['both','word'].includes(layerRole)" class="new-layer-field">{{tr('modules.annotation.text.1e56440a8ac5')}}<input v-model="newWord" :aria-label="tr('modules.annotation.text.83b1b1fae524')" maxlength="200" :placeholder="tr('modules.annotation.text.6d7903621d9f')"/></label><label v-if="['both','phone'].includes(layerRole)" class="new-layer-field">{{tr('modules.annotation.text.8e2ade385253')}}<input v-model="newPhone" :aria-label="tr('modules.annotation.text.b78e22eba334')" maxlength="200" :placeholder="tr('modules.annotation.text.5168b1beffd9')"/></label><label v-if="['both','extra'].includes(layerRole)" class="new-layer-field">{{tr('modules.annotation.text.e60456403ad1')}}{{layerRole==='both'?tr('modules.annotation.text.a1b2c8118f07'):''}}<input v-model="newExtra" :aria-label="tr('modules.annotation.text.56482a7d35aa')" maxlength="200" :placeholder="tr('modules.annotation.text.390e8e0f9d21')"/></label></template>
-  <template v-else-if="dialog==='association'"><p>{{associationAudio?.name}} {{tr('modules.annotation.text.4c2ae6e830b2')}}</p><select v-model="associationId" :aria-label="tr('modules.annotation.text.d73444f6c7ad')"><option value="" disabled>{{tr('modules.annotation.text.9596e0ef888a')}}</option><option v-for="file in associationAudio?associatedGrids(associationAudio):[]" :key="file.id" :value="file.id">{{file.name}}</option></select></template>
-  <template v-else-if="dialog==='words'"><p>{{tr('modules.annotation.text.0501801d25f2')}}</p><textarea v-model="sequenceText" :aria-label="tr('modules.annotation.text.e665ccaeb7ec')" rows="6" maxlength="2000000" placeholder="zhe4 shi4 shang4 yi1 ding4 …"/></template>
+  <template v-else-if="dialog==='association'"><p>{{associationAudio?.name}} {{tr('modules.annotation.text.4c2ae6e830b2')}}</p><select v-model="associationId" :aria-label="tr('modules.annotation.text.d73444f6c7ad')"><option value="" disabled>{{tr('modules.annotation.text.9596e0ef888a')}}</option><option v-for="file in associationAudio?associatedGrids(associationAudio,files):[]" :key="file.id" :value="file.id">{{file.name}}</option></select></template>
+  <template v-else-if="dialog==='words'"><p>{{tr('modules.annotation.text.0501801d25f2')}}</p><textarea v-model="sequenceText" class="sequence-words-input" :aria-label="tr('modules.annotation.text.e665ccaeb7ec')" rows="6" maxlength="2000000" placeholder="zhe4 shi4 shang4 yi1 ding4 …"/></template>
   <p v-else-if="dialog==='replace'">{{tr('modules.annotation.text.c121c1f7130c')}} {{matchCount}} {{tr('modules.annotation.text.0c3d31d7c725')}} {{replace||tr('modules.annotation.text.98f963cb664a')}}{{tr('modules.annotation.text.e8bd99e6f5a1')}}</p><p v-else>{{tr('modules.annotation.text.beb51ed23d6e')}}{{targetName}}{{tr('modules.annotation.text.5798592f0e13')}}</p><p v-if="error" role="alert" class="error-text">{{error}}</p>
   <template #footer><button :disabled="saving" @click="dialog=dialog==='replace'?'search':''">{{tr('modules.annotation.text.2cd0f3be8738')}}</button><button class="primary" :disabled="saving||(dialog==='association'&&!associationId)" @click="dialog==='layers'?createLayers():dialog==='association'?applyAssociation():dialog==='words'?applySequenceText():dialog==='replace'?(editor.replaceAll(replace),changed(),dialog='search'):saveGrid(false,true).then(ok=>{if(ok)dialog=''})">{{dialog==='layers'?tr('modules.annotation.text.648c56cab32e'):dialog==='association'?tr('modules.annotation.text.a3cb5833dbfe'):dialog==='words'?tr('modules.annotation.text.b4f3b9976af3'):dialog==='replace'?tr('modules.annotation.text.2918d1b3a5c8'):tr('modules.annotation.text.4a1edb18155e')}}</button></template>
  </ModalDialog>
@@ -459,7 +461,7 @@ useWebSettings(props.stateKey,{suffix,showOpen,showWidth,sidebar,settingsOpen,ph
 .new-layer-field{display:flex;flex-direction:column;gap:5px;margin:12px 0}.layer-prompt{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0;background:var(--teal-bg);padding:8px;border-radius:4px;font-size:0.857143rem}.selection-readout{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:0.857143rem;color:var(--muted);margin:4px 0 8px}.selection-readout>span:first-child{font-family:var(--font-mono)}
 .annotation-boundary{stroke:var(--teal);stroke-width:1;opacity:.45;vector-effect:non-scaling-stroke;pointer-events:none}.annotation-boundary.word{opacity:.9;stroke-width:1.2}.annotation-boundary.chosen{stroke:var(--danger);opacity:1;stroke-width:2}.annotation-volume{margin-left:auto}.annotation-volume input[type=range]{width:90px}.view-controls strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .movement-controls{font-size:0.857143rem;padding:6px 0}.movement-controls label{display:flex;align-items:center;gap:4px}.movement-controls input{width:80px}.movement-controls button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--selected)}.annotation-file-list select{width:100%;min-width:0;font-size:0.785714rem}
-.sequence-controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.sequence-controls label{display:flex;align-items:center;gap:6px;font-size:0.857143rem}.sequence-controls select{max-width:220px}.sequence-controls input[type=checkbox]{width:16px;height:16px}.sequence-hint{line-height:1.8;margin:0}.sequence-hint strong{display:block;color:var(--accent)}.sequence-pending{stroke:var(--danger);stroke-width:2;stroke-dasharray:5 3;vector-effect:non-scaling-stroke;pointer-events:none}textarea[aria-label="拼音词表"]{width:100%;margin-top:12px;resize:vertical;font-family:var(--font);line-height:1.8}
+.sequence-controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.sequence-controls label{display:flex;align-items:center;gap:6px;font-size:0.857143rem}.sequence-controls select{max-width:220px}.sequence-controls input[type=checkbox]{width:16px;height:16px}.sequence-hint{line-height:1.8;margin:0}.sequence-hint strong{display:block;color:var(--accent)}.sequence-pending{stroke:var(--danger);stroke-width:2;stroke-dasharray:5 3;vector-effect:non-scaling-stroke;pointer-events:none}textarea.sequence-words-input{width:100%;margin-top:12px;resize:vertical;font-family:var(--font);line-height:1.8}
 .annotation-page{min-height:100%}.annotation-header{display:flex;justify-content:space-between;gap:16px;align-items:start}.annotation-header h1{font-size:1.642857rem}.annotation-header p:not(.eyebrow){color:var(--muted);font-size:0.928571rem;margin-top:5px}.actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.annotation-layout{display:grid;grid-template-columns:var(--panel-left,300px) minmax(350px,1fr) var(--panel-right,300px);gap:var(--module-gap);align-items:start}.annotation-layout.collapsed{grid-template-columns:minmax(350px,1fr) var(--panel-right,300px)}.annotation-card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:12px;min-width:0}.annotation-files{display:flex;flex-direction:column;gap:10px}.annotation-file-list{max-height:630px;overflow:auto;display:flex;flex-direction:column;gap:4px}.annotation-file-list button{display:flex;flex-direction:column;align-items:start;text-align:left;min-width:0;white-space:normal;padding:8px}.annotation-file-list span,.annotation-file-list small{overflow-wrap:anywhere}.annotation-file-list .selected{border-color:var(--accent);background:var(--selected)}.annotation-editor{display:flex;flex-direction:column;gap:10px;min-width:0}.edit-toolbar,.search-tools{display:flex;flex-direction:column;gap:10px}.search-tools>.actions+.actions{padding-top:10px;border-top:1px solid var(--border)}.search-tools input:not([type=number]){width:150px}.search-tools label,.view-controls label{display:flex;align-items:center;gap:4px;font-size:0.857143rem}.search-tools input[type=number],.view-controls input{width:78px}.search-tools strong{font-size:0.857143rem}.annotation-settings{display:flex;flex-direction:column;gap:9px}.annotation-settings>label{display:flex;flex-direction:column;gap:4px;font-size:0.857143rem}.annotation-settings hr{margin:8px 0}.annotation-settings small{line-height:1.65}.target-preview{font-size:0.857143rem;overflow-wrap:anywhere;background:var(--app);padding:8px;border-radius:4px}.overwrite-note{color:var(--warning);font-size:0.857143rem}.annotation-plots :deep(.wave-track svg){height:var(--annotation-plot-height,175px)}.view-controls strong{font-size:0.857143rem;max-width:260px;overflow-wrap:anywhere}.label-editor{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:12px 0}.label-editor label{font-size:0.857143rem;display:flex;gap:8px;align-items:center}.label-editor input{font-family:var(--font-figure-ipa);font-size:var(--figure-size,14px);width:200px}.annotation-empty{padding:60px 24px;text-align:center}.annotation-empty p{margin-top:10px;color:var(--muted)}.notice{font-size:0.857143rem;color:var(--teal);overflow-wrap:anywhere}.error-text{overflow-wrap:anywhere}.annotation-settings input,.annotation-settings select{width:100%}.annotation-settings input[type=checkbox]{width:16px}
 @media(max-width:1250px){.annotation-layout{grid-template-columns:var(--panel-left,300px) minmax(350px,1fr)}.annotation-layout.collapsed{grid-template-columns:1fr}.annotation-settings{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px}.annotation-settings h2,.annotation-settings hr{grid-column:1/-1}.annotation-settings hr{width:100%}.annotation-file-list{max-height:600px}}
 @media(max-width:780px){.annotation-page{padding:12px}.annotation-header{flex-direction:column}.annotation-layout,.annotation-layout.collapsed{display:flex;flex-direction:column}.annotation-files,.annotation-settings,.annotation-editor{width:100%}.annotation-file-list{max-height:160px}.annotation-settings{grid-template-columns:repeat(2,minmax(0,1fr))}.annotation-plots{padding:8px}.search-tools input:not([type=number]){width:125px}}
@@ -477,11 +479,4 @@ useWebSettings(props.stateKey,{suffix,showOpen,showWidth,sidebar,settingsOpen,ph
 .annotation-layout.settings-collapsed{grid-template-columns:var(--panel-left,300px) minmax(350px,1fr)}
 .annotation-layout.collapsed.settings-collapsed{grid-template-columns:minmax(350px,1fr)}
 </style>
-<style scoped>
-/* Use the actual available pane width, including the user's page scale. */
-@container module (max-width:1000px){.annotation-layout{grid-template-columns:var(--panel-left,300px) minmax(350px,1fr)}.annotation-layout.collapsed{grid-template-columns:1fr}.annotation-settings{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px}.annotation-settings h2,.annotation-settings hr{grid-column:1/-1}.annotation-settings hr{width:100%}}
-@container module (max-width:720px){.annotation-layout,.annotation-layout.collapsed{display:flex;flex-direction:column}.annotation-files,.annotation-settings,.annotation-editor{width:100%}.annotation-file-list{max-height:160px}.annotation-settings{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@container module (max-width:440px){.annotation-settings{display:flex}.label-editor label{width:100%}.label-editor input{width:130px}}
-.annotation-layout.settings-collapsed{grid-template-columns:var(--panel-left,300px) minmax(350px,1fr)}
-.annotation-layout.collapsed.settings-collapsed{grid-template-columns:minmax(350px,1fr)}
-</style>
+<style scoped src="./annotation-layout.css"></style>

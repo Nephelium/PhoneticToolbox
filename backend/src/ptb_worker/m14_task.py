@@ -19,11 +19,12 @@ def capability(store=None):
     except PackageNotFoundError:return False
 
 
-def submit(store,owner,body):
+def submit(store,owner,body,*,retry_of=None):
     body=M14Request.model_validate(body)
     if not capability(store):raise JobError('m14_runtime_unavailable',503)
     if store.files is None:raise JobError('task_service_unavailable',503)
-    request=body.model_dump(exclude={'idempotency_key'});sha=hashlib.sha256(canonical(request).encode()).hexdigest()
+    request=body.model_dump(exclude={'idempotency_key'}) | {'retry_of':retry_of}
+    sha=hashlib.sha256(canonical(request).encode()).hexdigest()
     with store.files.batch_transaction() as tx:
         old=tx.execute('SELECT * FROM {jobs} WHERE owner_id=? AND idempotency_key=?',(owner,body.idempotency_key)).fetchone()
         if old:
@@ -33,8 +34,9 @@ def submit(store,owner,body):
             if not tx.execute('SELECT 1 FROM ptb_accounts.projects p JOIN ptb_accounts.users u ON p.owner_id=u.id WHERE p.id=? AND p.owner_id=? AND u.active',(body.project_id,owner)).fetchone():raise JobError('project_not_found',404)
         elif owner!='local' or body.project_id!=LOCAL_PROJECT:raise JobError('project_not_found',404)
         if store.capacity_used(tx,owner)>=1000:raise JobError('job_limit_reached')
+        store.check_web_queue(tx,owner)
         now=tx.now();refs={'table':body.table.model_dump()};sources=store.files.validate_batch_input(tx,owner,body.project_id,refs,now)
-        snapshot=dict(operation='phonology_induction',schema_version='m14/1',project_id=body.project_id,retry_of=None,
+        snapshot=dict(operation='phonology_induction',schema_version='m14/1',project_id=body.project_id,retry_of=retry_of,
             core_version=core_version,adapter_version=adapter_version,source_ids=['PENDING-PHONOLOGY'],input_refs=refs,input_assets=sources,
             config=dict(inputs=[i['id'] for i in sources],analysis=body.config.model_dump(),max_output_bytes=32_000_000))
         job_id=str(uuid4())

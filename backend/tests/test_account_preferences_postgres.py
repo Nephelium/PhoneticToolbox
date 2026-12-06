@@ -32,16 +32,17 @@ def patch(client,module,changes,revision=0):
 
 SAMPLES={
  'APP':{'theme':'dark','fonts':{'version':1,'zh':'SimSun','latin':'Times New Roman','mono':'JetBrains Mono','ipa':'Doulos SIL','bodySize':15,'figure':{'follow':True,'zh':'SimSun','latin':'Times New Roman','size':13}}},
- 'M01':{'parameters':['F0'],'settings':{'min_f0':65},'egg':{'enabled':True,'values':{'egg_channel':0}}},
+ 'M01':{'parameters':['F0'],'settings':{'min_f0':65},'egg':{'enabled':True,'values':{'f0_method':'praat/2','egg_channel':0}}},
  'M02':{'groups':[{'id':1,'title':'图窗 1','parameters':['F0']}],'reaper':False},
- 'M03':{'spec_vmin':-80,'batchConfig':{'keep_praat_f0':True}},'M04':{'draft':{'order':'72','amp_max_db':'40'}},
+ 'M03':{'spec_vmin':-80,'keep_swift_f0':False,'egg_f0_method':'praat/2','batchConfig':{'keep_praat_f0':True,'keep_swift_f0':False,'egg_f0_method':'praat/2'}},'M04':{'draft':{'order':'72','amp_max_db':'40'}},
  'M05':{'fps':25,'mirror':False},'M06':{'curveOverrides':{'F0':180,'AV':None},'duration':3},
- 'M07':{'count':13,'min_f0_hz':60},'M08':{'speed':'1.2','refs':[100,200]},
+ 'M07':{'count':13,'min_f0_hz':60},'M08':{'speed':'1.2','f0_method':'swift','refs':[100,200]},
  'M09':{'n_iter':64,'frequency_axis':'log'},'M10':{'frame':{'view':{'mode':'overlay'},'audio':{'volume':0.4},'pose':{'params':[1,2,3]}}},
  'M11':{'config':{'beam':15,'retry_beam':60}},'M12':{'phoneSplit':'equal','showWidth':False},
  'M13':{'standard':'汉语拼音','hanziSize':36},'M14':{'options':{'skip_first_row':False}},
- 'M15':{'isi':650,'validKeys':[{'key':'f','label':'左'}]},'M16':{'config':{'sample_rate':44100,'roles':['microphone','egg']},'playVolume':0.45},
+ 'M15':{'isi':650,'validKeys':[{'key':'f','label':'左'}]},'M16':{'config':{'sample_rate':44100,'roles':['microphone','egg']},'playVolume':0.45,'denoiseMethod':'dpdfnet'},
  'M17':{'textSize':34,'system':'extipa'},'M18':{'paperInterval':0.25,'paperAutoReceive':False,'readerZoom':150},
+ 'M19':{'panelWidths':{'left':320}},
 }
 
 def test_all_modules_follow_account_to_a_new_device_and_store_instance(web):

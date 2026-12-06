@@ -1,0 +1,11 @@
+{
+  "modules.neural.processing": "Processing {name} with DPDFNet. Components download on first use…",
+  "modules.neural.batch_done": "Created {count} denoised copies",
+  "modules.neural.batch_denoise": "Denoise selected audio",
+  "modules.neural.cancel_batch": "Cancel after current file",
+  "modules.neural.use_denoised": "Use denoised copies",
+  "modules.neural.denoise_method": "Denoising method",
+  "modules.neural.spectral": "Spectral subtraction",
+  "modules.neural.model_help": "DPDFNet needs no noise sample. CPU components and weights download on first use, then work offline.",
+  "modules.neural.missing_copy": "No denoised copy for {name}. Denoise it or turn off Use denoised copies."
+}

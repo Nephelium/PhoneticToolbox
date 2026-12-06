@@ -13,6 +13,9 @@ def read(path): return json.loads(path.read_text('utf-8'))
 def write(path, obj): path.write_text(json.dumps(obj, ensure_ascii=False, indent=2)+'\n', 'utf-8')
 
 def verify(site=SITE):
+    if read(site/'assets/spectrogram-examples/comparison.json').get('comparison_schema') == 'ptb-five-way/1':
+        from build_website_five_comparison import verify as verify_five
+        return verify_five(site)
     basic = verify_basic(site)
     comparison = read(site/'assets/spectrogram-examples/comparison.json')
     assert comparison['comparison_schema'] == 'ptb-four-way/1'

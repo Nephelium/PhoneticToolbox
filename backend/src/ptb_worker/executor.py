@@ -6,7 +6,6 @@ import psycopg
 from ptb_worker.process_entry import command
 import queue
 import subprocess
-import sys
 import threading
 import time
 from phonetic_core import __version__ as core_version
@@ -121,6 +120,13 @@ def run_worker(store, stop, worker_id, *, step_delay=0):
         except (sqlite3.OperationalError,psycopg.OperationalError):
             logging.getLogger(__name__).warning('worker_store_retry_required')
             stop.wait(1)
+            continue
+        except psycopg.errors.RaiseException as exc:
+            msg = getattr(getattr(exc, 'diag', None), 'message_primary', None)
+            if msg != 'workspace_expired' and getattr(exc, 'sqlstate', None) != 'P0001':
+                raise
+            logging.getLogger(__name__).warning('worker_workspace_expired_retry')
+            stop.wait(0.2)
             continue
         if claim is None:
             stop.wait(idle_delay)

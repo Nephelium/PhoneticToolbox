@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>声道可视化模型嵌入示例</title>
+<!-- 三维模型用到 three，按模块目录里的副本映射。只用矢状面时可以省去。 -->
+<script type="importmap">{"imports":{"three":"../../../frontend/public/vocal-tract/vendor/three.module.js"}}</script>
+<style>
+:root{--panel:#fffef9;--ink:#27332f;--green:#237768;--muted:#8a9489;--line:#e5e7dd}
+:root[data-theme=dark]{--panel:#172433;--ink:#dfe8ee;--green:#75d8c5;--muted:#aabaca;--line:#344858}
+body{margin:0;padding:16px;background:var(--panel);color:var(--ink);font:14px/1.6 system-ui,sans-serif}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.bar button{padding:5px 12px;border:1px solid var(--line);border-radius:5px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.bar button[aria-pressed=true]{border-color:var(--green);color:var(--green)}
+.views{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:12px}
+.views>div{height:520px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+</style>
+</head>
+<body>
+<div class="bar">
+  <span>姿态</span>
+  <button data-pose="a" aria-pressed="true">a</button><button data-pose="i" aria-pressed="false">i</button><button data-pose="u" aria-pressed="false">u</button>
+  <span>三维</span>
+  <button id="cut" aria-pressed="true">剖面</button><button id="full" aria-pressed="false">完整模型</button>
+  <button id="night" aria-pressed="false">深色</button>
+</div>
+<div class="views"><div id="section"></div><div id="model"></div></div>
+<script type="module">
+import {mountVocalTract} from '../../../frontend/public/vocal-tract/embed.mjs';
+
+// 示例数据是引擎算好的三帧状态。接上引擎后改成 pose: async p => 引擎返回的状态，
+// 视图即可拖拽编辑，并支持 Ctrl+Z / Ctrl+Y。
+const {metadata,states}=await (await fetch('./sample-JD2.json')).json();
+const section=await mountVocalTract(document.getElementById('section'),{metadata,state:states.a,view:'sagittal'});
+const model=await mountVocalTract(document.getElementById('model'),{metadata,state:states.a,view:'model'});
+const press=(buttons,chosen)=>{for(const b of buttons)b.setAttribute('aria-pressed',String(b===chosen));};
+const poses=[...document.querySelectorAll('[data-pose]')];
+for(const button of poses)button.onclick=()=>{press(poses,button);section.update(states[button.dataset.pose]);model.update(states[button.dataset.pose]);};
+const cut=document.getElementById('cut'),full=document.getElementById('full'),night=document.getElementById('night');
+cut.onclick=()=>{press([cut,full],cut);model.setOptions({fullModel:false});};
+full.onclick=()=>{press([cut,full],full);model.setOptions({fullModel:true});};
+night.onclick=()=>{const dark=night.getAttribute('aria-pressed')!=='true';night.setAttribute('aria-pressed',String(dark));section.setTheme({dark});model.setTheme({dark});};
+</script>
+</body>
+</html>

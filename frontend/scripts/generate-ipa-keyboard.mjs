@@ -4,7 +4,21 @@ const source=new URL('../src/modules/ipa-plus/data/catalog.json',import.meta.url
 const target=new URL('../src/modules/ipa-plus/data/keyboard.json',import.meta.url);
 const catalog=JSON.parse(fs.readFileSync(source,'utf8'));
 const charts=Object.fromEntries(Object.entries(catalog.charts).map(([system,sections])=>[system,sections.map(section=>{
- const {id,title,kind,columns,rows,ids,points}=section;return {id,title,kind,columns,rows,ids,points};
+ const {id,title,kind,columnGroups,columns,ids,points}=section;
+ const rows=section.rows?.map(row=>({
+  label:row.label,
+  cells:row.cells.map(cell=>{
+   const out={ids:cell.ids};
+   if(cell.rows?.length)out.rows=cell.rows;
+   if(cell.align)out.align=cell.align;
+   if(cell.split)out.split=true;
+   if(cell.shaded)out.shaded=true;
+   if(cell.rightHalfShaded)out.rightHalfShaded=true;
+   if(cell.span&&cell.span!==1)out.span=cell.span;
+   return out;
+  })
+ }));
+ return {id,title,kind,...(columnGroups?{columnGroups}:{}),columns,rows,ids,points};
 })]));
 const used=new Set(Object.values(charts).flatMap(sections=>sections.flatMap(s=>s.ids)));
 const entries=Object.fromEntries(catalog.entries.filter(e=>used.has(e.id)).map(e=>{

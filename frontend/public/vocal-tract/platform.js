@@ -35,6 +35,12 @@ window.addEventListener('message',event=>{
         if(style.textContent!==data.buttons.css)bindText(style,()=>data.buttons.css);
       }
     }
+    if(typeof data.controls?.css==='string'){
+      root.dataset.uiControls='compact';
+      let style=document.getElementById('ptb-input-styles');
+      if(!style){style=document.createElement('style');style.id='ptb-input-styles';document.head.append(style);}
+      if(style.textContent!==data.controls.css)style.textContent=data.controls.css;
+    }
   }
 });
 parent.postMessage({type:'m10-ready'},'*');

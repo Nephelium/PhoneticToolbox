@@ -8,7 +8,7 @@ onBeforeUnmount(()=>dialog.value?.close());
 onUnmounted(()=>{if(previous?.isConnected)previous.focus();});
 </script>
 <template>
-<dialog ref="dialog" :class="{wide,'update-dialog':variant==='update','confirm-dialog':variant==='confirm','feedback-dialog':variant==='feedback'}" :aria-labelledby="titleId" @cancel.prevent="!closeDisabled&&emit('close')">
+<dialog ref="dialog" data-background-surface :class="{wide,'update-dialog':variant==='update','confirm-dialog':variant==='confirm','feedback-dialog':variant==='feedback'}" :aria-labelledby="titleId" @cancel.prevent="!closeDisabled&&emit('close')">
 <header class="dialog-header">
 <h2 :id="titleId">{{title}}</h2>
 <button class="icon-button" :aria-label="tr('components.close_dialog')" :disabled="closeDisabled" @click="emit('close')">

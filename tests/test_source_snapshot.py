@@ -61,3 +61,17 @@ def test_changed_snapshot_cannot_be_reported_as_original(tmp_path):
     (target / 'scripts/v3_local_preview_entry.py').write_text('changed', 'utf8')
     with pytest.raises(RuntimeError, match='identity changed'):
         snapshot.validate(target)
+
+
+def test_downloaded_rgb_weight_is_excluded_but_pinned_metadata_is_frozen(tmp_path):
+    root = sources(tmp_path)
+    data = root / 'packages/phonetic_core/src/phonetic_core/spec2wav/data'
+    data.mkdir(parents=True)
+    name = 'parameters-convnext-rgb-20261113'
+    (data / (name + '.npz')).write_bytes(b'downloaded separately')
+    (data / (name + '.json')).write_text('{"pinned":true}', 'utf8')
+    target = tmp_path / 'frozen'
+    snapshot.freeze(root, target)
+    assert not (target / data.relative_to(root) / (name + '.npz')).exists()
+    assert (target / data.relative_to(root) / (name + '.json')).is_file()
+    snapshot.validate(target)

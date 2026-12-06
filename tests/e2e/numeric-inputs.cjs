@@ -61,7 +61,7 @@ async function main(){
   await page.route('**/vocal-tract/app.js',route=>route.fulfill({contentType:'text/javascript',body:''}));
   for(const theme of ['light','dark']){
    await page.goto(server.resolvedUrls.local[0]+'vocal-tract/index.html');await page.evaluate(async theme=>{
-    const {setupKeyframes}=await import('/vocal-tract/keyframes.js');const frames=[{name:'synthetic',duration:1,f0:150,lip_width:1,params:[],source:{mode:'voiced'}}];window.nativeFrames=frames;
+    const {setupKeyframes}=await import('/vocal-tract/keyframes.js');const frames=[{name:'synthetic',duration:1,f0:150,lip_width:1,params:[],source:{mode:'modal'}}];window.nativeFrames=frames;
     setupKeyframes({initialFrames:frames,getPose:()=>frames[0],applyPose:()=>{},post:async()=>new Response('{}'),setBusy:()=>{},isReady:()=>true,isSilent:true,keepVowel:()=>true,viewer:{}});document.getElementById('panel-motion').hidden=false;document.documentElement.dataset.theme=theme;
    },theme);
    const duration=page.locator('#keyframeList input[type="number"]');await duration.fill('');for(const key of '1.25')await duration.press(key==='.'?'Period':key);assert.equal(await duration.inputValue(),'1.25');await duration.blur();assert.equal(await page.evaluate(()=>nativeFrames[0].duration),1.25);

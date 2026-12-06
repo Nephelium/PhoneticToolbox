@@ -11,7 +11,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 
 import numpy as np
-from phonetic_core.recording.edits import frames, select
+from phonetic_core.recording.edits import select
 
 SCHEMA = 'ptb-recording/1'
 CHUNK_FRAMES = 131072

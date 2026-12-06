@@ -300,3 +300,157 @@ def test_device_capability_failure_and_callback_keep_raw_driver_diagnostics():
     assert player.error=='播放设备发生欠载或中断：driver-underrun'
     assert player.error_display=={'key':'native.errors.recording.playbackStreamStatus','values':{'reason':'driver-underrun'}}
     assert service.close()
+
+
+def test_neural_denoise_job_validates_finite_manifest_lookup_and_span_hashes(tmp_path,monkeypatch):
+    from ptb_worker import neural_runtime
+    p=Project(tmp_path/'p',True)
+    try:
+        x=signal(4096)
+        span=save_pcm(p.root,'takes/a/raw/0.f32',x)
+        # Reordered manifest components: dpdfnet is NOT at index 1.
+        dpdf_item={'id':'dpdfnet','version':'v-test','sha256':'1'*64}
+        monkeypatch.setattr(neural_runtime,'manifest',lambda:{'components':[{'id':'other'},{'id':'second'},dpdf_item]})
+        monkeypatch.setattr(neural_runtime,'enhance',lambda audio,rate,channels,**kwargs:audio.copy())
+        request={'id':'n-ok','kind':'denoise','method':'dpdfnet','config':config(),'spans':[span]}
+        result=tmp_path/'n_ok.json'
+        process_audio(p.root,request,result,tmp_path/'cancel')
+        out=read_json(result)
+        assert out['state']=='complete'
+        assert out['metadata']['model']==dpdf_item
+        assert len(out['spans'])==1
+
+        # Non-finite neural output must be rejected.
+        def bad_enhance(audio,rate,channels,**kwargs):
+            y=audio.copy()
+            y[0,0]=np.nan
+            return y
+        monkeypatch.setattr(neural_runtime,'enhance',bad_enhance)
+        request_bad={'id':'n-bad','kind':'denoise','method':'dpdfnet','config':config(),'spans':[span]}
+        result_bad=tmp_path/'n_bad.json'
+        process_audio(p.root,request_bad,result_bad,tmp_path/'cancel')
+        out_bad=read_json(result_bad)
+        assert out_bad['state']=='failed'
+        assert '有限值' in out_bad['error']
+    finally:
+        p.close()
+
+
+def test_playback_resamples_to_device_default_rate_when_capture_rate_rejected(tmp_path):
+    from ptb_desktop.recording.devices import Playback, devices
+
+    class Stop(RuntimeError):
+        pass
+
+    class Stream:
+        def start(self):
+            pass
+
+        def abort(self):
+            pass
+
+        def close(self):
+            pass
+
+    class Backend:
+        CallbackStop = Stop
+        CallbackAbort = RuntimeError
+        opened_rate = None
+
+        def query_hostapis(self):
+            return [{'name': 'Windows WASAPI'}]
+
+        def query_devices(self):
+            return [{'name': 'Realtek', 'hostapi': 0, 'max_input_channels': 0, 'max_output_channels': 2, 'default_samplerate': 48000}]
+
+        def check_input_settings(self, **kwargs):
+            pass
+
+        def check_output_settings(self, **kwargs):
+            if int(kwargs['samplerate']) != 48000:
+                raise RuntimeError('Invalid sample rate [PaErrorCode -9997]')
+
+        def OutputStream(self, **kwargs):
+            self.opened_rate = int(kwargs['samplerate'])
+            return Stream()
+
+    p = Project(tmp_path / 'p', True)
+    try:
+        span = save_pcm(p.root, 'takes/a/raw/0.f32', signal(8820))
+        backend = Backend()
+        cfg = {**config(), 'sample_rate': 44100}
+        player = Playback(p.root, [span], cfg, devices(backend)[0]['id'], 0, 1, backend, auto_gain=False)
+        assert backend.opened_rate == 48000
+        assert player.out_rate == 48000
+        player.worker.join(2)
+        consumed = 0
+        out = np.zeros((1024, 1), np.float32)
+        while True:
+            try:
+                player._callback(out, 1024, None, '')
+                consumed += 1024
+            except Stop:
+                consumed += int(np.count_nonzero(out) or 0)
+                break
+        player.worker.join(2)
+        assert 9590 <= player._out_position <= 9610
+        assert 8810 <= player.position <= 8830
+        player.stop()
+    finally:
+        p.close()
+
+
+def test_multiple_task_lists_persist_and_switch_safely(tmp_path):
+    p = Project(tmp_path / 'p', True)
+    service = RecordingService(backend=None)
+    service.project = p
+    try:
+        list1 = [{'id': 'T001', 'title': 'A', 'prompt': 'A', 'filename_stem': 'A_stem', 'group': '', 'note': '', 'enabled': True, 'skipped': False}]
+        list2 = [{'id': 'S001', 'title': 'B', 'prompt': 'B', 'filename_stem': 'B_stem', 'group': '', 'note': '', 'enabled': True, 'skipped': False}]
+        task_lists = [{'id': 'list-1', 'name': '主表', 'tasks': list1}, {'id': 'list-2', 'name': '增补', 'tasks': list2}]
+        view = service.dispatch({'op': 'tasks', 'tasks': list2, 'task_lists': task_lists, 'active_task_list': 'list-2'})
+        assert view['active_task_list'] == 'list-2'
+        assert len(view['task_lists']) == 2
+        assert view['tasks'] == list2
+        root = p.root
+        service.close()
+        reopened = Project(root, False)
+        assert reopened.data['active_task_list'] == 'list-2'
+        assert reopened.data['task_lists'][0]['name'] == '主表'
+        reopened.close()
+    finally:
+        service.close()
+
+
+def test_free_session_saves_only_last_completed_take_and_current_edit(tmp_path):
+    from tempfile import TemporaryDirectory
+    from m16_test_backend import Backend
+
+    with TemporaryDirectory(dir=tmp_path) as folder:
+        destination = Path(folder) / 'latest.wav'
+        service = RecordingService(backend=Backend())
+        assert service.dispatch({'op': 'free_session'})['free_session']
+        root = service.project.root
+        try:
+            # Feed deterministic samples through the production capture writer.
+            for count in (2048, 4096):
+                capture = Capture(root, config(), chunk_frames=512)
+                capture.start(open_stream=False)
+                capture.submit(signal(count))
+                service.capture = capture
+                result = service.dispatch({'op': 'stop'})
+                assert result['frames'] == count and not result['error']
+            first, last = result['project']['takes']
+            service.dispatch(dict(op='edit', id=last['id'], action='keep', start=11, end=2011))
+            service.dispatch(dict(op='select_take', id=first['id']))
+            assert not service.close()
+            grant = service.grant(destination, 'wave')
+            saved = service.dispatch(dict(op='save_free_wave', grant=grant['grant']))
+            assert saved['saved_free_version'] == saved['takes'][-1]['versions'][-1]['id']
+            audio, rate = sf.read(destination, dtype='float32', always_2d=True)
+            assert rate == 48000
+            np.testing.assert_array_equal(audio, signal(4096)[11:2011])
+            assert list(destination.parent.iterdir()) == [destination]
+        finally:
+            service.close()
+        assert not root.exists()

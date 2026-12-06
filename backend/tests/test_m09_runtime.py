@@ -22,7 +22,8 @@ def test_probe_registers_only_success_and_changed_python_requires_recheck(tmp_pa
     monkeypatch.setattr(runtime.subprocess,'run',lambda *a,**k:SimpleNamespace(returncode=0,stdout=json.dumps(result).encode()))
     assert runtime.check_and_register(python)['cuda']
     assert runtime.interpreter(tmp_path,'cuda')==(python,'cuda')
-    assert runtime.interpreter(tmp_path,'cpu')==(tmp_path/'env/python.exe','cpu')
+    # Explicit CPU changes the device while retaining the shared interpreter.
+    assert runtime.interpreter(tmp_path,'cpu')==(python,'cpu')
     python.write_bytes(b'changed')
     assert not runtime.status()['gpu_ready']
     with pytest.raises(ValueError):runtime.interpreter(tmp_path,'cuda')

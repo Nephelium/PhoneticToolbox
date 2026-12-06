@@ -1,6 +1,6 @@
 {
   "name": "phonetic-toolbox-frontend",
-  "version": "3.1.3",
+  "version": "3.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,6 +10,9 @@
     "test": "node --test tests/*.test.ts",
     "ui-data": "node scripts/generate-ui-data.mjs",
     "ui-data:check": "node scripts/generate-ui-data.mjs --check",
+    "ipa:sync": "node scripts/sync-ipa-references.mjs",
+    "prebuild": "npm run ipa:sync",
+    "prebuild:workbench": "npm run ipa:sync",
     "build": "vite build",
     "build:workbench": "vite build --emptyOutDir false",
     "dev": "vite --host 127.0.0.1",
@@ -20,6 +23,7 @@
   "dependencies": {
     "katex": "0.19.0",
     "markdown-it": "15.0.2",
+    "mediabunny": "1.66.0",
     "ol": "10.11.0",
     "vue": "3.5.42",
     "vue-i18n": "11.4.16"

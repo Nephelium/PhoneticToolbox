@@ -31,3 +31,35 @@ test('M15-R1 a late answer commit cannot start another trial after end',async()=
 });
 
 test('formal experiment volume scales all stimuli independently of the global audition switch',async()=>{for(const auto of [true,false])for(const volume of [0,.25,1]){automaticAudioGain.value=auto;const {r,gains}=fixture();r.session.project.config.playbackVolume=volume;await responding(r);assert.equal(gains.length,1);assert.equal(gains[0].gain.value,volume);await r.dispose();}automaticAudioGain.value=true;});
+
+test('M15 runner schedules multi-pass within-trial playback for X and whole-group AXB before opening response',async()=>{
+ const p=defaults();p.paradigm='AXB';p.config.useBeep=false;p.config.isi=10;p.config.repeatPlayGapMs=20;p.config.interTrialInterval=0;p.config.advanceMode='manual';p.config.defaultPlayCount=2;p.questionnaire=[];
+ p.assets=[
+  {id:'a',hash:'a'.repeat(64),name:'a.wav',path:'a.wav',group:'A',kind:'audio',size:44,mime:'audio/wav',originalSampleRate:48000} as Asset,
+  {id:'b',hash:'b'.repeat(64),name:'b.wav',path:'b.wav',group:'B',kind:'audio',size:44,mime:'audio/wav',originalSampleRate:48000} as Asset,
+  {id:'x',hash:'c'.repeat(64),name:'x.wav',path:'x.wav',group:'X',kind:'audio',size:44,mime:'audio/wav',originalSampleRate:48000} as Asset,
+ ];
+ p.trials=generate(p);
+ p.trials.push({...structuredClone(p.trials[0]),id:'second',playCount:1});
+ const s=newSession(p,{});
+ let starts=0;
+ const context={createGain(){return {gain:{value:1},connect(){},disconnect(){}};},state:'running',get currentTime(){return performance.now()/1000;},createBufferSource(){return {buffer:null,connect(){},start(){starts++;},stop(){},disconnect(){},onended:null};},getOutputTimestamp(){return {contextTime:0,performanceTime:0};}};
+ const bank={context,async trial(){return [{role:'A',media:{asset:p.assets[0],buffer:{duration:.002}}},{role:'X',media:{asset:p.assets[2],buffer:{duration:.002}}},{role:'B',media:{asset:p.assets[1],buffer:{duration:.002}}}];}} as unknown as MediaBank;
+ const store={async commit(session:Session){session.revision++;}} as unknown as LocalStore;
+ const r=new Runner(s,bank,store,()=>{});
+ await responding(r);
+ assert.equal(starts,6);
+ assert.equal(r.session.attempts[0].playCount,2);
+ assert.deepEqual(r.session.attempts[0].timing?.planned.map(x=>`${x.pass}:${x.role}`),['1:A','1:X','1:B','2:A','2:X','2:B']);
+ const planned=r.session.attempts[0].timing!.planned;
+ assert(planned[3].startAudioSeconds-planned[2].endAudioSeconds>=0.019);
+ r.keydown(event('f'));
+ r.keyup(event('f'));
+ for(let i=0;i<100&&r.phase!=='interstitial';i++)await pause(2);
+ starts=0;
+ r.continue();
+ for(let i=0;i<100&&r.phase!=='responding';i++)await pause(2);
+ assert.equal(starts,3);
+ assert.equal(r.session.attempts[1].playCount,1);
+ await r.dispose();
+});

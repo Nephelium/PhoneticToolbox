@@ -1,5 +1,6 @@
 import type { ParameterTable, ResearchFile } from '../../platform/research.ts';
 import {tr} from '../../i18n/index.ts';
+import {stripMediaExtension} from '../../platform/media-formats.ts';
 
 export interface PlotGroup { id:number; title:string; parameters:string[] }
 /** Project default captions without changing saved or user-authored titles. */
@@ -17,7 +18,7 @@ export function formatPlotTick(value:number,step:number):string{
 }
 export function deleteGroup(groups:PlotGroup[],id:number):PlotGroup[]{return groups.filter(g=>g.id!==id);}
 export function matchingTable(audio:ResearchFile,files:ResearchFile[]):ResearchFile|undefined {
-  const stem=audio.name.replace(/\.wav$/i,'').toLowerCase();
+  const stem=stripMediaExtension(audio.name).toLowerCase();
   for(const suffix of ['.ptb.sqlite','.ptb.sqlite3','.xlsx']) {
     const found=files.filter(f=>f.kind==='parameter'&&f.name.toLowerCase()===stem+suffix);
     if(found.length===1)return found[0];

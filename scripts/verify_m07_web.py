@@ -25,7 +25,7 @@ def main():
    except OSError:
     if time.monotonic()>end:raise RuntimeError('owned server timeout')
     time.sleep(.1)
-  worker=subprocess.Popen([sys.executable,'-m','ptb_worker.cli'],stdout=subprocess.PIPE,**kw);worker.stdin.write(json.dumps(opts|dict(kind='postgres',reaper_binary=str(ROOT/'phonetic_toolbox/core/acoustic/reaper.exe')))+'\n');worker.stdin.flush();assert json.loads(worker.stdout.readline())=={'ready':True}
+  worker=subprocess.Popen([sys.executable,'-m','ptb_worker.cli'],stdout=subprocess.PIPE,**kw);worker.stdin.write(json.dumps(opts|dict(kind='postgres',reaper_binary=str(ROOT/'resources/research/reaper.exe')))+'\n');worker.stdin.flush();assert json.loads(worker.stdout.readline())=={'ready':True}
   runtime=Path.home()/'.cache/codex-runtimes/codex-primary-runtime/dependencies/node'
   config=dict(origin=origin,people=people,playwright=str(runtime/'node_modules/playwright'),output=str(out),uploads=[str(ROOT/f'output/validation/m07/baseline/round1/input{i}.wav') for i in (0,1)])
   result=subprocess.run([str(runtime/'bin/node.exe'),str(ROOT/'tests/e2e/m07-web.cjs')],input=json.dumps(config)+'\n',capture_output=True,text=True,encoding='utf8',creationflags=subprocess.CREATE_NO_WINDOW,timeout=240)

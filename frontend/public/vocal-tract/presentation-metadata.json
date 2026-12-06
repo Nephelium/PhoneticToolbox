@@ -41,30 +41,127 @@
   "sample_rate": 48000,
   "num_tube_sections": 50,
   "source_presets": {
-    "voiced": {
-      "mode": "voiced",
+    "stop": {
+      "mode": "stop",
       "pressure_pa": 800.0,
-      "opening_mm": 0.2,
-      "posterior_gap_mm2": 3.0,
+      "opening_mm": -0.0975,
+      "opening_top_mm": -0.10099999999999999,
+      "posterior_gap_mm2": -0.1,
+      "vibration": -0.204,
+      "phase_lag_rad": 1.222044,
+      "pulse_shape": 0.5,
+      "audition_gain_db": 0.0
+    },
+    "modal": {
+      "mode": "modal",
+      "pressure_pa": 800.0,
+      "opening_mm": 0.403,
+      "opening_top_mm": 0.39949999999999997,
+      "posterior_gap_mm2": 2.0,
       "vibration": 1.0,
+      "phase_lag_rad": 1.222044,
+      "pulse_shape": 0.5,
       "audition_gain_db": 0.0
     },
-    "voiceless": {
-      "mode": "voiceless",
+    "h": {
+      "mode": "h",
       "pressure_pa": 800.0,
-      "opening_mm": 1.2,
-      "posterior_gap_mm2": 6.0,
-      "vibration": 0.0,
+      "opening_mm": 0.4485,
+      "opening_top_mm": 0.45199999999999996,
+      "posterior_gap_mm2": 10.0,
+      "vibration": 0.002,
+      "phase_lag_rad": 1.222044,
+      "pulse_shape": 0.5,
       "audition_gain_db": 0.0
     },
-    "whisper": {
-      "mode": "whisper",
+    "voiced-fricative": {
+      "mode": "voiced-fricative",
       "pressure_pa": 800.0,
-      "opening_mm": 0.05,
-      "posterior_gap_mm2": 4.0,
+      "opening_mm": 0.998,
+      "opening_top_mm": 1.0015,
+      "posterior_gap_mm2": 10.0,
+      "vibration": 1.0,
+      "phase_lag_rad": 1.222044,
+      "pulse_shape": 0.5,
+      "audition_gain_db": 0.0
+    },
+    "voiced-plosive": {
+      "mode": "voiced-plosive",
+      "pressure_pa": 800.0,
+      "opening_mm": 1.0015,
+      "opening_top_mm": 0.998,
+      "posterior_gap_mm2": 8.0,
+      "vibration": 1.0,
+      "phase_lag_rad": 1.222044,
+      "pulse_shape": 0.5,
+      "audition_gain_db": 0.0
+    },
+    "voiceless-fricative": {
+      "mode": "voiceless-fricative",
+      "pressure_pa": 800.0,
+      "opening_mm": 1.4985000000000002,
+      "opening_top_mm": 1.502,
+      "posterior_gap_mm2": 0.0,
       "vibration": 0.0,
-      "audition_gain_db": 24.0
+      "phase_lag_rad": 1.222044,
+      "pulse_shape": 0.5,
+      "audition_gain_db": 0.0
+    },
+    "voiceless-plosive": {
+      "mode": "voiceless-plosive",
+      "pressure_pa": 800.0,
+      "opening_mm": 2.496,
+      "opening_top_mm": 2.4995000000000003,
+      "posterior_gap_mm2": 0.0,
+      "vibration": -1.0,
+      "phase_lag_rad": 1.222044,
+      "pulse_shape": 0.5,
+      "audition_gain_db": 0.0
+    },
+    "pressed": {
+      "mode": "pressed",
+      "pressure_pa": 800.0,
+      "opening_mm": 0.09849999999999999,
+      "opening_top_mm": 0.09849999999999999,
+      "posterior_gap_mm2": 1.0,
+      "vibration": 1.0,
+      "phase_lag_rad": 1.222044,
+      "pulse_shape": 0.5,
+      "audition_gain_db": 0.0
+    },
+    "breathy": {
+      "mode": "breathy",
+      "pressure_pa": 800.0,
+      "opening_mm": 0.697,
+      "opening_top_mm": 0.7040000000000001,
+      "posterior_gap_mm2": 2.0,
+      "vibration": 1.0,
+      "phase_lag_rad": 1.222044,
+      "pulse_shape": 0.246,
+      "audition_gain_db": 0.0
     }
+  },
+  "default_source_mode": "modal",
+  "source_controls": [
+    "pressure_pa",
+    "opening_mm",
+    "posterior_gap_mm2",
+    "vibration",
+    "audition_gain_db"
+  ],
+  "source_value_modes": [
+    "transition",
+    "custom"
+  ],
+  "legacy_source_modes": {
+    "voiced": "modal",
+    "voiceless": "voiceless-fricative",
+    "whisper": "h"
+  },
+  "legacy_voiced_values": {
+    "opening_mm": 0.2,
+    "posterior_gap_mm2": 3.0,
+    "vibration": 1.0
   },
   "source_limits": {
     "pressure_pa": [
@@ -72,20 +169,24 @@
       1600.0
     ],
     "opening_mm": [
-      0.0,
+      -0.5,
       3.0
     ],
     "posterior_gap_mm2": [
-      0.0,
+      -25.0,
       25.0
     ],
     "vibration": [
-      0.0,
+      -1.0,
       1.0
     ],
     "audition_gain_db": [
       0.0,
       24.0
+    ],
+    "opening_top_mm": [
+      -0.5,
+      3.0
     ]
   },
   "parameters": [
@@ -501,12 +602,7 @@
         -0.6
       ],
       "source": {
-        "mode": "voiced",
-        "pressure_pa": 800.0,
-        "opening_mm": 0.2,
-        "posterior_gap_mm2": 3.0,
-        "vibration": 1.0,
-        "audition_gain_db": 0.0
+        "mode": "modal"
       },
       "native_shape": "tt-alveolar-lateral(a)",
       "label": "/l/",
@@ -535,12 +631,7 @@
         0.32
       ],
       "source": {
-        "mode": "voiceless",
-        "pressure_pa": 800.0,
-        "opening_mm": 1.2,
-        "posterior_gap_mm2": 6.0,
-        "vibration": 0.0,
-        "audition_gain_db": 0.0
+        "mode": "voiceless-fricative"
       },
       "native_shape": "tt-alveolar-fricative(a)",
       "label": "/s/",
@@ -569,12 +660,7 @@
         0.0
       ],
       "source": {
-        "mode": "voiced",
-        "pressure_pa": 800.0,
-        "opening_mm": 0.2,
-        "posterior_gap_mm2": 3.0,
-        "vibration": 1.0,
-        "audition_gain_db": 0.0
+        "mode": "modal"
       },
       "native_shape": "tt-alveolar-closure(a)",
       "label": "/n/",
@@ -603,12 +689,7 @@
         0.0
       ],
       "source": {
-        "mode": "voiceless",
-        "pressure_pa": 800.0,
-        "opening_mm": 1.2,
-        "posterior_gap_mm2": 6.0,
-        "vibration": 0.0,
-        "audition_gain_db": 0.0
+        "mode": "voiceless-plosive"
       },
       "native_shape": "tt-alveolar-closure(a)",
       "label": "/t/",

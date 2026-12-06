@@ -1,6 +1,5 @@
 """P05 PostgreSQL adapter. Construction never creates or migrates a database."""
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from typing import Protocol
 from uuid import uuid4

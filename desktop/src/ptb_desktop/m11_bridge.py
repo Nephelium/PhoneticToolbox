@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 from uuid import uuid4,UUID
 from .file_provider import FileAccessError,checked_path
+from .media_bridge import run_media_worker
+from .media_formats import is_media_file,is_wav_file,media_stem
 from .task_requests import M11_INPUT_LIMITS
 from .native_i18n import native_error
 
@@ -73,13 +75,25 @@ class M11Bridge:
             if len(raw)>M11_INPUT_LIMITS['dictionary']:raise FileAccessError('词典超出输入预算。')
             return service.import_input(raw,path.name,'dictionary')
         if op=='m11_import':
-            role=body.get('role');name=body.get('name')
+            role=body.get('role')
+            name=body.get('name')
             if role not in ('audio','transcript','dictionary'):raise FileAccessError('输入类型不正确。')
             encoded=body.get('base64','')
             limit=M11_INPUT_LIMITS[role]
             if not isinstance(encoded,str) or len(encoded)>((limit+2)//3)*4:raise FileAccessError('文件超出输入预算。')
             raw=base64.b64decode(encoded,validate=True)
             if len(raw)>limit:raise FileAccessError('文件超出输入预算。')
+            if role=='audio' and isinstance(name,str) and is_media_file(name) and not is_wav_file(name):
+                import tempfile
+                with tempfile.TemporaryDirectory(prefix='ptb-m11-media-') as tmp:
+                    ext=Path(name).suffix.lower() or '.bin'
+                    src=Path(tmp)/('source'+(ext if len(ext)<=12 else '.bin'))
+                    dst=Path(tmp)/'converted.wav'
+                    src.write_bytes(raw)
+                    run_media_worker({'operation':'to_wav','source':str(src),'target':str(dst),'preserve_bounds':True})
+                    raw=dst.read_bytes()
+                    if len(raw)>limit:raise FileAccessError('文件超出输入预算。')
+                    name=media_stem(name)+'.wav'
             return service.import_input(raw,name,role)
         if op=='m11_corpus':
             root=self.path(body['id'],'corpus')
@@ -88,7 +102,7 @@ class M11Bridge:
             entries=list(root.rglob('*'))
             if len(entries)>10000:raise FileAccessError('目录条目超过 10,000，请选择具体语料目录。')
             planned=[];total=0
-            for audio in sorted(p for p in entries if p.is_file() and p.suffix.lower()=='.wav'):
+            for audio in sorted(p for p in entries if p.is_file() and is_media_file(p.name)):
                 checked_path(audio)
                 candidates=[p for p in audio.parent.iterdir() if p.is_file() and p.stem==audio.stem and p.suffix.lower() in ('.lab','.txt','.textgrid') and (source=='auto' or p.suffix.lower()==source.lower())]
                 if len(candidates)!=1:
@@ -97,15 +111,29 @@ class M11Bridge:
                 text=candidates[0];checked_path(text)
                 if audio.stat().st_size>64_000_000 or not 0<text.stat().st_size<=2_000_000:raise FileAccessError('文件超过预算或转写为空。')
                 total+=audio.stat().st_size+text.stat().st_size
-                name=audio.relative_to(root).as_posix()
-                if len(name.encode('utf8'))>110:raise FileAccessError('相对路径超过当前中文编码预算，请选择更具体的语料目录。')
-                planned.append((audio,text,name))
+                rel=audio.relative_to(root).as_posix()
+                if not is_wav_file(audio.name):
+                    rel=str(Path(rel).with_suffix('.wav')).replace('\\','/')
+                if len(rel.encode('utf8'))>110:raise FileAccessError('相对路径超过当前中文编码预算，请选择更具体的语料目录。')
+                planned.append((audio,text,rel))
                 if len(planned)>100 or total>64_000_000:raise FileAccessError('单任务最多 100 份音频且总输入最多 64 MB。')
-            if not planned:raise FileAccessError('目录中没有 WAV。')
-            return [dict(name=name,audio=service.import_input(audio.read_bytes(),audio.name,'audio'),
-                         transcript=service.import_input(text.read_bytes(),text.name,'transcript'),
-                         transcript_format='.TextGrid' if text.suffix.lower()=='.textgrid' else text.suffix.lower())
-                    for audio,text,name in planned]
+            if not planned:raise FileAccessError('目录中没有可识别的音视频文件。')
+            imported=[]
+            for audio,text,name in planned:
+                if is_wav_file(audio.name):
+                    audio_bytes=audio.read_bytes()
+                    audio_name=audio.name
+                else:
+                    import tempfile
+                    with tempfile.TemporaryDirectory(prefix='ptb-m11-corpus-') as tmp:
+                        dst=Path(tmp)/'converted.wav'
+                        run_media_worker({'operation':'to_wav','source':str(audio),'target':str(dst),'preserve_bounds':True})
+                        audio_bytes=dst.read_bytes()
+                        audio_name=media_stem(audio.name)+'.wav'
+                imported.append(dict(name=name,audio=service.import_input(audio_bytes,audio_name,'audio'),
+                    transcript=service.import_input(text.read_bytes(),text.name,'transcript'),
+                    transcript_format='.TextGrid' if text.suffix.lower()=='.textgrid' else text.suffix.lower()))
+            return imported
         if op=='m11_log':
             job=service.get('/api/v1/jobs/'+str(UUID(body['id'])))
             if job['operation']!='mfa_alignment':raise FileAccessError('任务类型不正确。')

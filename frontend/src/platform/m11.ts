@@ -5,6 +5,9 @@ import type {M11Port,CorpusItem,Catalog,Grant} from '../modules/mfa/port.ts';
 import type {JobView} from './research.ts';
 import {sha256} from './research.ts';
 import {pairFiles} from '../modules/mfa/state.ts';
+import {ensureWavFile} from './media-import.ts';
+import {desktopFiles} from './desktop.ts';
+import {stripMediaExtension} from './media-formats.ts';
 
 const messages:Record<string,string>=localized(()=>({
  m11_download_not_uploaded:tr('platform.the_server_does_not_yet_provide_this_component_version'),
@@ -51,7 +54,7 @@ interface Transport {
 }
 export function m11Port(t:Transport):M11Port {
  return {local:t.local,log:t.log,catalog:t.catalog,history:t.history,job:t.job,cancel:t.cancel,events:t.events,
-  async import(files,signal,source){const pairs=pairFiles(files,source),items:CorpusItem[]=[];for(const p of pairs){if(signal.aborted)throw Error('cancelled');const audio=await t.upload(p.audio,'audio',signal),transcript=await t.upload(p.transcript,'transcript',signal);items.push({name:p.name,audio,transcript,transcript_format:/\.textgrid$/i.test(p.transcript.name)?'.TextGrid':/\.txt$/i.test(p.transcript.name)?'.txt':'.lab'});}return items;},
+  async import(files,signal,source){const pairs=pairFiles(files,source),items:CorpusItem[]=[];for(const p of pairs){if(signal.aborted)throw Error('cancelled');const wavAudio=await ensureWavFile(p.audio,desktopFiles?.media,true);const audio=await t.upload(wavAudio,'audio',signal),transcript=await t.upload(p.transcript,'transcript',signal);items.push({name:`${stripMediaExtension(p.name)}.wav`,audio,transcript,transcript_format:/\.textgrid$/i.test(p.transcript.name)?'.TextGrid':/\.txt$/i.test(p.transcript.name)?'.txt':'.lab'});}return items;},
   dictionary:(file,signal)=>t.upload(file,'dictionary',signal),dictionaryFromGrant:t.dictionaryFromGrant,
   create:body=>t.create({...body,project_id:t.project,idempotency_key:crypto.randomUUID(),schema_version:'m11/1'}),
   async download(job,id){const m=job.result_manifest;if(!m||!('files'in m))throw uiError(uiMessage('platform.results_are_unavailable'));const f=m.files.find(f=>f.id===id);if(!f)throw uiError(uiMessage('platform.results_are_unavailable'));const raw=await t.read(job.id,id,f.sha256);if(raw.byteLength!==f.size_bytes||await sha256(raw)!==f.sha256)throw uiError(uiMessage('platform.result_integrity_verification_failed'));const url=URL.createObjectURL(new Blob([raw]));const a=document.createElement('a');a.href=url;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);},

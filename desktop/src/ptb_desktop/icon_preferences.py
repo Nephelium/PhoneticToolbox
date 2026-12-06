@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from PyQt6.QtCore import QBuffer, QIODevice, QSaveFile
-from PyQt6.QtGui import QIcon, QImage, QImageReader, QPixmap
+from PyQt6.QtGui import QIcon, QImageReader, QPixmap
 from PyQt6.QtWidgets import QApplication
 from .app_icon import builtin_catalog, builtin_image, icon_images, macos_icon_images, MACOS_BUILTIN_PERCENT
 

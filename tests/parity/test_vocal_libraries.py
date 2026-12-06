@@ -170,3 +170,34 @@ def test_delete_snapshot_failure_keeps_disk_and_legacy_duplicate_names_can_be_re
     monkeypatch.setattr(profile,'_write_library',write);profile.save_library(engine,next_value)
     assert [p['id'] for p in profile.load_presets(engine)]==['own-a','old-a']
     assert profile.load_favorites()==['a']
+
+@pytest.mark.parametrize('speaker', ['JD2','JD2-2D','W02','W02-2D'])
+def test_factory_library_round_trip_preserves_deletions(tmp_path, engine, speaker):
+    r = Runtime(engine, ProfileStore(tmp_path), BrowserAudio(engine))
+    if speaker != 'JD2':
+        r.invoke('speaker/select', {'speaker':speaker})
+    folder = ROOT/'frontend/public/vocal-tract/factory'/speaker
+    packs = {kind:json.loads((folder/f'{kind}.json').read_bytes()) for kind in ('ipa','pinyin')}
+    custom = pose(engine, f0=219)
+    r.invoke('presets/save', {'presets':[custom]})
+    seeded = r.invoke('library/edit', {'action':'seed-defaults','packs':packs})
+    ipa = seeded['sets'][0]
+    assert seeded['factory_seeded'] and len(ipa['presets']) == len(packs['ipa']['presets'])
+    assert next(p for p in ipa['presets'] if p['name']=='a')['f0']==219
+    assert 'own-a' in ipa['favorites']
+    assert set(ipa['favorites']) <= {p['id'] for p in ipa['presets']}
+    assert len(seeded['sets'][1]['presets'])==100
+    r.invoke('presets/save', {'presets':[p for p in ipa['presets'] if p['name']!='a']})
+    r.invoke('library/edit', {'action':'select','id':seeded['sets'][1]['id']})
+    remaining = r.invoke('library/edit', {'action':'delete','id':seeded['sets'][1]['id']})
+    assert remaining==r.invoke('library/edit', {'action':'seed-defaults','packs':packs})
+    store = ProfileStore(tmp_path)
+    store.set_speaker(speaker)
+    assert remaining==store.load_library(engine) and len(remaining['sets'])==1
+    assert all(p['name']!='a' for p in remaining['sets'][0]['presets'])
+    empty = r.invoke('library/edit', {'action':'delete','id':remaining['active']})
+    assert len(empty['sets'])==1 and empty['sets'][0]['presets']==empty['sets'][0]['favorites']==[]
+    restored = r.invoke('library/import', {'document':packs['ipa'],'target':'current'})
+    assert restored['added']==len(packs['ipa']['presets']) and store.load_library(engine)==restored['library']
+    restored = r.invoke('library/import', {'document':packs['pinyin'],'target':'new','factory_kind':'pinyin'})
+    assert restored['library']['active']=='jlw-pinyin-refit' and restored['added']==100

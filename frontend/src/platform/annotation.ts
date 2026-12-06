@@ -2,6 +2,7 @@ import {uiMessage,uiError,localized} from '../modules/module-localization.ts';
 import {tr} from '../i18n/index.ts';
 import type {ResearchFiles,ResearchFile} from './research.ts';
 import {sha256,audioPreview} from './research.ts';
+import {stripMediaExtension} from './media-formats.ts';
 import {decodeWav} from './decode.ts';
 import {decodeText,parseGrid} from '../modules/annotation/format.ts';
 export interface AnnotationTarget {id:string;name:string;sha256:string|null}
@@ -51,7 +52,7 @@ export function portableAnnotation(files:ResearchFiles,upload?:(name:string,buff
     async lip(file){if(file.kind==='lip_pickle')throw uiError(uiMessage('platform.the_web_version_does_not_read_pkl_convert_it'));const read=await files.read(file);const wire=JSON.parse(decodeText(read.buffer));lipTrack(wire);return {wire,sha256:read.sha256};},
     async target(file,role,suffix='_自动保存'){
       if(suffix.length>60||/[\x00-\x1f/\\:*?"<>|]/.test(suffix)||/[. ]$/.test(suffix))throw uiError(uiMessage('platform.invalid_file_extension'));
-      const name=role==='textgrid'?file.name.replace(/\.wav$/i,'')+suffix+'.TextGrid':file.name;
+      const name=role==='textgrid'?stripMediaExtension(file.name)+suffix+'.TextGrid':file.name;
       const existing=(await files.list()).find(f=>f.name===name);
       const target={id:crypto.randomUUID(),name,sha256:existing?.sha256??null};
       prepared.set(target.id,{target,role,file,key:crypto.randomUUID()});return target;

@@ -45,7 +45,7 @@ def main():
     QFileDialog.getExistingDirectory=lambda *a,**k:str(choice['folder'])
     QFileDialog.getSaveFileName=lambda *a,**k:(str(out/Path(a[2]).name),'')
     register_scheme();app=QApplication(['PTB-owned-manual-authoring'])
-    w=Workbench(ROOT/'frontend/dist',test=True,jobs_path=db,local_files_root=cache,vocal_profile=out/'vocal',reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe')
+    w=Workbench(ROOT/'frontend/dist',test=True,jobs_path=db,local_files_root=cache,vocal_profile=out/'vocal',reaper_binary=ROOT/'resources/research/reaper.exe')
     w.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen);w.showMaximized()
     report={'success':False,'scope':'Windows actual Qt; maximized owned hidden window; physical compositor/DPI not claimed',
             'checks':[],'captures':[],'prepared':[],'terminations':[],'out':str(out)}

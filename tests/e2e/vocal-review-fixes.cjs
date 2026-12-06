@@ -1,3 +1,4 @@
+const {importIpaFixture}=require('./vocal-ipa-fixture.cjs');
 // Current app, real Chrome/Wasm, synthetic account and an isolated browser profile.
 const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
@@ -20,11 +21,11 @@ const [origin,out,scratch]=process.argv.slice(2);
    if((await call('meta')).speaker!==speaker){await frame.locator('#speakerSelect').selectOption(speaker);await frame.waitForURL(new RegExp('speaker='+speaker));await settled();}
    const meta=await call('meta');
    await frame.locator('#presets [data-preset="t"]').click();await settled();
-   await frame.locator('#tab-sound').click();await frame.locator('#sourceMode').selectOption('voiceless');await settled();
-   assert.equal(await frame.locator('#sourceMode').inputValue(),'voiceless');
+   await frame.locator('#tab-sound').click();await frame.locator('#sourceMode').selectOption('voiceless-fricative');await settled();
+   assert.equal(await frame.locator('#sourceMode').inputValue(),'voiceless-fricative');
    await frame.locator('#tab-organs').click();
    await frame.locator('#presets [data-preset="a"]').click();await settled();
-   assert.equal(await frame.locator('#sourceMode').inputValue(),'voiced');
+   assert.equal(await frame.locator('#sourceMode').inputValue(),'modal');
    assert.equal(Number(await frame.locator('#f0Range').inputValue()),speaker==='W02'?200:120);
    check(speaker+' actual preset buttons restore voiced vowel and model F0');
    const pose={params:meta.presets.a,lip_width:1,f0:meta.default_f0,duration:.3,frame_id:'qa'},perturbation={jitter:0,shimmer:0,seed:23};
@@ -46,7 +47,7 @@ const [origin,out,scratch]=process.argv.slice(2);
   }
   const probe=await page.evaluate(()=>new Promise((resolve,reject)=>{const worker=new Worker('./wasm-qa/vocal-wasm-probe.worker.js');const timer=setTimeout(()=>{worker.terminate();reject(Error('review ABI probe timed out'));},120000);worker.onmessage=e=>{clearTimeout(timer);worker.terminate();e.data.error?reject(Error(e.data.error)):resolve(e.data);};worker.onerror=e=>{clearTimeout(timer);worker.terminate();reject(Error(e.message));};worker.postMessage({recipe:'vocal_review_cases.py'});}));
   evidence.nativeState=JSON.parse(probe.result);assert(evidence.nativeState.every(p=>p.root_restored&&p.compensation_matches&&p.cancel_restored&&p.exception_restored&&p.keep_vowel_all_exits_restored&&p.stop_pose_adopted));check('isolated real Wasm ABI restores preprocessing modes on all exits and adopts stopped poses');
-  const current=await call('meta'),motionFrames=[{params:current.presets.i,f0:220,lip_width:1.2,duration:1,manual_root:true,source:current.source_presets.voiced},{params:current.presets.u,f0:280,lip_width:1,duration:1,manual_root:true,source:current.source_presets.voiced}];
+  const current=await call('meta'),motionFrames=[{params:current.presets.i,f0:220,lip_width:1.2,duration:1,manual_root:true,source:current.source_presets.modal},{params:current.presets.u,f0:280,lip_width:1,duration:1,manual_root:true,source:current.source_presets.modal}];
   const motion=await call('animation/prepare',{frames:motionFrames,keep_vowel:true});await call('animation/play',{id:motion.id});
   const stopDeadline=Date.now()+30000;while((await call('animation/frame',{id:motion.id})).time<=.25){assert(Date.now()<stopDeadline);await new Promise(r=>setTimeout(r,40));}
   const stopped=await call('animation/stop');assert(stopped.pose.f0>220&&stopped.pose.f0<280);assert.equal(stopped.pose.manual_root,true);
@@ -55,8 +56,8 @@ const [origin,out,scratch]=process.argv.slice(2);
   // picker, document validation, worker, rollback and subsequent retry stay real.
   await frame.locator('#tab-motion').click();await frame.locator('#captureFrame').click();await frame.waitForFunction(()=>document.querySelectorAll('.pose-card').length===1);
   await frame.locator('#tab-sound').click();await frame.locator('#jitterRange').evaluate(e=>{e.value='0';e.dispatchEvent(new Event('change',{bubbles:true}));});
-  let previous;for(let n=0;n<100;n++){previous=await call('keyframes/load');if(previous.perturbation?.jitter===0)break;await new Promise(r=>setTimeout(r,100));}assert.equal(previous.perturbation.jitter,0);
-  const incoming={...previous,frames:motionFrames.map((p,i)=>({...p,frame_id:'motion-'+i})),perturbation:{jitter:80,shimmer:70,seed:2}},doc=await call('document/create',incoming);
+  let previous;for(let n=0;n<100;n++){previous=await call('keyframes/load');if(previous.perturbation?.flutter===0)break;await new Promise(r=>setTimeout(r,100));}assert.equal(previous.perturbation.flutter,0);
+  const incoming={...previous,frames:motionFrames.map((p,i)=>({...p,frame_id:'motion-'+i})),perturbation:{flutter:80,jitter:0,shimmer:70,seed:2}},doc=await call('document/create',incoming);
   const durable=()=>page.evaluate(()=>new Promise((resolve,reject)=>{const open=indexedDB.open('ptb-research-files-v1');open.onerror=()=>reject(open.error);open.onsuccess=()=>{const db=open.result,r=db.transaction('values').objectStore('values').getAll();r.onsuccess=()=>{db.close();resolve(r.result.filter(v=>v.key.endsWith('vocal-profile-v1')));};};}));
   const before=await durable();await page.evaluate(()=>{const original=IDBObjectStore.prototype.put;window.qaFailProfile=true;IDBObjectStore.prototype.put=function(value,...args){if(window.qaFailProfile&&value.key?.endsWith('vocal-profile-v1')){window.qaFailProfile=false;this.transaction.abort();return {};}return original.call(this,value,...args);};});
   await frame.locator('#tab-motion').click();
@@ -100,7 +101,7 @@ const [origin,out,scratch]=process.argv.slice(2);
   check('real Chrome side-region buttons synchronize viewer section, profiles, slider and position label');
   await frame.locator('#savePreset').click();await frame.locator('#presetInputButton').click();await frame.locator('#presetInput').fill('b');await frame.locator('#presetInputSave').click();await frame.locator('#presetDialog').waitFor({state:'hidden'});
   await frame.locator('#tab-motion').click();await frame.locator('#clearFrames').click();
-  await frame.locator('.ipa-sequence').evaluate(e=>e.open=true);await frame.locator('#sequenceIpa').fill('ba');await frame.locator('#ipaTiming').selectOption('uniform');await frame.locator('#ipaDuration').fill('3');await frame.locator('#generateIpa').click();
+  assert.deepEqual(await importIpaFixture(page,frame,'ba',{duration:3}),[]);
   await frame.waitForFunction(()=>document.querySelectorAll('.pose-card').length===2);
   const longStop=await call('keyframes/load');assert.deepEqual(longStop.frames.map(f=>f.duration),[3,3]);assert.deepEqual(longStop.frames[0].stop_timing,{closure:2.992,release:.008,aspiration:0,vot:-.03});
   const longClip=await call('animation/prepare',longStop);assert.equal(longClip.duration,6);assert.equal((await call('animation/audio',{id:longClip.id})).samples,288000);

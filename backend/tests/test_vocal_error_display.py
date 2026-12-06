@@ -8,20 +8,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from ptb_api.vocal import create_vocal_router
 from ptb_worker.vocal_sessions import VocalSessions,VocalError
-from ptb_worker.vocal_video import VideoSession
 from ptb_worker.vocal_web import validate_web_operation,WEB_VIDEO_SECONDS
 from phonetic_core.vocal_tract.trajectory import MAX_SEQUENCE_SECONDS
-
-
-def test_dynamic_video_rejections_preserve_exact_limits_and_raw_errors(tmp_path):
-    with pytest.raises(ValueError) as caught:VideoSession(tmp_path/'unused.mp4',{'width':640,'height':480,'fps':30,'duration':MAX_SEQUENCE_SECONDS+1})
-    assert str(caught.value)==f'视频时长应为 0.05–{MAX_SEQUENCE_SECONDS:g} 秒'
-    assert caught.value.display=={'key':'native.errors.vocalWeb.videoDurationRange','values':{'maximum':f'{MAX_SEQUENCE_SECONDS:g}'}}
-    runtime=SimpleNamespace(live=SimpleNamespace(active=False))
-    with pytest.raises(ValueError) as caught:validate_web_operation(runtime,'video/begin',{'duration':WEB_VIDEO_SECONDS+1})
-    assert str(caught.value)==f'单次视频导出最多 {WEB_VIDEO_SECONDS:g} 秒，请缩短序列。'
-    assert caught.value.display=={'key':'native.errors.vocalWeb.videoLimit','values':{'duration':f'{WEB_VIDEO_SECONDS:g}'}}
-    assert list(tmp_path.iterdir())==[]
 
 
 def test_real_worker_and_http_keep_detail_and_optional_display_without_rendering_video():

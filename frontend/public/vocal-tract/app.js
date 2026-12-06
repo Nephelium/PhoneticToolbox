@@ -1,15 +1,15 @@
 import {msg,tr,join,bindText,appendText,bindAttribute,textNode,setHTML,onLocaleChange,parameterLabel,uiError,receiveError} from './i18n.mjs';
 import {canvasFont} from './fonts.js';
+import {setupVowelSpace} from './vowel-space.mjs';
 import {sectionView} from './section-view.mjs';
 import {areaReadout} from './area-view.mjs';
 import {tint} from './theme.js';
 import {request,response,ipaChart} from './platform.js';
-import {VocalTractViewer} from './viewer.js';
 import {setupMonitor} from './monitor.js';
 import {nearestSection} from './geometry.mjs';
-import {setupPresets,builtinPose} from './presets.js';
-import {setupKeyframes} from './keyframes.js';
-import {moveControl,PoseHistory,ORGAN_PARAMS} from './controls.mjs';
+import {getFactoryCatalog} from './factory-catalog.mjs';
+import {setupPresets,builtinPose,builtinCatalog,applyBuiltinDefaults,resolveSource,sourceKind,sourceAdjusted,shapeLabel} from './presets.js';
+import {moveControl,editJaw,PoseHistory,ORGAN_PARAMS} from './controls.mjs';
 
 const $=id=>document.getElementById(id);
 const accountSettingsKey=new URLSearchParams(location.search).get('settings');
@@ -22,15 +22,16 @@ const preferencesReady=preferenceKey?new Promise((resolve,reject)=>{
 }):Promise.resolve();
 const modelSettingKeys=['f0','source','keepVowel','pose','perturbation'];
 function retainSettings(values){if(!preferenceKey)return;const speaker=meta?.speaker||'JD2',models={...(retainedSettings.models||{})};models[speaker]={...(models[speaker]||{}),...Object.fromEntries(modelSettingKeys.filter(k=>k in retainedSettings).map(k=>[k,retainedSettings[k]])),...Object.fromEntries(modelSettingKeys.filter(k=>k in values).map(k=>[k,values[k]]))};retainedSettings={...retainedSettings,...values,models};parent.postMessage({type:'m10-settings-write',body:retainedSettings},location.origin);}
-let perturbation=null,keyframeEditor,perturbationQueue=Promise.resolve(),unsupportedPerturbation=false;
+let perturbation=null,perturbationQueue=Promise.resolve(),unsupportedPerturbation=false;
 let sourceSettings,manualRoot=false,presetLibrary,larynxHeight=0,tongueShape=[0,0,0,0],lipShape=[0,0,0,0];
-let meta,params,snapshot,token,revision=0,dirty=false,inFlight=false,live=false,closed=false,lastGeometry='';
+let vowelSpace,meta,params,snapshot,token,revision=0,dirty=false,inFlight=false,live=false,closed=false,lastGeometry='';
+let activeTrill=null;
 let toastTimer,selectedPreset='a',rendering=false,lipWidth=1,motionBusy=false,playbackError='';
-let keyframeBusy=false,vowelBusy=false;
+let vowelBusy=false;
 function applyPoseLock(){
-  const wasBusy=motionBusy;motionBusy=keyframeBusy||vowelBusy;viewer.playing=motionBusy;
+  const wasBusy=motionBusy;motionBusy=vowelBusy;viewer.playing=motionBusy;
   document.body.classList.toggle('motion-busy',motionBusy);document.body.dataset.vowelBusy=String(vowelBusy);
-  document.querySelectorAll('#parameterGroups input,.lip-width-panel input,.source-panel button,.source-panel input,.source-panel select,.edit-panel button,#presets button,#portRange,#portToggle,#keepVowel,#sliceRange,#sectionCount,#speakerSelect,#customPreset,#savePreset,#manualRoot').forEach(e=>e.disabled=motionBusy);
+  document.querySelectorAll('#parameterGroups input,.lip-width-panel input,.source-panel button,.source-panel input,.source-panel select,.edit-panel button,#presets button,#portRange,#portToggle,#keepVowel,#sliceRange,#sectionCount,#speakerSelect,#speakerSex,#customPreset,#savePreset,#manualRoot').forEach(e=>e.disabled=motionBusy);
   if(meta?.host==='web')document.querySelectorAll('#oneSecondButton,#testToneButton,#volumeRange,#outputDevice,#gainSelect').forEach(e=>e.disabled=motionBusy||!!meta.audio_locked);
   $('liveButton').disabled=motionBusy||!!meta?.audio_locked||(meta?.host==='web'&&!meta?.continuous_audio);
   if(unsupportedPerturbation){$('oneSecondButton').disabled=true;for(const id of ['jitterRange','shimmerRange','perturbationSeed'])$(id).disabled=true;}
@@ -39,12 +40,13 @@ function applyPoseLock(){
 function setVowelBusy(value){if(vowelBusy!==value){vowelBusy=value;applyPoseLock();}}
 const inputs=new Map();
 const history=new PoseHistory();let selectedSide=2,lastOpenArea=.7;
-const currentEdit=()=>({params:[...params],preset:selectedPreset,name:presetLibrary?.getName(selectedPreset)||'',manual_root:manualRoot,larynx_height:larynxHeight,tongue_shape:[...tongueShape],lip_shape:[...lipShape],lip_width:lipWidth,f0:+$('f0Range').value,source:{...sourceSettings}});
+const currentEdit=()=>({...(activeTrill?{trill:activeTrill}:{}),params:[...params],preset:presetLibrary?.getPose(selectedPreset)?.preset||selectedPreset,name:presetLibrary?.getName(selectedPreset)||'',manual_root:manualRoot,larynx_height:larynxHeight,tongue_shape:[...tongueShape],lip_shape:[...lipShape],lip_width:lipWidth,f0:+$('f0Range').value,source:{...sourceSettings}});
 function beginEdit(){if(params)history.begin(currentEdit());}
-function endEdit(){if(params)history.commit(currentEdit());updateHistory();}
+function endEdit(){if(params){const pose=currentEdit();history.commit(pose);}updateHistory();}
 function updateHistory(){$('undoButton').disabled=motionBusy||!history.past.length;$('redoButton').disabled=motionBusy||!history.future.length;}
-function restoreEdit(state){if(!state)return;manualRoot=state.manual_root??false;larynxHeight=state.larynx_height??0;tongueShape=[...(state.tongue_shape??[0,0,0,0])];lipShape=[...(state.lip_shape??[0,0,0,0])];params=[...state.params];sourceSettings={...(state.source||meta.source_presets.voiced)};selectedPreset=state.preset||'';lipWidth=state.lip_width??1;$('f0Range').value=state.f0??meta.default_f0??120;bindText($('f0Output'),()=>$('f0Range').value+' Hz');updateControls();dirty=true;queuePose();updateHistory();}
-function saveView(){const view={mode:viewer.mode,teeth:viewer.showTeeth,head:viewer.showHead,nose:viewer.showNose,labels:viewer.labels,fullModel:viewer.fullModel};if(preferenceKey){retainSettings({view});return;}try{localStorage.setItem('vtl-view-v2',JSON.stringify(view));}catch{}}
+function restoreEdit(state){if(!state)return;activeTrill=state.trill??null;manualRoot=state.manual_root??false;larynxHeight=state.larynx_height??0;tongueShape=[...(state.tongue_shape??[0,0,0,0])];lipShape=[...(state.lip_shape??[0,0,0,0])];params=[...state.params];sourceSettings=resolveSource(meta,state.source);selectedPreset=state.preset||'';lipWidth=state.lip_width??1;$('f0Range').value=state.f0??meta.default_f0??120;bindText($('f0Output'),()=>$('f0Range').value+' Hz');updateControls();dirty=true;queuePose();updateHistory();}
+let savedView={};
+function saveView(){const view={...savedView,mode:viewer.mode,[viewer.sagittalOnly?'planarTeeth':'teeth']:viewer.showTeeth,head:viewer.showHead,nose:viewer.showNose,labels:viewer.labels,fullModel:viewer.fullModel};savedView=view;if(preferenceKey){retainSettings({view});return;}try{localStorage.setItem('vtl-view-v2',JSON.stringify(view));}catch{}}
 function selectInspector(organ){
   const labels={tongue:msg("modules.vocal-tract-frame.text.tongue_2"),lips:msg("modules.vocal-tract-frame.text.lips_and_jaw_3"),velum:msg("modules.vocal-tract-frame.text.velum_and_pharynx_4")};
   document.querySelectorAll('[data-select-organ]').forEach(b=>{b.classList.toggle('selected',b.dataset.selectOrgan===organ);b.setAttribute('aria-pressed',b.dataset.selectOrgan===organ);});
@@ -63,22 +65,22 @@ async function post(path,body={}){
   return r;
 }
 function markChanged(){dirty=true;selectedPreset='';updateControls();queuePose();}
-const geometryKey=()=>JSON.stringify([params,manualRoot,larynxHeight,tongueShape,lipShape,lipWidth,+$('sectionCount').value,$('keepVowel').checked]);
-async function queuePose(){
+const geometryKey=()=>JSON.stringify([activeTrill,params,manualRoot,larynxHeight,tongueShape,lipShape,lipWidth,+$('sectionCount').value,$('keepVowel').checked]);
+async function queuePose(initial=false){
   if(inFlight||!dirty||closed||!params||motionBusy)return;
   inFlight=true;document.body.dataset.posePending='true';dirty=false;const rev=++revision,geometry=geometryKey(),sourceOnly=!!(meta.source_updates&&snapshot&&geometry===lastGeometry);
   try{
-    const r=await post(sourceOnly?'source/update':'pose',{params:[...params],manual_root:manualRoot,larynx_height:larynxHeight,tongue_shape:[...tongueShape],lip_shape:[...lipShape],revision:rev,section_count:+$('sectionCount').value,section:+$('sliceRange').value,f0:+$('f0Range').value,lip_width:lipWidth,source:{...sourceSettings},keep_vowel:$('keepVowel').checked});
+    const r=await post(sourceOnly?'source/update':'pose',{...(activeTrill?{trill:activeTrill}:{}),params:[...params],manual_root:manualRoot,larynx_height:larynxHeight,tongue_shape:[...tongueShape],lip_shape:[...lipShape],revision:rev,section_count:+$('sectionCount').value,section:+$('sliceRange').value,f0:+$('f0Range').value,lip_width:lipWidth,source:{...sourceSettings},keep_vowel:$('keepVowel').checked});
     const value=await r.json(),state=sourceOnly?{...snapshot,...value,compute_ms:0}:value;
     if(state.revision===rev){
       snapshot=state;try{localStorage.setItem(meta.host==='web'?'m10-web-section-count':'m10-section-count-r19',String(state.section_count));}catch{}
       if(!dirty){params=[...state.params];lipWidth=state.lip_width;larynxHeight=state.larynx_height??0;tongueShape=[...(state.tongue_shape??[0,0,0,0])];lipShape=[...(state.lip_shape??[0,0,0,0])];if(!manualRoot)for(const key of ['TRX','TRY']){const i=meta.parameters.findIndex(p=>p.name===key);params[i]=state.limited[i];}updateControls();}
-      if(!sourceOnly){lastGeometry=dirty?geometry:geometryKey();updateModel(state);drawCharts();}
+      if(!sourceOnly){lastGeometry=dirty?geometry:geometryKey();vowelSpace?.observe(state,$('keepVowel').checked);updateModel(state);drawCharts();}
       bindText($('sceneMetrics'),()=>state.uvula_contact_lift>1e-5?msg("modules.vocal-tract-frame.text.uvula_contacting_tongue_surface_9"):msg("modules.vocal-tract-frame.text.velum_section_of_the_same_3d_model_10"));document.body.dataset.computeMs=String(Math.round(state.compute_ms));
       const limited=state.nasal_constraint;$('portConstraint').classList.toggle('limited',!!limited);bindText($('portConstraint'),()=>limited?msg("modules.vocal-tract-frame.text.opening_limited_to_value_cm_at_this_tongue_position_to_avoid_a_new_oral_clos_11",{v0:()=>limited.accepted_area.toFixed(2)}):msg("modules.vocal-tract-frame.text.lower_the_velum_to_open_raise_it_to_close_12"));
       if(!sourceOnly&&meta.parameters.some((p,i)=>ORGAN_PARAMS[viewer.selected].includes(p.name)&&Math.abs(state.params[i]-state.limited[i])>.04))bindText($('editHint'),()=>msg("modules.vocal-tract-frame.text.articulator_constraint_reached_the_displayed_posture_is_allowed_by_the_engin_13"));
     }
-  }catch(e){toast(()=>e.message);}finally{inFlight=false;document.body.dataset.poseRevision=String(rev);document.body.dataset.posePending=String(dirty);if(dirty)setTimeout(queuePose,0);}
+  }catch(e){toast(()=>e.message);if(initial)throw e;}finally{inFlight=false;document.body.dataset.poseRevision=String(rev);document.body.dataset.posePending=String(dirty);if(dirty)setTimeout(queuePose,0);}
 }
 $('sectionCount').onchange=()=>{const old=snapshot?.centerline.length??129,count=+$('sectionCount').value;$('sliceRange').value=Math.round(+$('sliceRange').value*(count-1)/(old-1));dirty=true;queuePose();};
 function updateControls(){
@@ -96,37 +98,77 @@ function updateControls(){
 function choosePreset(name){beginEdit();restoreEdit(builtinPose(meta,name));endEdit();}
 function updateSourceControls(){
   if(!sourceSettings)return;
-  $('sourceMode').value=sourceSettings.mode;
-  for(const [id,key,out,digits] of [['pressureRange','pressure_pa','pressureValue',0],['openingRange','opening_mm','openingValue',2],['chinkRange','posterior_gap_mm2','chinkValue',1]]){$(id).value=sourceSettings[key];bindText($(out),()=>sourceSettings[key].toFixed(digits));}
-  $('f0Range').disabled=motionBusy||sourceSettings.vibration===0;
-  bindText($('sourceHint'),()=>sourceSettings.vibration===0?msg("modules.vocal-tract-frame.text.periodic_vibration_off_smaller_opening_means_greater_adduction_f0_is_inactiv_16"):msg("modules.vocal-tract-frame.text.smaller_glottal_half_width_or_posterior_gap_means_greater_adduction_airflow_17"));
-  if(sourceSettings.mode==='whisper')appendText($('sourceHint'),()=>msg("modules.vocal-tract-frame.text.whisper_compensation_value_db_shared_by_playback_and_video_18",{v0:()=>sourceSettings.audition_gain_db??24}));
-  if(sourceSettings.mode==='voiceless')appendText($('sourceHint'),()=>msg("modules.vocal-tract-frame.text.for_apical_fricatives_keep_a_narrow_central_gap_and_raise_anterior_margins_u_19"));
+  const kind=sourceKind(meta,sourceSettings),mode=sourceSettings.mode;
+  // The native model treats a relative amplitude of zero or less as no vibration.
+  const still=!(sourceSettings.vibration>0);
+  $('sourceMode').value=kind==='shape'?mode:kind;
+  for(const [id,key,out,digits] of [['pressureRange','pressure_pa','pressureValue',0],['openingRange','opening_mm','openingValue',2],['chinkRange','posterior_gap_mm2','chinkValue',1]]){
+    // Values kept from a file may lie outside the span of this speaker's shapes.
+    const range=$(id);range.min=Math.min(+range.min,sourceSettings[key]);range.max=Math.max(+range.max,sourceSettings[key]);
+    range.value=sourceSettings[key];bindText($(out),()=>sourceSettings[key].toFixed(digits));
+  }
+  $('f0Range').disabled=motionBusy||still;
+  bindText($('sourceHint'),()=>still?msg("modules.vocal-tract-frame.text.periodic_vibration_off_smaller_opening_means_greater_adduction_f0_is_inactiv_16"):msg("modules.vocal-tract-frame.text.smaller_glottal_half_width_or_posterior_gap_means_greater_adduction_airflow_17"));
+  if(kind==='legacy')appendText($('sourceHint'),()=>msg('modules.vocal-tract-frame.source.legacy_hint',{v0:()=>mode}));
+  else if(sourceAdjusted(meta,sourceSettings))appendText($('sourceHint'),()=>msg('modules.vocal-tract-frame.source.adjusted',{v0:()=>shapeLabel(mode)}));
+  if(sourceSettings.audition_gain_db>0)appendText($('sourceHint'),()=>msg('modules.vocal-tract-frame.source.audition_gain',{v0:()=>sourceSettings.audition_gain_db}));
+  if(['voiceless','voiceless-fricative'].includes(mode))appendText($('sourceHint'),()=>msg("modules.vocal-tract-frame.text.for_apical_fricatives_keep_a_narrow_central_gap_and_raise_anterior_margins_u_19"));
 }
+async function changeSpeaker(speaker){
+  if(motionBusy)throw uiError(msg('modules.vocal-tract-frame.text.finish_current_sequence_editing_or_playback_first_88'));
+  await post('deactivate');
+  retainSettings({speaker});
+  try{localStorage.setItem('m10-speaker',speaker);}catch{}
+  const url=new URL(location.href);
+  url.searchParams.set('speaker',speaker);
+  location.replace(url.href);
+}
+function dimensionBadge(){let badge=$('modelDimension');if(!badge){badge=document.createElement('strong');badge.id='modelDimension';badge.className='model-dimension';$('speakerSelect').closest('label').after(badge);}badge.dataset.planar=String(meta.speaker?.endsWith('-2D'));bindText(badge,()=>msg('modules.vocal-tract-frame.planar.compatibility'));bindAttribute(badge,'title',()=>msg(meta.speaker?.endsWith('-2D')?'modules.vocal-tract-frame.pitch.planar_help':'modules.vocal-tract-frame.pitch.spatial_badge'));}
 function setupControls(){
-  sourceSettings={...meta.source_presets.voiced};
+  dimensionBadge();
+  sourceSettings=resolveSource(meta);
+  // One option per glottal shape of the active speaker file, in file order.
+  for(const name of Object.keys(meta.source_presets)){
+    const option=document.createElement('option');option.value=name;bindText(option,()=>shapeLabel(name));
+    $('sourceMode').querySelector('option[hidden]').before(option);
+  }
+  // Shapes such as the glottal stop press the folds past the midline, so the
+  // sliders start at the lowest value any shape of this speaker uses.
+  for(const [id,keys] of [['openingRange',['opening_mm','opening_top_mm']],['chinkRange',['posterior_gap_mm2']]]){
+    const range=$(id),step=+range.step,[lowest,highest]=meta.source_limits[keys[0]];
+    const used=Object.values(meta.source_presets).flatMap(preset=>keys.map(key=>preset[key])).filter(Number.isFinite);
+    range.min=Math.max(lowest,Math.min(0,Math.floor(Math.min(...used)/step)*step));range.max=highest;
+  }
   const pose=preferenceKey?retainedSettings.pose:null;
   if(pose&&Array.isArray(pose.params)&&pose.params.length===meta.parameters.length&&pose.params.every(Number.isFinite)){params=[...pose.params];manualRoot=pose.manualRoot===true;if(Number.isFinite(pose.larynxHeight))larynxHeight=pose.larynxHeight;if(Array.isArray(pose.tongueShape)&&pose.tongueShape.length===4&&pose.tongueShape.every(Number.isFinite))tongueShape=[...pose.tongueShape];if(Array.isArray(pose.lipShape)&&pose.lipShape.length===4&&pose.lipShape.every(Number.isFinite))lipShape=[...pose.lipShape];if(Number.isFinite(pose.lipWidth))lipWidth=pose.lipWidth;}
-  if(preferenceKey){for(const key of Object.keys(sourceSettings))if(typeof retainedSettings.source?.[key]===typeof sourceSettings[key])sourceSettings[key]=retainedSettings.source[key];if(Number.isFinite(retainedSettings.f0))$('f0Range').value=retainedSettings.f0;if(typeof retainedSettings.keepVowel==='boolean')$('keepVowel').checked=retainedSettings.keepVowel;}
-  $('sourceMode').onchange=()=>{if(!$('sourceMode').value||$('sourceMode').value==='transition')return;beginEdit();sourceSettings={...meta.source_presets[$('sourceMode').value],pressure_pa:sourceSettings.pressure_pa};dirty=true;updateSourceControls();queuePose();endEdit();};
+  if(preferenceKey){if(retainedSettings.source?.mode&&sourceKind(meta,retainedSettings.source)!=='legacy')sourceSettings=resolveSource(meta,retainedSettings.source);if(Number.isFinite(retainedSettings.f0))$('f0Range').value=retainedSettings.f0;if(typeof retainedSettings.keepVowel==='boolean')$('keepVowel').checked=retainedSettings.keepVowel;}
+  $('sourceMode').onchange=()=>{const shape=meta.source_presets[$('sourceMode').value];if(!shape)return;beginEdit();sourceSettings={...shape,pressure_pa:sourceSettings.pressure_pa};dirty=true;updateSourceControls();queuePose();endEdit();};
   for(const [id,key] of [['pressureRange','pressure_pa'],['openingRange','opening_mm'],['chinkRange','posterior_gap_mm2']]){
     $(id).onpointerdown=beginEdit;$(id).onkeydown=beginEdit;$(id).onchange=endEdit;
-    $(id).oninput=()=>{beginEdit();sourceSettings[key]=+$(id).value;dirty=true;updateSourceControls();queuePose();};
+    $(id).oninput=()=>{
+      beginEdit();const value=+$(id).value;
+      // The half-width slider moves the lower edge; the upper edge keeps its offset.
+      if(key==='opening_mm'&&Number.isFinite(sourceSettings.opening_top_mm)){
+        const [lowest,highest]=meta.source_limits.opening_top_mm;
+        sourceSettings.opening_top_mm=Math.min(highest,Math.max(lowest,sourceSettings.opening_top_mm+value-sourceSettings.opening_mm));
+      }
+      sourceSettings[key]=value;dirty=true;updateSourceControls();queuePose();
+    };
   }
   bindText($('oneSecondButton'),()=>meta.host==='web'?msg("modules.vocal-tract-frame.text.test_phonation_20"):msg("modules.vocal-tract-frame.text.phonate_for_1_second_21"));
   $('oneSecondButton').onclick=()=>preview(false,meta.host==='web'?.5:1);
   $('gainSelect').value=meta.audio_settings.gain_db||0;
   $('gainSelect').onchange=async()=>{try{updateAudio(await(await post('audio/settings',{gain_db:+$('gainSelect').value})).json());}catch(e){toast(()=>e.message);}};
 
-  const symbols={E:'ɛ','2':'ø'};
-  presetLibrary=setupPresets({initial:meta.custom_presets,initialLibrary:meta.preset_library,builtins:Object.keys(meta.presets).map(id=>({...builtinPose(meta,id),duration:.2,id,name:symbols[id]||id,builtin:true})),favorites:meta.favorites,chooseBuiltin:choosePreset,chart:meta.ipa_chart,getPose:currentEdit,post,isReady:()=>!motionBusy&&!dirty&&!inFlight,onSaved:p=>{selectedPreset=p.id;updateControls();},onDeleted:id=>{if(selectedPreset===id)selectedPreset='';updateControls();},notify:toast,apply:p=>{beginEdit();restoreEdit({...p,preset:p.id,source:p.source||sourceSettings});endEdit();}});
+  vowelSpace=setupVowelSpace({root:$('vowelSpace'),speaker:meta.speaker,classes:meta.coarticulation_classes,measure:body=>request('formants/reference',body)});
+  presetLibrary=setupPresets({onCatalogChange:vowelSpace.setCatalog,speaker:meta.speaker,initial:meta.custom_presets,initialLibrary:meta.preset_library,builtins:meta.preset_library.factory_seeded?[]:builtinCatalog(meta),hasStarters:!!Object.keys(meta.starter_poses??{}).length,favorites:meta.favorites,chooseBuiltin:choosePreset,chart:meta.ipa_chart,getPose:currentEdit,post,isReady:()=>!motionBusy&&!dirty&&!inFlight,onSaved:p=>{selectedPreset=p.id;updateControls();},onDeleted:id=>{if(selectedPreset===id)selectedPreset='';updateControls();},notify:toast,apply:p=>{beginEdit();restoreEdit({...p,preset:p.id});endEdit();}});
   const groups=[[msg("modules.vocal-tract-frame.text.lips_and_jaw_22"),['JA','LP','LD'],false,'lips'],[msg("modules.vocal-tract-frame.text.tongue_2"),['TCX','TCY','TBX','TBY','TTX','TTY'],true,'tongue'],[msg("modules.vocal-tract-frame.text.tongue_root_23"),['TRX','TRY'],true,'tongue'],[msg("modules.vocal-tract-frame.text.hyoid_24"),['HX','HY'],true,'tongue'],[msg("modules.vocal-tract-frame.text.velum_25"),['VS'],false,'velum'],[msg("modules.vocal-tract-frame.text.tongue_lateral_margins_26"),['TS1','TS2','TS3'],true,'tongue']];
   for(const [label,names,open,organ] of groups){const details=document.createElement('section');details.className='parameter-group';details.dataset.organ=organ;const summary=document.createElement('h3');summary.className='group-title';bindText(summary,()=>label);details.append(summary);
     for(const name of names){const index=meta.parameters.findIndex(x=>x.name===name),p=meta.parameters[index],row=document.createElement('div');row.className='parameter';
       const label=document.createElement('label');label.htmlFor='p-'+name;bindText(label,()=>parameterLabel(p));const small=document.createElement('span');bindText(small,()=>name);label.append(small);
       const out=document.createElement('output');out.htmlFor='p-'+name;const input=document.createElement('input');Object.assign(input,{id:'p-'+name,type:'range',min:p.min,max:p.max,step:.01,value:params[index]});
       input.addEventListener('pointerdown',beginEdit);input.addEventListener('keydown',beginEdit);input.addEventListener('change',endEdit);input.addEventListener('blur',endEdit);
-      input.addEventListener('input',()=>{beginEdit();if(['TRX','TRY'].includes(name))manualRoot=true;if(name==='JA'&&$('jawLink').checked){const j=meta.parameters.findIndex(p=>p.name==='LD'),p=meta.parameters[j];params[j]=Math.max(p.min,Math.min(p.max,params[j]-(+input.value-params[index])*.22));}params[index]=+input.value;markChanged();});row.append(label,out,input);details.append(row);inputs.set(name,{input,out,index});
+      input.addEventListener('input',()=>{beginEdit();if(['TRX','TRY'].includes(name))manualRoot=true;if(name==='JA'){const baseline=history.start.params,j=meta.parameters.findIndex(p=>p.name==='JX');params=editJaw(meta,baseline,+input.value,baseline[j],{manualRoot,linkLips:$('jawLink').checked}).params;}else params[index]=+input.value;markChanged();});row.append(label,out,input);details.append(row);inputs.set(name,{input,out,index});
     }$('parameterGroups').append(details);
   }
   const lipPanel=document.createElement('details');lipPanel.className='lip-independent';setHTML(lipPanel,()=>"<summary><!--m10-i18n:modules.vocal-tract-frame.text.independent_upper_lower_lip_adjustments_505-->上下唇独立调整</summary>");
@@ -138,7 +180,10 @@ function setupControls(){
   $('larynxHeight').onpointerdown=beginEdit;$('larynxHeight').onkeydown=beginEdit;$('larynxHeight').onchange=endEdit;
   $('larynxHeight').oninput=()=>{beginEdit();larynxHeight=+$('larynxHeight').value;markChanged();};
   $('manualRoot').onchange=()=>{beginEdit();manualRoot=$('manualRoot').checked;markChanged();endEdit();};
-  $('undoButton').onclick=()=>restoreEdit(history.undo(currentEdit()));$('redoButton').onclick=()=>restoreEdit(history.redo(currentEdit()));
+  for(const [id,action] of [['undoButton','undo'],['redoButton','redo']])$(id).onclick=()=>{
+    const before=currentEdit(),to=history[action](before);
+    if(to)restoreEdit(to);
+  };
   $('resetOrgan').onclick=()=>{beginEdit();if(viewer.selected==='tongue')tongueShape=[0,0,0,0];if(viewer.selected==='lips'){lipWidth=1;lipShape=[0,0,0,0];}if(viewer.selected==='velum')larynxHeight=0;for(const name of ORGAN_PARAMS[viewer.selected]){const i=meta.parameters.findIndex(p=>p.name===name);params[i]=meta.presets.a[i];}markChanged();endEdit();};
   document.querySelectorAll('[data-select-organ]').forEach(b=>b.onclick=()=>viewer.select(b.dataset.selectOrgan));
   const portIndex=meta.parameters.findIndex(p=>p.name==='VO');$('portRange').max=meta.parameters[portIndex].max;
@@ -163,34 +208,35 @@ $('sliceRange').oninput=()=>selectSection(+$('sliceRange').value);
   $('aboutButton').onclick=()=>$('aboutDialog').showModal();$('sharedReferences').onclick=()=>parent.postMessage({type:'m10-references'},'*');$('sharedHelp').onclick=()=>parent.postMessage({type:'m10-help'},'*');$('closeAbout').onclick=()=>$('aboutDialog').close();
   bindText($('sourceState'),()=>meta.audio_locked?msg("modules.vocal-tract-frame.text.silent_test_36"):msg("modules.vocal-tract-frame.text.manual_playback_37"));
   if(meta.audio_locked){document.body.classList.add('audio-locked');document.querySelectorAll('#oneSecondButton,#liveButton,#testToneButton,#volumeRange,#outputDevice,#gainSelect').forEach(e=>e.disabled=true);bindText($('audioStatus'),()=>msg("modules.vocal-tract-frame.text.silent_modeling_locked_audio_output_is_disabled_by_the_backend_38"));}
-  keyframeEditor=setupKeyframes({metadata:meta,getCatalog:()=>[...Object.entries(meta.presets).map(([id,p])=>({...builtinPose(meta,id),duration:.2,name:({E:'ɛ','2':'ø'}[id]||id)})),...presetLibrary.getCustom()],initialGlobals:meta.saved_globals,initialFeatures:meta.saved_features,initialFrames:meta.saved_frames,initialCurve:meta.saved_curve,initialPressureCurve:meta.saved_pressure,getPerturbation:()=>perturbation,setPerturbation,canSynthesize:()=>!unsupportedPerturbation,getPose:currentEdit,applyPose:(state,animated=false)=>{if(animated){manualRoot=state.manual_root??false;larynxHeight=state.larynx_height??0;tongueShape=[...(state.tongue_shape??[0,0,0,0])];lipShape=[...(state.lip_shape??[0,0,0,0])];params=[...state.params];sourceSettings={...(state.source||meta.source_presets.voiced)};lipWidth=state.lip_width;selectedPreset='';snapshot=state;$('f0Range').value=state.f0;bindText($('f0Output'),()=>Math.round(state.f0)+' Hz');updateControls();updateModel(state);drawCharts();}else{beginEdit();restoreEdit(state);endEdit();}},post,setBusy:value=>{keyframeBusy=value;applyPoseLock();},maxDuration:meta.max_animation_duration??60,isReady:()=>!motionBusy&&!dirty&&!inFlight&&!rendering,isSilent:meta.audio_locked,keepVowel:()=>$('keepVowel').checked,viewer});
   updateControls();updateHistory();
 }
 async function setPerturbation(value){
   const next=value?{...value}:null;
   const unsupported=next!==null&&!meta.source_perturbation;
   if(!unsupported&&(next!==null||meta.source_perturbation))await post('source/perturbation',{perturbation:next});
-  perturbation=next;unsupportedPerturbation=unsupported;retainSettings({perturbation:next});updatePerturbationControls();applyPoseLock();keyframeEditor?.refresh();
+  perturbation=next;unsupportedPerturbation=unsupported;retainSettings({perturbation:next});updatePerturbationControls();applyPoseLock();
 }
 function updatePerturbationControls(){
-  for(const [id,key] of [['jitterRange','jitter'],['shimmerRange','shimmer']]){$(id).value=perturbation?.[key]??(key==='jitter'?10:0);bindText($(key+'Value'),()=>$(id).value);}
+  for(const [id,key] of [['jitterRange','flutter'],['shimmerRange','shimmer']]){$(id).value=perturbation?.[key]??(key==='flutter'?meta.default_flutter??0:0);bindText($(id.replace('Range','Value')),()=>$(id).value);}
   $('perturbationSeed').value=perturbation?.seed??1;
-  bindText($('perturbationHint'),()=>perturbation?msg("modules.vocal-tract-frame.text.custom_strength_0_100_same_seed_repeats_synthesis_live_posture_changes_retai_39"):msg("modules.vocal-tract-frame.text.model_defaults_jitter_10_shimmer_0_edits_use_a_fixed_random_seed_40"));
+  bindText($('perturbationHint'),()=>perturbation?msg("modules.vocal-tract-frame.text.custom_strength_0_100_same_seed_repeats_synthesis_live_posture_changes_retai_39"):msg("modules.vocal-tract-frame.text.model_default_flutter_from_speaker_shape_shimmer_0_562",{v0:()=>meta.default_flutter??0}));
+  // Schoentgen jitter no longer runs; a value read from an older file stays visible.
+  if(perturbation?.jitter>0)appendText($('perturbationHint'),()=>msg("modules.vocal-tract-frame.text.legacy_jitter_value_disabled_566",{v0:()=>perturbation.jitter}));
   if(unsupportedPerturbation)bindText($('perturbationHint'),()=>msg("modules.vocal-tract-frame.text.browser_source_failed_to_load_the_server_source_does_not_support_these_pertu_41"));
   $('perturbationControls').hidden=!meta.source_perturbation&&!unsupportedPerturbation;
 }
 function setupPerturbationControls(){
   $('perturbationControls').hidden=!meta.source_perturbation&&!unsupportedPerturbation;
-  const save=value=>{perturbationQueue=perturbationQueue.catch(()=>{}).then(async()=>{await setPerturbation(value);await keyframeEditor?.save();}).catch(e=>{toast(()=>e.message);updatePerturbationControls();throw e;});perturbationQueue.catch(()=>{});};
-  for(const id of ['jitterRange','shimmerRange','perturbationSeed']){$(id).oninput=()=>{if(id!=='perturbationSeed')bindText($(id==='jitterRange'?'jitterValue':'shimmerValue'),()=>$(id).value);};$(id).onchange=()=>save({jitter:+$('jitterRange').value,shimmer:+$('shimmerRange').value,seed:+$('perturbationSeed').value});}
+  const save=value=>{perturbationQueue=perturbationQueue.catch(()=>{}).then(async()=>{await setPerturbation(value);if(!preferenceKey)localStorage.setItem('m10-perturbation-'+meta.speaker,JSON.stringify(value));}).catch(e=>{toast(()=>e.message);updatePerturbationControls();throw e;});perturbationQueue.catch(()=>{});};
+  for(const id of ['jitterRange','shimmerRange','perturbationSeed']){$(id).oninput=()=>{if(id!=='perturbationSeed')bindText($(id==='jitterRange'?'jitterValue':'shimmerValue'),()=>$(id).value);};$(id).onchange=()=>save({flutter:+$('jitterRange').value,shimmer:+$('shimmerRange').value,seed:+$('perturbationSeed').value});}
   $('perturbationReset').onclick=()=>save(null);updatePerturbationControls();
 }
 function setLive(value){live=value;const b=$('liveButton'),active=live&&!!(meta?.host!=='web'||meta?.continuous_audio);b.classList.toggle('active',active);bindText(b.lastElementChild,()=>active?msg("modules.vocal-tract-frame.text.stop_playback_42"):msg("modules.vocal-tract-frame.text.continuous_phonation_43"));bindText(b.firstElementChild,()=>active?'■':'▶');}
-function updateAudio(s){document.dispatchEvent(new CustomEvent('m10-output-state',{detail:{active:s.active,generation:s.playback_generation}}));if(s.audio_locked){bindText($('audioStatus'),()=>msg("modules.vocal-tract-frame.text.silent_modeling_locked_audio_output_is_disabled_by_the_backend_38"));return;}setLive(s.active);const db=20*Math.log10(Math.max(s.audio.rms||0,1e-5));$('levelFill').style.width=Math.max(0,Math.min(100,(db+60)/60*100))+'%';bindText($('levelText'),()=>s.active?db.toFixed(0)+' dBFS':msg("modules.vocal-tract-frame.text.silence_44"));$('levelMeter').dataset.rms=s.audio.rms||0;
+function updateAudio(s){document.dispatchEvent(new CustomEvent('m10-output-state',{detail:{active:s.active,generation:s.playback_generation}}));if(s.device&&$('outputDevice').value!==s.device)$('outputDevice').value=s.device;if(s.device_fallback&&!meta.audio_settings.device_fallback){toast(()=>tr('modules.vocal-tract-frame.pitch.output_fallback'));meta.audio_settings.device_fallback=true;}if(s.audio_locked){bindText($('audioStatus'),()=>msg("modules.vocal-tract-frame.text.silent_modeling_locked_audio_output_is_disabled_by_the_backend_38"));return;}setLive(s.active);const db=20*Math.log10(Math.max(s.audio.rms||0,1e-5));$('levelFill').style.width=Math.max(0,Math.min(100,(db+60)/60*100))+'%';bindText($('levelText'),()=>s.active?db.toFixed(0)+' dBFS':msg("modules.vocal-tract-frame.text.silence_44"));$('levelMeter').dataset.rms=s.audio.rms||0;
   if(vowelBusy&&!rendering&&!s.active)setVowelBusy(false);
   if(s.audio_error){const failure=receiveError(s.audio_error_display,s.audio_error);setVowelBusy(false);void post('deactivate').catch(()=>{});bindText($('audioStatus'),()=>join(()=>msg("modules.vocal-tract-frame.text.audio_did_not_start_45"),()=>failure.message));return;}
   if(s.active)bindText($('audioStatus'),()=>s.buffering?msg("modules.vocal-tract-frame.text.preparing_audio_please_wait_46"):msg("modules.vocal-tract-frame.text.value_valuevalue_47",{v0:()=>s.mode==='live'?msg("modules.vocal-tract-frame.text.continuous_phonation_43"):s.mode==='test'?msg("modules.vocal-tract-frame.text.test_tone_48"):s.mode==='animation'?msg("modules.vocal-tract-frame.text.keyframe_playback_49"):msg("modules.vocal-tract-frame.text.vowel_preview_50"),v1:()=>s.audio.device,v2:()=>s.audio.underflows?join(()=>msg("modules.vocal-tract-frame.text.underruns_51"),()=>s.audio.underflows):''}));
-  else if(!rendering)bindText($('audioStatus'),()=>playbackError||msg("modules.vocal-tract-frame.text.sound_plays_through_the_device_selected_above_52"));
+  else if(!rendering)bindText($('audioStatus'),()=>playbackError||(s.device_fallback?tr('modules.vocal-tract-frame.pitch.output_fallback'):msg("modules.vocal-tract-frame.text.sound_plays_through_the_device_selected_above_52")));
 }
 async function preview(glide,duration=1.2){
   if(unsupportedPerturbation){toast(()=>msg("modules.vocal-tract-frame.text.retry_the_browser_source_or_restore_model_defaults_before_phonation_53"));return;}
@@ -203,14 +249,26 @@ async function preview(glide,duration=1.2){
     while(dirty||inFlight){if(performance.now()>deadline)throw uiError(msg("modules.vocal-tract-frame.text.configuration_update_unfinished_check_parameters_and_retry_55"));await new Promise(resolve=>setTimeout(resolve,25));}
     await perturbationQueue;
     if(meta.host==='web')setVowelBusy(true);bindText($('audioStatus'),()=>msg("modules.vocal-tract-frame.text.synthesizing_56"));
-    const r=await post('preview',{params:[...params],lip_width:lipWidth,larynx_height:larynxHeight,tongue_shape:[...tongueShape],lip_shape:[...lipShape],duration:glide?2.4:duration,sequence:glide?'a-i-u':null});updateAudio(await r.json());
+    const r=await post('preview',{...(!glide&&activeTrill?{trill:activeTrill}:{}),params:[...params],lip_width:lipWidth,larynx_height:larynxHeight,tongue_shape:[...tongueShape],lip_shape:[...lipShape],duration:glide?2.4:duration,sequence:glide?'a-i-u':null});updateAudio(await r.json());
   }catch(e){setLive(false);setVowelBusy(false);void post('deactivate').catch(()=>{});toast(()=>e.message);playbackError=join(()=>msg("modules.vocal-tract-frame.text.preview_failed_57"),()=>e.message);bindText($('audioStatus'),()=>playbackError);}finally{rendering=false;if(meta.host==='web'){if(!live)setVowelBusy(false);applyPoseLock();}else buttons.forEach(b=>b.disabled=!!meta.audio_locked);}
 }
 
 const viewport=$('viewport');
-export const viewer=new VocalTractViewer(viewport,(name,dx,dy,baseline)=>{
-  if(motionBusy)return;if(name==='larynx'){larynxHeight=Math.max(-1,Math.min(1,(baseline.larynx_height??0)+dy));markChanged();return;}if(name==='root')manualRoot=true;const moved=moveControl(meta,baseline,name,dx,dy);params=moved.params;if(moved.tongue_shape)tongueShape=moved.tongue_shape;if(moved.lip_shape)lipShape=moved.lip_shape;markChanged();if(moved.limited)bindText($('editHint'),()=>msg("modules.vocal-tract-frame.text.this_parameter_s_movement_limit_has_been_reached_58"));
-},{onStart:beginEdit,onEnd:endEdit,onSelect:selectInspector});
+export let viewer;
+async function createViewer(){
+  const sagittalOnly=meta.speaker?.endsWith('-2D');
+  document.body.dataset.geometryModel=sagittalOnly?'sagittal':'spatial';
+  const {VocalTractViewer}=await import('./viewer.js');
+  viewer=new VocalTractViewer(viewport,dragOrgan,{onStart:beginEdit,onEnd:endEdit,onSelect:selectInspector,sagittalOnly});
+  viewer.metadata=meta;
+  if(sagittalOnly){
+    $('teethToggle').checked=true;
+  }
+}
+// gesture.single (Alt held) moves one tongue control without its neighbours.
+function dragOrgan(name,dx,dy,baseline,gesture){
+  if(motionBusy)return;if(name==='larynx'){larynxHeight=Math.max(-1,Math.min(1,(baseline.larynx_height??0)+dy));markChanged();return;}if(name==='root')manualRoot=true;const moved=moveControl(meta,baseline,name,dx,dy,{manualRoot,linkLips:$('jawLink').checked,linkTongue:!gesture?.single});params=moved.params;if(moved.tongue_shape)tongueShape=moved.tongue_shape;if(moved.lip_shape)lipShape=moved.lip_shape;markChanged();if(moved.limited)bindText($('editHint'),()=>msg("modules.vocal-tract-frame.text.this_parameter_s_movement_limit_has_been_reached_58"));
+}
 function updateModel(state){state.section=Math.max(0,Math.min(state.centerline.length-1,+$('sliceRange').value));state.upper=state.airway_sections[state.section].upper;state.lower=state.airway_sections[state.section].lower;if(sideDrag){const h=state.lower[sideDrag.sample],p=state.params[sideDrag.index];if(h!==null){const dh=h-sideDrag.height,dp=p-sideDrag.parameter;if(Math.abs(dh)>.002&&dp/dh>0)sideDrag.gain=Math.max(.05,Math.min(3,dp/dh));sideDrag.height=h;sideDrag.parameter=p;sideDrag.params=[...state.params];}}viewer.update(state);drawLipFront(viewer.state);$('loadIndicator').hidden=true;bindText($('slicePosition'),()=>state.centerline[state.section][2].toFixed(1)+' cm');const area=state.nasal.port_area;bindText($('nasalPortStatus'),()=>area>0?msg("modules.vocal-tract-frame.text.oral_and_nasal_air_spaces_connected_59"):msg("modules.vocal-tract-frame.text.velum_seals_entrance_60"));$('nasalPortStatus').classList.toggle('open',area>0);}
 let widthDrag=null;
 function drawLipFront(state){
@@ -251,15 +309,19 @@ function chart(id,xmax,ymin,ymax,xlabel){
 }
 function drawCharts(){if(!snapshot)return;const s=snapshot;
   $('areaChart').setAttribute('aria-valuenow',s.centerline[s.section][2].toFixed(2));bindAttribute($('areaChart'),"aria-valuetext",()=>join(()=>s.centerline[s.section][2].toFixed(2),()=>msg("modules.vocal-tract-frame.text.cm_75")));
-  const readouts=s.airway_sections.map((_,i)=>areaReadout(s,i)),selected=readouts[s.section];
+  const readouts=s.centerline.map((_,i)=>areaReadout(s,i)),selected=readouts[s.section];
   const total=s.tube_lengths.reduce((a,b)=>a+b,0);bindText($('tractLength'),()=>join(()=>join(()=>msg("modules.vocal-tract-frame.text.vocal_tract_length_76"),()=>total.toFixed(1)),()=>' cm'));const maxArea=Math.max(8,Math.ceil(Math.max(...s.tube_areas,...readouts.map(a=>a.geometric))/4)*4);let c=chart('areaChart',total,0,maxArea),pos=0;
   c.ctx.beginPath();c.ctx.moveTo(c.x(0),c.y(0));readouts.forEach(a=>c.ctx.lineTo(c.x(a.position),c.y(a.closed?0:a.geometric)));c.ctx.lineTo(c.x(total),c.y(0));c.ctx.closePath();c.ctx.fillStyle=tint('#39877920');c.ctx.fill();c.ctx.strokeStyle=tint('#297c6b');c.ctx.lineWidth=1.35;c.ctx.stroke();
   c.ctx.beginPath();c.ctx.setLineDash([3,3]);s.tube_areas.forEach((a,i)=>{const value=a<=.00011?0:a;if(i)c.ctx.lineTo(c.x(pos),c.y(value));else c.ctx.moveTo(c.x(pos),c.y(value));pos+=s.tube_lengths[i];c.ctx.lineTo(c.x(pos),c.y(value));});c.ctx.strokeStyle=tint('#b48774');c.ctx.stroke();
   c.ctx.beginPath();const sx=c.x(selected.position);c.ctx.moveTo(sx,c.y(0));c.ctx.lineTo(sx,c.y(maxArea));c.ctx.strokeStyle=tint('#8a9088');c.ctx.stroke();c.ctx.setLineDash([]);c.ctx.beginPath();c.ctx.arc(sx,c.y(selected.closed?0:selected.geometric),2.7,0,2*Math.PI);c.ctx.fillStyle=tint('#297c6b');c.ctx.fill();
   bindAttribute($('areaChart'),'title',()=>msg("modules.vocal-tract-frame.text.solid_current_geometric_area_dashed_acoustically_corrected_synthesis_area_77"));$('areaChart').dataset.geometricArea=String(selected.geometric);$('areaChart').dataset.acousticArea=String(selected.acoustic);
-  const ymax=Math.ceil(Math.max(...s.transfer_db)/10)*10,ymin=Math.floor(Math.max(-80,Math.min(...s.transfer_db))/10)*10;c=chart('spectrumChart',6000,ymin,ymax,v=>v>=1000?(v/1000)+'k':v);
+  const spectrum=$('spectrumChart').closest('section');
+  spectrum.hidden=!s.transfer_db.length;
+  if(s.transfer_db.length){
+  const ymax=Math.ceil(Math.max(...s.transfer_db)/10)*10,ymin=Math.min(ymax-10,Math.floor(Math.max(-80,Math.min(...s.transfer_db))/10)*10);c=chart('spectrumChart',6000,ymin,ymax,v=>v>=1000?(v/1000)+'k':v);
   c.ctx.beginPath();s.frequency.forEach((f,i)=>{const yy=c.y(s.transfer_db[i]);if(i)c.ctx.lineTo(c.x(f),yy);else c.ctx.moveTo(c.x(f),yy);});c.ctx.strokeStyle=tint('#b17869');c.ctx.lineWidth=1.3;c.ctx.stroke();
   $('resonances').replaceChildren(...s.resonances.slice(0,3).map((v,i)=>{const el=document.createElement('span');bindText(el,()=>msg("modules.vocal-tract-frame.text.valuevalue_value_78",{v0:()=>s.nasal.port_area>.01?msg("modules.vocal-tract-frame.text.peak_79"):'F',v1:()=>i+1,v2:()=>Math.round(v)}));return el;}));
+  }
   const canvas=$('sectionChart'),w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;const dpr=Math.min(devicePixelRatio,2);canvas.width=w*dpr;canvas.height=h*dpr;const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);
   const {scale,x,y}=sectionView(w,h);canvas.dataset.pixelsPerCm=String(scale);if(!scale)return;
   ctx.strokeStyle=tint('#e5e7dd');ctx.beginPath();ctx.moveTo(w/2,3);ctx.lineTo(w/2,h-3);ctx.stroke();
@@ -284,13 +346,14 @@ $('areaChart').onpointerdown=e=>{e.preventDefault();areaDrag=true;$('areaChart')
 $('areaChart').onpointermove=e=>{if(areaDrag)selectArea(e);};
 for(const event of ['pointerup','pointercancel','lostpointercapture'])$('areaChart').addEventListener(event,()=>areaDrag=false);
 $('areaChart').onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();selectSection(e.key==='Home'?0:e.key==='End'?snapshot.centerline.length-1:+$('sliceRange').value+(e.key==='ArrowRight'?1:-1));}};
-new ResizeObserver(()=>drawCharts()).observe(document.querySelector('.charts'));
+const chartResizeObserver=new ResizeObserver(()=>drawCharts());
+for(const card of document.querySelectorAll('.charts>section'))chartResizeObserver.observe(card);
 async function presentation(){
   const response=await fetch('presentation-metadata.json');if(!response.ok)throw uiError(msg("modules.vocal-tract-frame.text.could_not_read_settings_preview_86"));
   meta=await response.json();const defaults=await(await fetch('default-presets.json')).json();
-  meta.default_poses=meta.speaker==='W02'?{}:Object.fromEntries(Object.entries(defaults.presets).map(([key,pose])=>[key,{...pose,f0:meta.default_f0}]));for(const name of defaults.excluded)delete meta.presets[name];
-  Object.assign(meta,{custom_presets:[],favorites:[],ipa_chart:await ipaChart,saved_frames:[],saved_curve:[],output_devices:[],audio_settings:{device:'',volume:Number($('volumeRange').value)/100,gain_db:0},audio_locked:false});
-  params=[...meta.presets.a];viewer.metadata=meta;setupControls();selectInspector('tongue');
+  applyBuiltinDefaults(meta,defaults);
+  Object.assign(meta,{preset_library:{version:1,active:'default',sets:[{id:'default',name:'默认构型',presets:[],favorites:[]}]},custom_presets:[],favorites:[],ipa_chart:await ipaChart,saved_frames:[],saved_curve:[],output_devices:[],audio_settings:{device:'',volume:Number($('volumeRange').value)/100,gain_db:0},audio_locked:false});
+  params=[...meta.presets.a];await createViewer();setupControls();selectInspector('tongue');
   $('loadIndicator').hidden=true;bindText($('audioStatus'),()=>msg("modules.vocal-tract-frame.text.web_version_not_yet_connected_87"));
   document.body.inert=true;document.body.dataset.engineState='presentation';
 }
@@ -300,26 +363,72 @@ async function boot(){try{
 
   meta=await request('meta');
   let desired=new URLSearchParams(location.search).get('speaker')||retainedSettings.speaker;try{desired||=localStorage.getItem('m10-speaker');}catch{}
-  if(['JD2','W02'].includes(desired)&&desired!==meta.speaker){await request('speaker/select',{speaker:desired});meta=await request('meta');}
+  const speakers=meta.speaker_options?.map(option=>option.id)??['JD2','W02'];
+  if(speakers.includes(desired)&&desired!==meta.speaker){await request('speaker/select',{speaker:desired});meta=await request('meta');}
   if(preferenceKey){const model=retainedSettings.models?.[meta.speaker];if(model||meta.speaker!=='JD2'){for(const key of modelSettingKeys)delete retainedSettings[key];Object.assign(retainedSettings,model||{});}}
-  $('speakerSelect').value=meta.speaker||'JD2';$('f0Range').value=meta.default_f0??120;
-  $('speakerSelect').onchange=async()=>{const speaker=$('speakerSelect').value;if(motionBusy||keyframeEditor?.isBusy()){toast(()=>msg("modules.vocal-tract-frame.text.finish_current_sequence_editing_or_playback_first_88"));$('speakerSelect').value=meta.speaker;return;}try{await keyframeEditor?.flush();await post('deactivate');retainSettings({speaker});try{localStorage.setItem('m10-speaker',speaker);}catch{}const url=new URL(location.href);url.searchParams.set('speaker',speaker);location.replace(url.href);}catch(e){toast(()=>e.message);$('speakerSelect').value=meta.speaker;}};
-  const defaultResponse=await fetch('default-presets.json');if(!defaultResponse.ok)throw uiError(msg("modules.vocal-tract-frame.text.could_not_read_default_configurations_89"));const defaults=await defaultResponse.json();meta.default_poses=meta.speaker==='W02'?{}:Object.fromEntries(Object.entries(defaults.presets).map(([key,pose])=>[key,{...pose,f0:meta.default_f0}]));for(const name of defaults.excluded)delete meta.presets[name];revision=(await request('status')).revision;params=[...meta.presets.a];viewer.metadata=meta;
+  const sex=$('speakerSex'),dimension=$('speakerSelect');
+  function syncModelChoice(){
+    const planar=meta.speaker?.endsWith('-2D');
+    sex.value=meta.speaker?.startsWith('W02')?'W02':'JD2';
+    dimension.value=planar?'JD2-2D':'JD2';
+    for(const option of dimension.options)option.disabled=!speakers.includes(sex.value+(option.value==='JD2-2D'?'-2D':''));
+    for(const option of sex.options)option.disabled=!speakers.includes(option.value+(planar?'-2D':''));
+  }
+  syncModelChoice();$('f0Range').value=meta.default_f0??120;
+  sex.onchange=dimension.onchange=()=>changeSpeaker(sex.value+(dimension.value==='JD2-2D'?'-2D':'')).catch(e=>{toast(()=>e.message);syncModelChoice();dimensionBadge();});
+  const defaultResponse=await fetch('default-presets.json');if(!defaultResponse.ok)throw uiError(msg("modules.vocal-tract-frame.text.could_not_read_default_configurations_89"));const defaults=await defaultResponse.json();applyBuiltinDefaults(meta,defaults);revision=(await request('status')).revision;params=[...meta.presets.a];await createViewer();
   const web=meta.host==='web';parent.postMessage({type:'m10-capabilities',execution:meta.execution},location.origin);
   document.body.dataset.execution=meta.execution||'native';
   if(web){
-    bindText($('videoStart'),()=>msg("modules.vocal-tract-frame.text.generate_and_download_90"));
     $('sectionCount').replaceChildren(...[33,65,129,257].map(n=>{const o=document.createElement('option');o.value=n;bindText(o,()=>join(()=>join(()=>n,()=>msg("modules.vocal-tract-frame.text.sections_91")),()=>(n===meta.section_count?msg("modules.vocal-tract-frame.text.default_92"):'')));o.disabled=!meta.section_options.includes(n);return o;}));
-    if(!meta.continuous_audio){const note=document.createElement('small');note.className='web-sampling-note';note.append(textNode(()=>msg("modules.vocal-tract-frame.text.for_129_or_257_sections_use_93")));const link=document.createElement('a');link.href='https://www.phonetictoolbox.com/';link.target='_blank';link.rel='noopener noreferrer';bindText(link,()=>msg("modules.vocal-tract-frame.text.download_desktop_app_94"));note.append(link);$('sectionCount').closest('section').querySelector('.sampling-control').after(note);}
+    if(!meta.continuous_audio&&!meta.section_options.includes(129)){const note=document.createElement('small');note.className='web-sampling-note';note.append(textNode(()=>msg("modules.vocal-tract-frame.text.for_129_or_257_sections_use_93")));const link=document.createElement('a');link.href='https://www.phonetictoolbox.com/';link.target='_blank';link.rel='noopener noreferrer';bindText(link,()=>msg("modules.vocal-tract-frame.text.download_desktop_app_94"));note.append(link);$('sectionCount').closest('section').querySelector('.sampling-control').after(note);}
   }
   if(preferenceKey&&retainedSettings.audio){const audio={};for(const k of ['volume','gain_db'])if(Number.isFinite(retainedSettings.audio[k]))audio[k]=retainedSettings.audio[k];if(typeof retainedSettings.audio.device==='string')audio.device=retainedSettings.audio.device;meta.audio_settings={...meta.audio_settings,...audio};await post('audio/settings',audio);}
-  let count=web?(meta.section_count??33):65;if(preferenceKey&&meta.section_options.includes(retainedSettings.sectionCount))count=retainedSettings.sectionCount;try{const current=preferenceKey?null:localStorage.getItem(web?'m10-web-section-count':'m10-section-count-r19'),saved=Number(current??(!web&&!preferenceKey?localStorage.getItem('m10-section-count'):null));if(meta.section_options.includes(saved)&&(web||current!==null||saved!==129))count=saved;}catch{}$('sectionCount').value=count;$('sliceRange').value=Math.floor(count/2);const savedResponse=await response('keyframes/load');if(!savedResponse.ok)throw uiError(msg("modules.vocal-tract-frame.text.could_not_read_keyframes_reopen_the_workspace_95"));const sequence=await savedResponse.json();meta.preset_library=await request('library/load');meta.custom_presets=await request('presets/load');meta.favorites=await request('favorites/load');meta.ipa_chart=await ipaChart;meta.saved_frames=sequence.frames;meta.saved_curve=sequence.pitch_curve||[];meta.saved_pressure=sequence.pressure_curve||[];meta.saved_globals=sequence.global_controls||{};meta.saved_features=sequence.features||[];setupControls();await setPerturbation(sequence.perturbation??retainedSettings.perturbation??null);setupPerturbationControls();setupMonitor(post,()=>closed);await viewer.load();let saved=preferenceKey?(retainedSettings.view??{}):{};try{if(!preferenceKey)saved=JSON.parse(localStorage.getItem('vtl-view-v2')||'{}');}catch{}for(const [id,key] of [['headToggle','head'],['noseToggle','nose'],['labelsToggle','labels'],['teethToggle','teeth'],['fullModelToggle','fullModel']]){if(typeof saved[key]==='boolean')$(id).checked=saved[key];viewer.setOptions({[key]:$(id).checked});}setMode(['organs','airway','overlay'].includes(saved.mode)?saved.mode:'organs');dirty=true;await queuePose();selectInspector('tongue');document.body.dataset.engineState='ready';
-  let heartbeatPending=false;setInterval(async()=>{if(closed||heartbeatPending)return;heartbeatPending=true;try{const s=await(await post('heartbeat')).json();updateAudio(s);document.body.dataset.engineState='ready';}catch(e){setLive(false);document.body.dataset.engineState='offline';if(!$('loadIndicator').hidden)bindText($('loadIndicator'),()=>msg("modules.vocal-tract-frame.text.service_offline_reopen_physiological_parameter_synthesis_96"));}finally{heartbeatPending=false;}},meta.execution==='browser-wasm'?100:meta.host==='web'?500:250);
-  window.addEventListener('pagehide',()=>{request('deactivate').catch(()=>{});});
-}catch(e){bindText($('loadIndicator'),()=>join(()=>msg("modules.vocal-tract-frame.text.load_failed_97"),()=>e.message));document.body.dataset.engineState='failed';if(e.recoveryAvailable===true){const recovery=document.createElement('button');bindText(recovery,()=>msg("modules.vocal-tract-frame.text.export_recovery_copy_99"));recovery.onclick=()=>request('profile/recovery').catch(error=>toast(()=>error.message));$('loadIndicator').append(recovery);}console.error(e);}}
+  let count=web?(meta.section_count??33):65;if(preferenceKey&&meta.section_options.includes(retainedSettings.sectionCount))count=retainedSettings.sectionCount;try{const current=preferenceKey?null:localStorage.getItem(web?'m10-web-section-count':'m10-section-count-r19'),saved=Number(current??(!web&&!preferenceKey?localStorage.getItem('m10-section-count'):null));if(meta.section_options.includes(saved)&&(web||current!==null||saved!==129))count=saved;}catch{}$('sectionCount').value=count;$('sliceRange').value=Math.floor(count/2);
+  meta.preset_library=await request('library/load');
+  if(!meta.preset_library.factory_seeded){
+    try{
+      const packs=await getFactoryCatalog(meta.speaker);
+      meta.preset_library=await request('library/edit',{action:'seed-defaults',packs});
+    }catch(error){
+      if(!meta.preset_library.sets.some(s=>s.presets.length)||error.recoveryAvailable)throw error;
+      toast(()=>join(msg('modules.vocal-tract-frame.factory.seedFailed'),error.message));
+    }
+  }
+  const activeSet=meta.preset_library.sets.find(s=>s.id===meta.preset_library.active);
+  meta.custom_presets=activeSet.presets;meta.favorites=activeSet.favorites;
+  meta.ipa_chart=await ipaChart;
+  setupControls();
+  let sourcePerturbation=retainedSettings.perturbation;
+  if(!preferenceKey){
+    const saved=localStorage.getItem('m10-perturbation-'+meta.speaker);
+    if(saved!==null){try{sourcePerturbation=JSON.parse(saved);}catch{}}
+  }
+  if(sourcePerturbation===undefined){
+    // Older profiles kept the source setting in the sequence document.
+    try{sourcePerturbation=(await request('keyframes/load')).perturbation;}
+    catch(error){toast(()=>error.message);}
+  }
+  await setPerturbation(sourcePerturbation??null);setupPerturbationControls();const monitorHandle=setupMonitor(post,()=>closed);await viewer.load();let saved=preferenceKey?(retainedSettings.view??{}):{};try{if(!preferenceKey)saved=JSON.parse(localStorage.getItem('vtl-view-v2')||'{}');}catch{}savedView=saved;for(const [id,key] of [['headToggle','head'],['noseToggle','nose'],['labelsToggle','labels'],['teethToggle','teeth'],['fullModelToggle','fullModel']]){const setting=viewer.sagittalOnly&&key==='teeth'?'planarTeeth':key;if(typeof saved[setting]==='boolean')$(id).checked=saved[setting];viewer.setOptions({[key]:$(id).checked});}setMode(['organs','airway','overlay'].includes(saved.mode)?saved.mode:'organs');dirty=true;await queuePose(true);selectInspector('tongue');document.body.dataset.engineState='ready';
+  let heartbeatPending=false,hostActive=!document.hidden;
+  async function runHeartbeat(){
+    if(closed||heartbeatPending)return;
+    if((document.hidden||!hostActive)&&!live&&!motionBusy&&!rendering)return;
+    heartbeatPending=true;
+    try{const s=await(await post('heartbeat')).json();updateAudio(s);document.body.dataset.engineState='ready';}
+    catch(e){setLive(false);document.body.dataset.engineState='offline';if(!$('loadIndicator').hidden)bindText($('loadIndicator'),()=>msg("modules.vocal-tract-frame.text.service_offline_reopen_physiological_parameter_synthesis_96"));}
+    finally{heartbeatPending=false;}
+  }
+  const heartbeatTimer=setInterval(()=>void runHeartbeat(),meta.execution==='browser-wasm'?100:meta.host==='web'?500:250);
+  const onHostActive=event=>{if(event.source===parent&&event.origin===location.origin&&event.data?.type==='m10-active'){hostActive=event.data.active!==false;if(hostActive&&!document.hidden)void runHeartbeat();}};
+  const onVisibility=()=>{if(!document.hidden&&hostActive)void runHeartbeat();};
+  window.addEventListener('message',onHostActive);
+  document.addEventListener('visibilitychange',onVisibility);
+  window.addEventListener('pagehide',()=>{clearInterval(heartbeatTimer);window.removeEventListener('message',onHostActive);document.removeEventListener('visibilitychange',onVisibility);monitorHandle?.dispose();chartResizeObserver?.disconnect();vowelSpace?.dispose();viewer?.dispose();request('deactivate').catch(()=>{});});
+}catch(e){parent.postMessage({type:'m10-model-failed',error:e.message},location.origin);bindText($('loadIndicator'),()=>join(()=>msg("modules.vocal-tract-frame.text.load_failed_97"),()=>e.message));document.body.dataset.engineState='failed';if(e.recoveryAvailable===true){const recovery=document.createElement('button');bindText(recovery,()=>msg("modules.vocal-tract-frame.text.export_recovery_copy_99"));recovery.onclick=()=>request('profile/recovery').catch(error=>toast(()=>error.message));$('loadIndicator').append(recovery);}console.error(e);}}
 boot();
 
-document.addEventListener("m10-theme",()=>{drawCharts();viewer.draw2D();viewer.style3D();});
+document.addEventListener("m10-theme",()=>{drawCharts();viewer?.draw2D();viewer?.style3D();});
 // Numeric plots and their scientific readouts remain cached. Existing labels
 // are bound independently; only the tiny orientation legend needs redrawing.
-onLocaleChange(()=>{viewer.orientation();viewer.needsRender=true;});
+onLocaleChange(()=>{if(viewer){viewer.orientation();viewer.needsRender=true;}});

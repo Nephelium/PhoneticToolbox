@@ -279,7 +279,7 @@ def compute_jitter_shimmer(
         return results
     window_sec = float(window_ms) / 1000.0
     frame_centers = (
-        (np.arange(n_frames, dtype=np.float64) + 0.5)
+        np.arange(n_frames, dtype=np.float64)
         * float(frameshift_ms) / 1000.0
     )
     for i, t_center in enumerate(frame_centers):

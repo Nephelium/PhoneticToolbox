@@ -25,10 +25,6 @@ def pack_sources(output, runtime):
             anchor=ROOT/('packages/phonetic_core/src' if source.is_relative_to(ROOT/'packages') else 'backend/src')
             name=source.relative_to(anchor).as_posix();raw=source.read_bytes()
             archive.writestr(name,raw);source_records[name]=hashlib.sha256(raw).hexdigest()
-        model=ROOT/'packages/phonetic_core/src/phonetic_core/spec2wav/data/parameters-v5.npz'
-        if hashlib.sha256(model.read_bytes()).hexdigest()!='e6edbf5c450fc08f4ff4c39d2828a15e24c4dd7286c619308c671ed4df7dffdc':raise ValueError('Approved model identity mismatch')
-        for source in (model,model.with_suffix('.json')):
-            name=source.relative_to(ROOT/'packages/phonetic_core/src').as_posix();raw=source.read_bytes();archive.writestr(name,raw);source_records[name]=hashlib.sha256(raw).hexdigest()
         for name,module in (('openpyxl','openpyxl'),('et_xmlfile','et_xmlfile'),('python_docx','docx'),('xlrd','xlrd')):
             wheel=next(runtime.glob(name+'-*.whl'))
             with zipfile.ZipFile(wheel) as package:

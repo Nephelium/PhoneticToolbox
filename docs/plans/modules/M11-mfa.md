@@ -5,10 +5,10 @@
 ## 现有代码与目标文件
 现有路径均已确认存在；目录内逐函数对应由实施第一步记录，避免把旧类名机械套给新实现。
 
-- [phonetic_toolbox/gui/dialogs/mfa_auto_alignment_dialog.py](../../../phonetic_toolbox/gui/dialogs/mfa_auto_alignment_dialog.py)
-- [phonetic_toolbox/services/mfa_alignment_service.py](../../../phonetic_toolbox/services/mfa_alignment_service.py)
-- [phonetic_toolbox/services/pipelines/mfa_alignment_pipeline.py](../../../phonetic_toolbox/services/pipelines/mfa_alignment_pipeline.py)
-- [phonetic_toolbox/core/transcription/mfa_name_codec.py](../../../phonetic_toolbox/core/transcription/mfa_name_codec.py)
+- `phonetic_toolbox/gui/dialogs/mfa_auto_alignment_dialog.py`
+- `phonetic_toolbox/services/mfa_alignment_service.py`
+- `phonetic_toolbox/services/pipelines/mfa_alignment_pipeline.py`
+- `phonetic_toolbox/core/transcription/mfa_name_codec.py`
 
 拟创建/修改路径（未来实现，不代表已经存在）：
 

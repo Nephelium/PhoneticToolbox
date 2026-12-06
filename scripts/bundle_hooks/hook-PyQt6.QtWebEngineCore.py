@@ -1,4 +1,4 @@
-"""Release WebEngine resources and Chinese/English UI locales only.
+"""Release WebEngine resources and Chinese/English/Japanese UI locales only.
 
 Retain the helper executable, ICU, V8, release resources (including DevTools),
 and PyInstaller's standard binary dependency discovery. Unknown resources
@@ -33,8 +33,8 @@ for source, target in web_datas:
             if not release.is_file():
                 raise RuntimeError('Missing release counterpart for ' + str(file))
             reason = 'Debug-only resource; release counterpart retained'
-        elif root.name == 'qtwebengine_locales' and file.suffix == '.pak' and file.stem not in {'en-US', 'en-GB', 'zh-CN', 'zh-TW'}:
-            reason = 'WebEngine UI locale outside Chinese/English profile'
+        elif root.name == 'qtwebengine_locales' and file.suffix == '.pak' and file.stem not in {'en-US', 'en-GB', 'zh-CN', 'zh-TW', 'ja'}:
+            reason = 'WebEngine UI locale outside Chinese/English/Japanese profile'
         if reason:
             omitted.append({'path': str(file), 'bytes': file.stat().st_size, 'reason': reason})
         else:

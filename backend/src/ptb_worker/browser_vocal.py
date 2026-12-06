@@ -14,12 +14,24 @@ class BrowserVocalRuntime:
         engine.set_section_count(65)
         self.runtime = Runtime(engine, MemoryProfile(), BrowserAudio(engine))
         if checkpoint:
-            self.restore(checkpoint)
+            try:self.restore(checkpoint)
+            except BaseException:
+                self.runtime.close()
+                raise
 
     def restore(self, state):
         runtime = self.runtime
-        if state.get('speaker','JD2')!='JD2':runtime.invoke('speaker/select',{'speaker':state['speaker']})
-        runtime.profile.models=state.get('models',{})
+        if not isinstance(state,dict):raise ValueError('无效的声道模型保存记录')
+        speaker=state.get('speaker','JD2')
+        models=state.get('models',{})
+        if speaker not in ('JD2','JD2-2D','W02','W02-2D') or not isinstance(models,dict) or any(key not in ('JD2','JD2-2D','W02','W02-2D') or not isinstance(value,dict) for key,value in models.items()):
+            raise ValueError('无效的声道模型保存记录')
+        method=state.get('geometry_method')
+        if ((speaker.endswith('-2D') and method!='m10/r21' and (speaker,method)!=('JD2-2D','m10/planar1'))
+                or (not speaker.endswith('-2D') and method=='m10/planar1')):
+            raise ValueError('保存记录的二维与三维声道模型不匹配')
+        if speaker!=runtime.engine.speaker:runtime.invoke('speaker/select',{'speaker':speaker})
+        runtime.profile.models=models
         if state.get('library'):
             runtime.invoke('library/save',state['library'])
         else:
@@ -38,9 +50,11 @@ class BrowserVocalRuntime:
                     section=r.section, section_count=r.engine.section_count, f0=a.f0,
                     lip_width=a.lip_width, larynx_height=a.larynx_height,
                     tongue_shape=a.tongue_shape, lip_shape=a.lip_shape, source=a.source, manual_root=r.manual_root)
+        if pose is not None and a.trill_cycle:
+            pose['trill'] = a.trill_cycle[0]
         return dict(library=r.profile.load_library(r.engine),presets=r.profile.presets, favorites=r.profile.favorites,
                     sequence=r.profile.sequence, audio=dict(device='browser', volume=a.volume, gain_db=a.gain_db), pose=pose,
-                    perturbation=r.perturbation,speaker=r.engine.speaker,models=r.profile.models)
+                    perturbation=r.perturbation,speaker=r.engine.speaker,geometry_method=r.engine.geometry_method,models=r.profile.models)
 
     def invoke(self, op, body):
         if not isinstance(body, dict):
@@ -67,15 +81,26 @@ class BrowserVocalRuntime:
     def dispatch(self, op, body):
         try:
             result = {'value': self.invoke(op, json.loads(body))}
-        except (ValueError, TypeError, KeyError, OverflowError) as error:
+            fields = {
+                'pose': 'pose',
+                'source/update': 'pose',
+                'keyframes': 'sequence',
+                'audio/settings': 'audio',
+                'source/perturbation': 'perturbation',
+            }
+            if op in ('meta', 'speaker/select', 'library/save', 'library/edit', 'library/import', 'presets/save', 'favorites/save'):
+                result['checkpoint'] = self.checkpoint()
+            elif op in fields:
+                key = fields[op]
+                result['checkpoint'] = {key: self.checkpoint()[key]}
+            elif isinstance(result['value'], dict) and (
+                'pose' in result['value'] or (op == 'animation/frame' and not result['value'].get('active', True))
+            ):
+                result['checkpoint'] = {'pose': self.checkpoint()['pose']}
+            return json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
+        except ValueError as error:
             return json.dumps({'error': str(error)}, ensure_ascii=False)
-        fields = {'pose': 'pose', 'source/update':'pose','keyframes': 'sequence', 'presets/save': 'presets',
-                  'favorites/save': 'favorites', 'audio/settings': 'audio','source/perturbation':'perturbation'}
-        if op in ('meta','speaker/select','library/save','library/edit','library/import','presets/save','favorites/save'):
-            result['checkpoint'] = self.checkpoint()
-        elif op in fields:
-            key = fields[op]
-            result['checkpoint'] = {key: self.checkpoint()[key]}
-        elif ('pose' in result['value'] or op=='animation/frame' and not result['value'].get('active',True)):
-            result['checkpoint'] = {'pose': self.checkpoint()['pose']}
-        return json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
+        except (TypeError, KeyError, OverflowError):
+            return json.dumps({'error': '无效的声道请求'}, ensure_ascii=False)
+        except Exception:
+            return json.dumps({'error': '声道计算失败，请重新打开工作区后重试。'}, ensure_ascii=False)

@@ -48,6 +48,10 @@ def active_set(value):
     return result
 
 
+def available_ids(engine, presets):
+    return set(engine.presets) | set(getattr(engine, 'starter_poses', {})) | {p['id'] for p in presets}
+
+
 def validate_library(engine, value):
     active_set(value);sets=[];ids=set();names=set()
     for item in value['sets']:
@@ -56,10 +60,12 @@ def validate_library(engine, value):
         if not isinstance(key,str) or not 1<=len(key)<=64 or key in ids:raise ValueError('构型套装标识重复或无效')
         if label in names:raise ValueError('套装名称已存在：'+label)
         presets=validate_presets(engine,item.get('presets'));common=favorites(item.get('favorites',DEFAULT_FAVORITES))
-        available=set(engine.presets)|{p['id'] for p in presets}
+        available=available_ids(engine, presets)
         if any(k not in available for k in common):raise ValueError('常用构型已不存在，请重新选择')
         ids.add(key);names.add(label);sets.append(dict(id=key,name=label,presets=presets,favorites=common))
     result=dict(version=1,active=value['active'],sets=sets)
+    if value.get('factory_seeded') is True:
+        result['factory_seeded'] = True
     if len(json.dumps(result,ensure_ascii=False,allow_nan=False).encode())>8_000_000:raise ValueError('构型套装合计超过 8 MB，请分开保存')
     return result
 
@@ -69,10 +75,17 @@ def edit_library(engine,value,operation):
     if action=='select':
         result['active']=operation.get('id');active_set(result)
     elif action=='rename':current['name']=name(operation.get('name'),120)
+    elif action=='delete':
+        if operation.get('id') != current['id']:
+            raise ValueError('请选择要删除的当前套装')
+        result['sets'].remove(current)
+        if not result['sets']:
+            result['sets'].append(dict(id=uuid.uuid4().hex,name='空白套装',presets=[],favorites=[]))
+        result['active']=result['sets'][0]['id']
     elif action in ('create','copy'):
         result['sets'].append(dict(id=uuid.uuid4().hex,name=name(operation.get('name'),120),
             presets=copy.deepcopy(current['presets']) if action=='copy' else [],
-            favorites=list(current['favorites']) if action=='copy' else list(DEFAULT_FAVORITES)))
+            favorites=list(current['favorites']) if action=='copy' else ([] if result.get('factory_seeded') else list(DEFAULT_FAVORITES))))
         result['active']=result['sets'][-1]['id']
     else:raise ValueError('无效的构型套装操作')
     return validate_library(engine,result)
@@ -84,7 +97,7 @@ class LibraryProfile:
         raw=self._read_library()
         if raw is None:
             presets=self._legacy_presets(engine)
-            available=set(engine.presets)|{p['id'] for p in presets}
+            available=available_ids(engine, presets)
             # Older saves could leave favorites pointing to removed poses. The
             # old UI omitted those buttons; preserve that view and source bytes.
             raw=initial_library(presets,[k for k in self._legacy_favorites() if k in available])
@@ -106,7 +119,7 @@ class LibraryProfile:
                            sum(duplicates.values())>=sum(max(0,n-1) for n in before.values())):
             raise ValueError('构型名称重复，请先更名：'+next(iter(duplicates)))
         current['presets']=items
-        available=set(engine.presets)|{p['id'] for p in items}
+        available=available_ids(engine, items)
         current['favorites']=[k for k in current['favorites'] if k in available]
         self.save_library(engine,library);return copy.deepcopy(items)
 

@@ -71,5 +71,13 @@ class MediaPermissionTest(unittest.TestCase):
         with self.assertRaises(ValueError):self.permission.arm('unexpected')
         self.assertEqual(self.permission.until,0.)
 
+    def test_inversion_does_not_authorize_a_camera(self):
+        for kind in ('MediaVideoCapture','MediaAudioVideoCapture'):
+            self.permission.arm('microphone')
+            request=Request(kind=kind)
+            with patch.object(QMessageBox,'question') as prompt:self.permission.requested(request)
+            prompt.assert_not_called()
+            self.assertEqual(request.decision,'denied')
+
 
 if __name__=='__main__':unittest.main()

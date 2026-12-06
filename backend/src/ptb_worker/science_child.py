@@ -21,6 +21,7 @@ def main():
     from phonetic_core.catalog import PARAMETER_MAPPING
     from phonetic_core.models.associations import AcousticAssociations
     from phonetic_core.ports.acoustic import AcousticBackends
+    from .neural_runtime import swift
     from phonetic_core.services.acoustic import analyze_audio
     from ptb_api.acoustic_models import AcousticRequest,AcousticInputSnapshot
     limits=Limits(input_bytes=64_000_000,output_bytes=64_000_000,process_bytes=1_000_000_000,timeout_seconds=240)
@@ -48,7 +49,7 @@ def main():
     with ReservedNativeScratch(header['native_scratch'],16_000_000) as scratch:
         policy=request.config.backend_policy.reaper
         backend=PolicyReaper(policy,lambda:Reaper(header['reaper_binary'],scratch,limits)) if policy!='disabled' else None
-        result=analyze_audio(audio,to_core_config(request.config),associations,AcousticBackends(reaper=backend))
+        result=analyze_audio(audio,to_core_config(request.config),associations,AcousticBackends(reaper=backend,swift=swift))
         frame=result.to_dataframe().rename(columns=PARAMETER_MAPPING)
         if frame.empty:raise AcousticFailure('no_parameter_frames')
         wire=build_acoustic_result(result,audio,request,inputs,native_sha256=backend.native_sha256 if backend else None)

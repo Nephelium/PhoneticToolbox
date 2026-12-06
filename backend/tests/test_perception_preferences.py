@@ -21,3 +21,27 @@ def test_audition_gain_and_experiment_volume_are_distinct_account_preferences():
 def test_perception_research_data_are_not_preferences(field):
     with pytest.raises(ValueError, match='invalid_settings_field'):
         validate_values('M15', {field: []})
+
+
+def test_repeat_and_multiplay_defaults_are_validated_preferences():
+    valid = {
+        'defaultPlayCount': 2,
+        'repeatPlayGapMs': 400,
+        'defaultRepeatCount': 3,
+        'repeatLayout': 'random',
+        'avoidAdjacentRepeat': True,
+        'resultFormat': 'eprime',
+    }
+    assert validate_values('M15', valid) == valid
+    for bad in (
+        {'defaultPlayCount': 0},
+        {'defaultPlayCount': 21},
+        {'defaultPlayCount': True},
+        {'repeatPlayGapMs': -1},
+        {'defaultRepeatCount': 0},
+        {'defaultRepeatCount': 101},
+        {'repeatLayout': 'bogus'},
+        {'avoidAdjacentRepeat': 'yes'},
+    ):
+        with pytest.raises(ValueError, match='invalid_settings_field'):
+            validate_values('M15', bad)

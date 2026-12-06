@@ -1,7 +1,9 @@
 # M01-B source_ids: SRC-VOICESAUCE; migration evidence: docs/modules/evidence/M01-core-migration.json
 import numpy as np
-from typing import Dict, Any, Optional
+from typing import Dict, Optional
 from dataclasses import dataclass
+
+DEFAULT_MAX_LIP_GAP_S = 0.2
 
 
 @dataclass(frozen=True)
@@ -59,13 +61,25 @@ def resolve_lip_time_axis(data: dict, companion_start=None) -> LipTimeAxis:
         times = times - times[0]
     return LipTimeAxis(times, indices, sample_count, manual_offset)
 
-def interpolate_lip(data: dict, target_times: np.ndarray, smooth_win: int = 0, companion_start=None) -> Dict[str, np.ndarray]:
-    """Interpolate already parsed metrics. No external file deserialization."""
+def interpolate_lip(
+    data: dict,
+    target_times: np.ndarray,
+    smooth_win: int = 0,
+    companion_start=None,
+    *,
+    max_gap_s: Optional[float] = DEFAULT_MAX_LIP_GAP_S,
+) -> Dict[str, np.ndarray]:
+    """Interpolate already parsed metrics. No external file deserialization.
+
+    Missing/occluded source gaps wider than ``max_gap_s`` (default 200 ms) are
+    preserved as NaN rather than linearly bridged across missing observations.
+    """
     try:
         axis = resolve_lip_time_axis(data, companion_start)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError):
         return {}
     src_times = axis.times + axis.manual_offset
+    target_times = np.asarray(target_times, dtype=float)
 
     # Mapping from internal key to output key
     key_map = {
@@ -86,12 +100,27 @@ def interpolate_lip(data: dict, target_times: np.ndarray, smooth_win: int = 0, c
             continue
         vals = vals[axis.indices]
 
-        # Handle source NaNs: interpolate only using valid points
-        valid_mask = ~np.isnan(vals)
+        # Handle source NaNs: interpolate only using valid points without bridging wide dropout gaps.
+        valid_mask = np.isfinite(vals)
         if np.count_nonzero(valid_mask) < 2:
-            interp_vals = np.full_like(target_times, np.nan)
+            interp_vals = np.full_like(target_times, np.nan, dtype=float)
         else:
-            interp_vals = np.interp(target_times, src_times[valid_mask], vals[valid_mask], left=np.nan, right=np.nan)
+            valid_t = src_times[valid_mask]
+            valid_v = vals[valid_mask]
+            interp_vals = np.interp(target_times, valid_t, valid_v, left=np.nan, right=np.nan)
+            if max_gap_s is not None and len(valid_t) > 1:
+                right = np.searchsorted(valid_t, target_times, side="left")
+                between = (right > 0) & (right < len(valid_t))
+                pos = np.flatnonzero(between)
+                if pos.size:
+                    r = right[pos]
+                    gap = valid_t[r] - valid_t[r - 1]
+                    too_wide = (
+        (gap > max_gap_s + 1e-12)
+        & (np.abs(target_times[pos] - valid_t[r]) > 1e-10)
+        & (np.abs(target_times[pos] - valid_t[r - 1]) > 1e-10)
+    )
+                    interp_vals[pos[too_wide]] = np.nan
 
         # Smoothing
         if smooth_win > 1:
@@ -125,7 +154,9 @@ def _smooth_array(arr: np.ndarray, win: int) -> np.ndarray:
     hr = win - hl
 
     for si, ei in zip(starts, ends):
-        s = int(idx[si]); e = int(idx[ei]); L = e - s + 1
+        s = int(idx[si])
+        e = int(idx[ei])
+        L = e - s + 1
 
         # If segment is too short, keep as is
         if L < win:

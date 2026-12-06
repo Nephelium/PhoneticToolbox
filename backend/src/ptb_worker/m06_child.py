@@ -48,7 +48,8 @@ def compute(header,raw,reaper=None):
         except (ValueError,EOFError):raise ValueError('m06_audio_decode_failed') from None
         if samples.ndim>2 or len(samples)>480000 or len(samples)/rate>10 or (samples.ndim==2 and samples.shape[1]>8):raise ValueError('m06_input_budget')
         source=AudioInput(samples,int(rate))
-        c=extract(c,source,reaper=reaper,diagnostics=diagnostics)
+        from .neural_runtime import swift
+        c=extract(c,source,reaper=reaper,swift=swift,diagnostics=diagnostics)
         if reaper is not None:diagnostics['reaper_binary_sha256']=reaper.sha256
         channels=source.normalized_channels().astype(np.float32);mono=np.mean(channels,axis=1) if channels.ndim>1 else channels
         if action=='extract':spectra=spectrograms(mono.astype(float),int(rate))
@@ -69,6 +70,7 @@ def compute(header,raw,reaper=None):
                   source_ids=['SRC-TDKLATT','REF-KLATT','SRC-PRAAT'],spectrograms=spectra)
     if action=='extract':metadata['curve_time_axis']='arange(N)*0.01; final value held to duration'
     if action=='extract' and c['f0_method']=='reaper':metadata['source_ids'].append('SRC-REAPER')
+    if action=='extract' and c['f0_method']=='swift':metadata['source_ids'].append('SRC-SWIFTF0')
     files.extend([('m06.ptb.json',json.dumps(metadata,ensure_ascii=False,allow_nan=False).encode()),
                   ('parameters.csv',export_parameters(c).encode('utf8'))])
     return files

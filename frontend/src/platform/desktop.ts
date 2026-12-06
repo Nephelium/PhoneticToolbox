@@ -22,7 +22,9 @@ import {recordingPort,installRecordingPort} from './recording.ts';
 import {recordingRequests,type RecordingChannel} from './recording-requests.ts';
 import type {Grant} from '../modules/mfa/port.ts';
 import type { HostCapabilities } from './types.ts';
-import type { DirectoryGrant,ResearchFiles,Spectrogram,ResearchTasks } from './research.ts';
+import type { DirectoryGrant,ResearchFile,ResearchFiles,Spectrogram,ResearchTasks } from './research.ts';
+import type { DesktopMediaPort,MediaProbeResult } from './media-formats.ts';
+import {decodeBase64ToBytes,desktopUploadMediaChunks} from './media-import.ts';
 type Bridge={invoke:(body:string,callback:(value:string)=>void)=>void;preview:(id:string,body:string)=>void;previewReady:{connect:(fn:(id:string,body:string)=>void)=>void};task:(id:string,body:string)=>void;taskReady:{connect:(fn:(id:string,body:string)=>void)=>void}};
 declare global {interface Window {qt?:{webChannelTransport:unknown};QWebChannel?:new(transport:unknown,callback:(channel:{objects:{files:Bridge;updates?:UpdatesChannel;papers?:PapersChannel;feedback?:FeedbackChannel}})=>void)=>unknown}}
 let active:HostCapabilities=browser;
@@ -33,6 +35,7 @@ let windowAction:((action:string)=>void)|undefined;
 export function desktopWindowAction(action:'move'|'minimize'|'maximize'|'close'){windowAction?.(action);}
 export let desktopFontFamilies:(()=>Promise<string[]>)|undefined;
 export let vocalRequest:((op:string,body?:unknown)=>Promise<unknown>)|undefined;
+export let prepareVocalMicrophone:(()=>Promise<void>)|undefined;
 export let manualPacksRequest:((action:string,payload:Record<string,unknown>)=>Promise<unknown>)|undefined;
 export async function initializePlatform(){
   if(!window.qt?.webChannelTransport||!window.QWebChannel)return;
@@ -78,9 +81,10 @@ export async function initializePlatform(){
   }
   const vocalBridge=bridge as Bridge & {vocal?:(id:string,body:string)=>void;vocalReady?:{connect:(callback:(id:string,raw:string)=>void)=>void}};
   if(vocalBridge.vocal&&vocalBridge.vocalReady){
+    prepareVocalMicrophone=()=>call<void>('m05_media',{purpose:'microphone'});
     const requests=new Map<string,{resolve:(value:unknown)=>void;reject:(error:Error)=>void;timer:ReturnType<typeof setTimeout>}>();
     vocalBridge.vocalReady.connect((id,raw)=>{const request=requests.get(id);if(!request)return;requests.delete(id);clearTimeout(request.timer);try{const result=JSON.parse(raw);if(!result.ok)throw responseError(result.error,result.display);request.resolve(result.value);}catch(e){request.reject(e instanceof Error?e:uiError(uiMessage('platform.vocal_tract_request_failed')));}});
-    vocalRequest=(op,body={})=>new Promise((resolve,reject)=>{const id=crypto.randomUUID(),timer=setTimeout(()=>{requests.delete(id);reject(uiError(uiMessage('platform.the_vocal_tract_request_timed_out_reopen_the_module')));},160000);requests.set(id,{resolve,reject,timer});vocalBridge.vocal!(id,JSON.stringify({op,body}));});
+    vocalRequest=(op,body={})=>new Promise((resolve,reject)=>{const id=crypto.randomUUID(),timer=setTimeout(()=>{requests.delete(id);reject(uiError(uiMessage('platform.the_vocal_tract_request_timed_out_reopen_the_module')));},op==='animation/prepare'||op==='preview'?650000:160000);requests.set(id,{resolve,reject,timer});vocalBridge.vocal!(id,JSON.stringify({op,body}));});
   }
   const pending=new Map<string,{resolve:(data:Spectrogram)=>void;reject:(error:Error)=>void;timer:ReturnType<typeof setTimeout>}>();
   bridge.previewReady.connect((id,text)=>{const request=pending.get(id);if(!request)return;pending.delete(id);clearTimeout(request.timer);try{const data=JSON.parse(text);if(!data.ok)throw responseError(data.error,data.display);request.resolve(data.value);}catch(e){request.reject(e instanceof Error?e:uiError(uiMessage('platform.the_spectrogram_could_not_be_read')));}});
@@ -89,7 +93,7 @@ export async function initializePlatform(){
   const nativeTask=<T>(body:unknown):Promise<T>=>new Promise((resolve,reject)=>{
     const id=crypto.randomUUID(),op=(body as {op?:string})?.op;
     // Cleanup must receive the native completion before releasing the task queue.
-    const timer=op==='local_storage_cleanup'?undefined:setTimeout(()=>{taskPending.delete(id);reject(uiError(uiMessage('platform.the_task_operation_timed_out_refresh_the_batch_to')));},op==='m11_component'||op==='m09_vocoder_download'?7230000:op==='manual_packs'?650000:op==='m05_save_finish'?650000:op==='parameters'?350000:300000);
+    const timer=op==='local_storage_cleanup'?undefined:setTimeout(()=>{taskPending.delete(id);reject(uiError(uiMessage('platform.the_task_operation_timed_out_refresh_the_batch_to')));},op==='m11_component'||op==='m09_vocoder_download'||op==='neural_denoise'?7230000:op==='manual_packs'||op==='m05_save_finish'||op==='m05_denoise_finish'||op==='media_convert'||op==='media_to_wav'?650000:op==='parameters'?350000:op==='media_probe'?120000:300000);
     taskPending.set(id,{resolve,reject,timer});bridge.task(id,JSON.stringify(body));
   });
   const task=coalescedRequests(serialRequests(nativeTask),desktopReadKey);
@@ -121,8 +125,8 @@ export async function initializePlatform(){
     const id=crypto.randomUUID();const timer=setTimeout(()=>{pending.delete(id);reject(Error('preview_timeout'));},35000);
     pending.set(id,{resolve,reject,timer});bridge.preview(id,JSON.stringify(body));
   }).then(value=>value as T),body=>JSON.stringify(body));
-  const tasks:ResearchTasks={parent:file=>task({op:'parent',id:file.id}),submit:(operation,inputs,config,layer,key)=>task({op:'submit',operation,inputs:inputs.map(item=>Object.fromEntries(Object.entries(item).filter(([,v])=>v!=null).map(([role,file])=>[role,role==='parent_result'?file:(file as {id:string}).id]))),config,layer,idempotency_key:key}),
-    vocoderStatus:()=>task({op:'m09_vocoder_status'}),downloadVocoder:()=>nativeTask({op:'m09_vocoder_download'}),
+  const tasks:ResearchTasks={denoise:(file,channel)=>nativeTask({op:'neural_denoise',id:file.id,channel}),parent:file=>task({op:'parent',id:file.id}),submit:(operation,inputs,config,layer,key)=>task({op:'submit',operation,inputs:inputs.map(item=>Object.fromEntries(Object.entries(item).filter(([,v])=>v!=null).map(([role,file])=>[role,role==='parent_result'?file:(file as {id:string}).id]))),config,layer,idempotency_key:key}),
+    vocoderStatus:()=>task({op:'m09_vocoder_status'}),downloadVocoder:(kind='vocoder')=>nativeTask({op:'m09_vocoder_download',kind}),
     chooseInferencePython:()=>call('m09_pick_python'),checkInferencePython:grant=>task({op:'m09_check_python',grant}),
     reconstruct:(file,config,key)=>task({op:'reconstruct',id:file.id,config,key}),reconstructionPreview:(file,config)=>task({op:'reconstruction_preview',id:file.id,config}),reconstructions:()=>task({op:'reconstructions'}),cancelJob:id=>task({op:'cancel_job',id}),saveJob:(id,directory)=>task({op:'save_job',id,directory}),
     egg:async(file,config,key)=>{const {exportFontSnapshot}=await import('../state/fonts.ts');return task({op:'egg',id:file.id,config:{...config,font:config.font??exportFontSnapshot()},key});},eggJobs:()=>task({op:'egg_jobs'}),eggFonts:font=>task({op:'egg_fonts',font}),
@@ -130,14 +134,39 @@ export async function initializePlatform(){
     async result(job,id,sha){const value=await task<{base64:string;sha256:string}>({op:'result',job,id});if(value.sha256!==sha)throw uiError(uiMessage('platform.the_result_source_has_changed'));const text=atob(value.base64);return Uint8Array.from(text,c=>c.charCodeAt(0)).buffer;},
     list:()=>task({op:'list'}),get:id=>task({op:'get',id}),cancel:id=>task({op:'cancel',id}),job:id=>task({op:'job',id}),
     retry:(id,key)=>task({op:'retry',id,key}),save:(id,directory,besideSources=false)=>task({op:'save',id,directory,beside_sources:besideSources})};
-  desktopFiles={kind:'desktop',tasks:hello.tasks?tasks:undefined,choose:(purpose:DirectoryGrant['purpose'])=>call('choose',{purpose}),
+  let hasImported=false;
+  const mediaPort:DesktopMediaPort={
+    stage:(file,onProgress)=>desktopUploadMediaChunks(nativeTask,file,onProgress),
+    release:id=>task({op:'media_upload_abort',id}).then(()=>undefined),
+    probe:id=>nativeTask<MediaProbeResult>({op:'media_probe',id}),
+    async toWav(file,preserveBounds=true){
+      const staged=await desktopUploadMediaChunks(nativeTask,file);
+      const value=await nativeTask<{wav:string;name:string}>({op:'media_to_wav',id:staged.id,preserve_bounds:preserveBounds});
+      return new File([decodeBase64ToBytes(value.wav)],value.name,{type:'audio/wav',lastModified:file.lastModified});
+    },
+    convert:(id,directoryId,config,coverId)=>nativeTask({op:'media_convert',id,directory:directoryId,config,cover_id:coverId}),
+    async importFiles(files,onProgress){
+      const imported:ResearchFile[]=[];
+      for(let i=0;i<files.length;i++){
+        const file=files[i];
+        const staged=await desktopUploadMediaChunks(nativeTask,file,p=>onProgress?.((i+p)/Math.max(1,files.length)));
+        const item=await nativeTask<ResearchFile>({op:'media_import_register',id:staged.id});
+        imported.push(item);
+        hasImported=true;
+      }
+      onProgress?.(1);
+      return imported;
+    },
+  };
+  desktopFiles={kind:'desktop',tasks:hello.tasks?tasks:undefined,choose:(purpose:DirectoryGrant['purpose'])=>call('choose',{purpose}),media:mediaPort,
+    addImported:async(files,onProgress)=>mediaPort.importFiles(files,onProgress),
     annotation:hello.tasks?{async audio(file){const value=await task<{base64:string;sha256:string;sourceDuration:number;previewNote:string}>({op:'annotation_audio',id:file.id});const text=atob(value.base64),bytes=new Uint8Array(text.length);for(let i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i);return {buffer:bytes.buffer,sha256:value.sha256,sourceDuration:value.sourceDuration,previewNote:value.previewNote};},scan:directory=>task({op:'annotation_scan',directory}),lip:file=>task({op:'annotation_lip',id:file.id}),target:(file,role,suffix)=>task({op:'annotation_target',id:file.id,role,suffix}),save:body=>task({op:'annotation_save',...body})}:undefined,
     parameters:(file,view)=>task({op:'parameters',id:file.id,view}),capture:()=>call('capture'),
     eggPreview:hello.tasks?{open:file=>task({op:'egg_preview_open',id:file.id}),
       update:(_file,session,config)=>task({op:'egg_preview_update',session,config}),
       close:(_file,session)=>task({op:'egg_preview_close',session})}:undefined,
     convertLip:hello.tasks?file=>task({op:'convert_lip',id:file.id}):undefined,
-    list:(id='',recursive=false)=>!id?Promise.resolve([]):task({op:recursive?'research_scan':'file_list',id}),
+    list:(id='',recursive=false)=>(!id&&!hasImported)?Promise.resolve([]):task({op:recursive&&id?'research_scan':'file_list',id}),
     async previewAudio(file){const v=await task<{base64:string;sha256:string;sourceDuration:number;previewNote:string}>({op:'research_audio',id:file.id});const text=atob(v.base64),bytes=new Uint8Array(text.length);for(let i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i);return {buffer:bytes.buffer,sha256:v.sha256,sourceDuration:v.sourceDuration,previewNote:v.previewNote};},
     async read(file,signal){signal?.throwIfAborted();const v=await task<{base64:string;sha256:string}>({op:'file_read',id:file.id});signal?.throwIfAborted();const text=atob(v.base64),bytes=new Uint8Array(text.length);for(let i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i);return {buffer:bytes.buffer,sha256:v.sha256};},
     textgrid:file=>task({op:'file_textgrid',id:file.id}),

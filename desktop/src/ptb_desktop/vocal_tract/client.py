@@ -57,8 +57,9 @@ class VocalTractClient:
     def invoke(self,op,body=None):
         if op=='shutdown':self.close();return {'closed':True}
         request_id=uuid.uuid4().hex;q=queue.Queue()
-        data=json.dumps({'id':request_id,'op':op,'body':body or {}},ensure_ascii=False,allow_nan=False)
-        if len(data)>8_000_000:raise ValueError('姿势序列超过消息容量，请分段保存。')
+        data=json.dumps({'id':request_id,'op':op,'body':body or {}},ensure_ascii=False,allow_nan=False,separators=(',',':'))
+        # readline counts the terminating newline as part of the worker message.
+        if len(data)+1>8_000_000:raise ValueError('姿势序列超过消息容量，请分段保存。')
         try:
             with self.start_lock:
                 self.start();p=self.process

@@ -559,5 +559,17 @@
   "platform.pcm_8_16_24_32_bit_and_float_32": "PCM 8/16/24/32ビット、FLOAT 32/64ビットのWAVに対応しています。",
   "platform.audio_exceeds_the_preview_memory_budget_value_mb_file": "音声がプレビューメモリーの上限（ファイル{v0} MB、3200万サンプル値）を超えています。先に短い音声を切り出してください。",
   "platform.audio_contains_nonfinite_samples_and_cannot_be_previewed_safely": "音声に非有限値のサンプルがあるため、安全にプレビューできません。",
-  "platform.audio_decoding_failed": "音声のデコードに失敗しました。"
+  "platform.audio_decoding_failed": "音声のデコードに失敗しました。",
+  "platform.settings_field_rejected": "{module} の一部設定がサーバーに拒否されました（HTTP 422）。他モジュールの保存を妨げないよう同期キューから除外しました。",
+  "platform.usage.legacy_unrecorded": "旧版スキャンの使用量は未記録",
+  "platform.usage.zero": "入力 0 · 出力 0 tokens",
+  "platform.usage.unreported": "未報告",
+  "platform.usage.partial": "（一部）",
+  "platform.usage.partial_requests": "（一部リクエスト）",
+  "platform.usage.input": "入力 {value}",
+  "platform.usage.output": "出力 {value} tokens",
+  "platform.usage.total": "合計 {value}",
+  "platform.usage.cache_hit_rate": "キャッシュヒット率 {rate}%{suffix}",
+  "platform.usage.cache_no_countable": "計上可能な入力なし",
+  "platform.usage.cache_unreported": "キャッシュ未報告"
 }

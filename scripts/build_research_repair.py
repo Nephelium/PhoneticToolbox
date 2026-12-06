@@ -16,7 +16,7 @@ for source, dest in [('frontend/dist', 'frontend/dist'), ('resources/vocal_tract
                      ('contracts', 'contracts'), ('backend/migrations', 'backend/migrations'),
                      ('docs/manual', 'docs/manual'), ('third_party/source-registry.json', 'third_party'),
                      ('third_party/licenses', 'third_party/licenses'),
-                     ('phonetic_toolbox/core/acoustic/reaper.exe', 'resources/research')]:
+                     ('resources/research/reaper.exe', 'resources/research')]:
     args += ['--add-data', str(ROOT / source) + ';' + dest]
 for package in ['ptb_worker', 'ptb_api', 'phonetic_core', 'uvicorn']:
     args += ['--collect-submodules', package]

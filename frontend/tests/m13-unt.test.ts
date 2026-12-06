@@ -1,29 +1,35 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {existsSync, readFileSync} from 'node:fs';
 import {autoErhuaPairs,convertText,createDraft,moveErhuaPairs,plainOutput,restoreDraft,snapshotDraft,variantsFor} from '../src/modules/mandarin-ipa/state.ts';
 import {untTranscription,untVersion} from '../src/modules/mandarin-ipa/unt.ts';
 import {normalizeReading,readingRepairs} from '../src/modules/mandarin-ipa/reading-repairs.ts';
 
 test('Unt revision and authorized reading repairs preserve all unaffected legacy cells and row order',()=>{
-  const path=new URL('../../phonetic_toolbox/gui/resources/ipa_trans/ipa_converter.html',import.meta.url);
-  const legacy=readFileSync(path,'utf8');
-  assert.equal(createHash('sha256').update(legacy).digest('hex'),'11a5c8cc7315d04bc2beece64519247ab86f80e7e9fb37510704b8d1e4ec6451');
-  const rows=JSON.parse(legacy.match(/const\s+ipaData\s*=\s*(\[[\s\S]*?\]);/)![1].replace(/([:,]\s*)NaN(?=\s*[,}\]])/g,'$1null'));
   const current=JSON.parse(readFileSync(new URL('../src/modules/mandarin-ipa/ipa-data.json',import.meta.url),'utf8'));
-  assert.equal(current.rows.length,rows.length);
-  let corrected=0,restored=0;
-  for(let i=0;i<rows.length;i++){
-    const before=Object.values(rows[i]) as (string|number|null)[],after=current.rows[i];
-    const reading=normalizeReading(String(before[2]??''),Number(before[1]),String(before[0]));
-    const repair=readingRepairs.find(r=>r.characters.includes(String(before[0]))&&r.legacy_pinyin===before[2]&&r.legacy_tone===before[1]);
-    assert.equal(after[0],before[0],`character row ${i}`);
-    assert.deepEqual(after.slice(1,3),[reading.tone,reading.pinyin||before[2]],`reading row ${i}`);
-    if(repair){if(!repair.overwrite_existing_mismatched_reading)assert(before.slice(3,11).every(v=>v===null));assert(after.slice(3,11).every((v:unknown)=>typeof v==='string'&&v));corrected++;}
-    else{assert.deepEqual(after.slice(3,11),before.slice(3,11),`mapping row ${i}`);if(before[2]===null&&reading.pinyin==='nan')restored++;}
+  const path=new URL('../../phonetic_toolbox/gui/resources/ipa_trans/ipa_converter.html',import.meta.url);
+  assert.equal(current.source_sha256,'11a5c8cc7315d04bc2beece64519247ab86f80e7e9fb37510704b8d1e4ec6451');
+  if(existsSync(path)){
+    const legacy=readFileSync(path,'utf8');
+    assert.equal(createHash('sha256').update(legacy).digest('hex'),current.source_sha256);
+    const rows=JSON.parse(legacy.match(/const\s+ipaData\s*=\s*(\[[\s\S]*?\]);/)![1].replace(/([:,]\s*)NaN(?=\s*[,}\]])/g,'$1null'));
+    assert.equal(current.rows.length,rows.length);
+    let corrected=0,restored=0;
+    for(let i=0;i<rows.length;i++){
+      const before=Object.values(rows[i]) as (string|number|null)[],after=current.rows[i];
+      const reading=normalizeReading(String(before[2]??''),Number(before[1]),String(before[0]));
+      const repair=readingRepairs.find(r=>r.characters.includes(String(before[0]))&&r.legacy_pinyin===before[2]&&r.legacy_tone===before[1]);
+      assert.equal(after[0],before[0],`character row ${i}`);
+      assert.deepEqual(after.slice(1,3),[reading.tone,reading.pinyin||before[2]],`reading row ${i}`);
+      if(repair){if(!repair.overwrite_existing_mismatched_reading)assert(before.slice(3,11).every(v=>v===null));assert(after.slice(3,11).every((v:unknown)=>typeof v==='string'&&v));corrected++;}
+      else{assert.deepEqual(after.slice(3,11),before.slice(3,11),`mapping row ${i}`);if(before[2]===null&&reading.pinyin==='nan')restored++;}
+    }
+    assert.equal(corrected,10);assert.equal(restored,29);
   }
-  assert.equal(corrected,10);assert.equal(restored,29);
+  assert.equal(current.row_count,21572);
+  assert.equal(current.rows.length,21572);
+  assert.deepEqual(current.reading_revision,{version:current.reading_revision.version,repaired_rows:10,restored_nan_rows:29});
   assert.deepEqual(current.unt_revision,untVersion);
   assert.equal(untVersion.revisionHistoryThrough,'2024-10-11');
   assert.equal(untVersion.articleTextSha256.length,64);

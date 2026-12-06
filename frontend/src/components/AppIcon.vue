@@ -1,6 +1,7 @@
 <script setup lang="ts">
 defineProps<{name?:string}>();
 const paths:Record<string,string>={
+ image:'M3 4h18v16H3ZM3 17l6-6 4 4 3-3 5 5M15 8h.01',
  map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16M15 5v16',
  home:'M3 10 12 3l9 7M5 9v12h5v-7h4v7h5V9', search:'M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
  sliders:'M3 6h7m4 0h7M3 12h12m4 0h2M3 18h3m4 0h11M10 3v6m5 0v6M6 15v6',
@@ -26,6 +27,7 @@ const paths:Record<string,string>={
  sun:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
  clock:'M12 6v6l4 3M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',play:'M7 3l14 9-14 9Z',pause:'M7 4v16M17 4v16',stop:'M5 5h14v14H5Z',
  book:'M12 5Q6 1 2 4v16q5-3 10 0 5-3 10 0V4q-4-3-10 1Zm0 0v15',update:'M21 9a9 9 0 1 0-1 10M21 2v7h-7',
+ convert:'M4 7h12l-3-3m3 3-3 3M20 17H8l3-3m-3 3 3 3',
 };
 </script>
 <template>

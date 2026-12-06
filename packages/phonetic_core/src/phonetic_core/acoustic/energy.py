@@ -37,10 +37,12 @@ def compute_energy(
     calibration_db = -10 * np.log10((20e-6) ** 2)
 
     for k in range(nf):
-        # Using centered window for better alignment with F0
+        # Define full win-sample centered window before clipping to recording bounds.
         mid_point = frame_sample_index(fs, frameshift_ms, k)
-        start_idx = max(0, mid_point - win // 2)
-        end_idx = min(len(y), mid_point + win // 2)
+        start_raw = mid_point - win // 2
+        end_raw = start_raw + win
+        start_idx = max(0, start_raw)
+        end_idx = min(len(y), end_raw)
 
         seg = y[start_idx:end_idx]
 
@@ -72,8 +74,10 @@ def compute_rms(
     rms = np.full(len(F0), np.nan, dtype=float)
     for index in range(len(F0)):
         center = frame_sample_index(fs, frameshift_ms, index)
-        start = max(0, center - win_samples // 2)
-        end = min(len(y), center + win_samples // 2)
+        start_raw = center - win_samples // 2
+        end_raw = start_raw + win_samples
+        start = max(0, start_raw)
+        end = min(len(y), end_raw)
         segment = np.asarray(y[start:end], dtype=float)
         if segment.size:
             rms[index] = float(np.sqrt(np.mean(segment * segment)))

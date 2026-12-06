@@ -3,6 +3,8 @@ from pathlib import Path
 from .egg_runtime import command as compatible_command, fingerprint
 from .acoustic_errors import AcousticFailure
 
+__all__ = ['command', 'fingerprint']
+
 
 def command(request, pipe):
     try:

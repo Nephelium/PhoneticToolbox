@@ -28,7 +28,7 @@ dialog.note-pink{--note-paper:#fbe3e9;--note-rule:#d7b0bd;--note-ink:#643e4d}
 .annotation-note-dialog :deep(.dialog-actions .primary){background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .note-input-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 textarea{display:block;width:100%;min-height:160px;max-height:45vh;resize:vertical;border:0;border-radius:3px;background:transparent;color:inherit;font:inherit;line-height:1.95;padding:4px 2px;box-shadow:none}
-textarea::placeholder{color:inherit;opacity:.5}textarea:focus-visible{outline:1px solid var(--note-rule);outline-offset:6px}
+textarea::placeholder{color:inherit;opacity:.5}textarea:focus-visible{outline:none;border-bottom:2px solid var(--note-rule);background:color-mix(in srgb,var(--note-rule) 12%,transparent)}
 .note-error{font-size:.86rem;line-height:1.6}.note-error button{font:inherit}
 [data-theme=dark] dialog.annotation-note-dialog{--note-paper:#393425;--note-rule:#796a3b;--note-ink:#f4e6b8;box-shadow:0 20px 65px #0006}
 [data-theme=dark] dialog.note-green{--note-paper:#29372b;--note-rule:#5c7857;--note-ink:#dfefd5}

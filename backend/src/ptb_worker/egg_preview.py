@@ -60,10 +60,21 @@ def preview_files(result, config, settings, first, last, *, cache=None, include_
     if main is None:
         t, cq, sq = cq_segment(result, start, end, config, use_raw_signal=raw)
         visible, cell, rows, suggested = spectral_view(result, config, first, last)
+        egg_f0_times = (
+            getattr(result, 'egg_praat_f0_times', None)
+            if settings.egg_f0_method == 'praat/2'
+            else result.gci_f0_times
+        )
+        egg_f0_values = (
+            getattr(result, 'egg_praat_f0_values', None)
+            if settings.egg_f0_method == 'praat/2'
+            else result.gci_f0_values
+        )
         main = dict(cq=series(t,cq), sq=series(t,sq),
             praat=series(result.audio_f0_times,result.audio_f0_values),
-            gci_f0=series(result.gci_f0_times,result.gci_f0_values) if settings.keep_gci_f0 else series([],[]),
+            gci_f0=series(egg_f0_times,egg_f0_values) if settings.keep_gci_f0 else series([],[]),
             reaper=series(result.reaper_f0_times,result.reaper_f0_values) if settings.keep_reaper_f0 else None,
+            swift=series(result.swift_f0_times,result.swift_f0_values) if settings.keep_swift_f0 else None,
             spectral_extent=(start,end,0.,rows*cell), spectral_shape=visible.shape,
             suggested_db_range=suggested,
             _spectral_db=visible if cache is not None and visible.nbytes <= SPECTRAL_CACHE_BYTES else None)

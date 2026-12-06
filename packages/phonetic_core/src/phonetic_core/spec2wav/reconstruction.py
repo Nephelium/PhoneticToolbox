@@ -1,6 +1,7 @@
 """Bounded array-only v2 reconstruction with task-local phase initialization."""
 import numpy as np
 from scipy.signal.windows import hann
+from .image_sampling import reduce_image, sampling_metadata
 
 
 def window_pad(window,n_fft):
@@ -34,13 +35,15 @@ def istft(spectrum,n_fft,hop,window,length):
 
 def reconstruct(gray,*,time_start=0.,time_end=1.,freq_start=0.,freq_end=11025.,min_db=-30.,max_db=0.,win_length_ms=10.,n_iter=32,target_sr=44100,seed=0):
     gray=np.asarray(gray)
-    if gray.ndim!=2 or gray.dtype!=np.uint8 or min(gray.shape)<2 or gray.size>1_000_000:raise ValueError('invalid_spectrogram_image')
+    if gray.ndim!=2 or gray.dtype!=np.uint8 or min(gray.shape)<2 or gray.size>25_000_000:raise ValueError('invalid_spectrogram_image')
     values=(time_start,time_end,freq_start,freq_end,min_db,max_db,win_length_ms)
     if not all(np.isfinite(v) for v in values):raise ValueError('invalid_spectrogram_config')
     if not (0<=time_start<time_end and time_end-time_start<=30 and 0<=freq_start<freq_end<=48000 and -160<=min_db<max_db<=20 and 0<win_length_ms<=1000):raise ValueError('invalid_spectrogram_config')
     if type(n_iter)!=int or not 1<=n_iter<=256 or type(seed)!=int or not 0<=seed<=4294967295 or target_sr not in (0,8000,16000,22050,24000,32000,44100,48000,96000):raise ValueError('invalid_spectrogram_config')
     native_sr=int(2*freq_end)
     if native_sr<2:raise ValueError('invalid_spectrogram_config')
+    original_shape=gray.shape
+    gray=reduce_image(gray,row_scale=freq_end/(freq_end-freq_start),max_rows=8193)
     magnitude=10**((max_db-np.flipud(gray)/255.*(max_db-min_db))/10.)*10
     # Explicit behavior correction: v2 ignored freq_start. Zero-start is exact v2.
     if freq_start:
@@ -72,4 +75,5 @@ def reconstruct(gray,*,time_start=0.,time_end=1.,freq_start=0.,freq_end=11025.,m
         frequency_mapping='legacy-zero-start' if freq_start==0 else 'band-interpolation-zero-fill-v1',
         magnitude_mapping='legacy-10log10-times10',resampling='linear-interpolation',
         pcm16_clipped_samples=int(np.count_nonzero((audio>=1)|(audio< -1))),
+        **sampling_metadata(original_shape,gray.shape),
         warning='Magnitude-only approximate reconstruction; original phase cannot be recovered.'))

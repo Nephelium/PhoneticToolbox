@@ -1,16 +1,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {frameIntervals,silentAt} from '../public/vocal-tract/keyframes.js';
-import {moveControl,PoseHistory} from '../public/vocal-tract/controls.mjs';
+import {moveControl,editJaw,PoseHistory} from '../public/vocal-tract/controls.mjs';
 import {areaReadout} from '../public/vocal-tract/area-view.mjs';
 import {readFileSync} from 'node:fs';
-import {registerNose} from '../public/vocal-tract/anatomy.mjs';
+import {registerNose,registerHead} from '../public/vocal-tract/anatomy.mjs';
 import {planeSegments,stitch,sectionPaths} from '../public/vocal-tract/geometry.mjs';
 import {presetSymbol,presetInputName} from '../public/vocal-tract/presets.js';
 import {sectionView} from '../public/vocal-tract/section-view.mjs';
 import {canvasFont} from '../public/vocal-tract/fonts.js';
 import {buildPresetChart} from '../src/modules/vocal-tract/preset-chart.ts';
 import type {Catalog} from '../src/modules/ipa-plus/types.ts';
+
+for(const speaker of ['JD2','JD2-2D','W02','W02-2D'])test(speaker+' jaw drag and slider carry tongue targets and preserve independent lip/root controls',()=>{
+  const names='HX HY JX JA LP LD VS VO TCX TCY TTX TTY TBX TBY TRX TRY TS1 TS2 TS3'.split(' ');
+  const anatomicalModel=speaker.replace('-2D','');
+  const anatomy=readFileSync(new URL('../../resources/vocal_tract/native/'+anatomicalModel+'.speaker',import.meta.url),'utf8');
+  const jaw=anatomy.match(/<jaw\s+[^>]*fulcrum_x="([^"]+)"[^>]*fulcrum_y="([^"]+)"/);
+  assert(jaw);assert.deepEqual(jaw.slice(1).map(Number),[-6.5,2]);
+  const meta={speaker,parameters:names.map(name=>({name,min:-10,max:10}))};
+  const base=[.13,-4,0,-3,0,1,0,0,0,-1.8,4.4,-1,2.4,-.6,-2.8,-3,0,0,0];
+  const off={linkLips:false,manualRoot:false};
+  const slider=editJaw(meta,base,-6,-.2,off).params;
+  assert.deepEqual(moveControl(meta,base,'jaw',-.2,-.6,off).params,slider);
+  assert.equal(slider[5],base[5]);assert.deepEqual(slider.slice(14),base.slice(14));
+  for(const i of [9,11,13])assert(slider[i]<base[i]);
+  const restored=editJaw(meta,slider,-3,0,off).params;
+  assert(restored.every((value:number,i:number)=>Math.abs(value-base[i])<1e-12));
+  const manual=editJaw(meta,base,-6,0,{linkLips:true,manualRoot:true}).params;
+  assert(manual[5]>base[5]&&manual[15]<base[15]);assert.deepEqual(manual.slice(0,2),base.slice(0,2));
+});
 
 test('M10-R11 preserves lateral air at midline contact and reports complete closure',()=>{
   const upper=Array(96).fill(0),lower=Array(96).fill(0);upper[20]=.5;upper[21]=.5;
@@ -33,19 +51,19 @@ test('M10-R11 undo/redo records an independent larynx edit without mutating hyoi
 test('M10-R9 includes the entire Plus matrix, literal examples and the original 107 symbols',()=>{
   const catalog=JSON.parse(readFileSync(new URL('../src/modules/ipa-plus/data/catalog.json',import.meta.url),'utf8')) as Catalog;
   const chart=buildPresetChart(catalog),matrix=catalog.charts.ipa.find(s=>s.id==='extended')!;
-  assert.equal(chart.consonants.columns.length,14);assert.equal(chart.consonants.rows.length,13);
+  assert.equal(chart.consonants.columns.length,15);assert.equal(chart.consonants.rows.length,13);
   assert.deepEqual(chart.consonants.columns,matrix.columns);
   assert.deepEqual(chart.consonants.rows,matrix.rows!.map(row=>({label:row.label,cells:row.cells.map(cell=>cell.ids)})));
-  const ids=chart.consonants.rows.flatMap(row=>row.cells.flat());assert.equal(ids.length,186);
+  const ids=chart.consonants.rows.flatMap(row=>row.cells.flat());assert.equal(ids.length,223);
   const entries=new Map(chart.entries.map(e=>[e.id,e]));
   for(const id of ids){const e=catalog.entries.find(e=>e.id===id)!;assert.equal(e.insertionMode,'literal');assert.deepEqual(entries.get(id),{id,display:e.display,insertText:e.insertText,nameZh:e.nameZh});}
   const symbols=new Set(chart.entries.map(e=>e.insertText));
-  for(const symbol of ['pʰ','m̥','t͡s','ɓ','pʼ','ʘ'])assert.ok(symbols.has(symbol),symbol);
+  for(const symbol of ['pʰ','m̥','ts','ɓ','pʼ','ʘ'])assert.ok(symbols.has(symbol),symbol);
   const base=catalog.entries.filter(e=>e.system==='ipa'&&!e.isExample&&e.insertionMode==='literal'&&e.display!=='ʼ'&&['pulmonic','vowels','nonpulmonic','other'].includes(e.section));
   assert.equal(base.length,107);for(const e of base)assert.ok(entries.has(e.id));
   assert.deepEqual(chart.vowels,catalog.charts.ipa.find(s=>s.id==='vowels')!.points);
   assert.deepEqual(chart.extras,base.filter(e=>['nonpulmonic','other'].includes(e.section)).map(e=>e.id));
-  for(const name of ['pʰ','/pʰ/','[m̥]','t͡s'])assert.ok(symbols.has(presetInputName(name,symbols)));
+  for(const name of ['pʰ','/pʰ/','[m̥]','ts'])assert.ok(symbols.has(presetInputName(name,symbols)));
 });
 
 test('M10-R8 cross-section centimetres are isotropic and fixed at native zero',()=>{
@@ -80,25 +98,11 @@ test('M10-R6 maps old bare, slash and bracket IPA names without guessing free na
   assert.equal(presetSymbol('[ɧ]',symbols),'ɧ');
   for(const name of ['自存 /a/','g','al','',undefined])assert.equal(presetSymbol(name,symbols),null);
 });
-test('M10 interval names and exact consecutive boundaries',()=>{
-  const frames=[{name:'/n/',duration:.6},{name:'/a/',duration:.3},{preset:'i',duration:1}];
-  const out=frameIntervals(frames);assert.equal(out[0].name,'/n/');assert.equal(out[1].start,.6);assert.equal(out[2].end,1.9);
-  frames[0].duration=1;assert.equal(frameIntervals(frames)[1].start,1);
-});
 test('M10 side drag reaches native lateral bracing range',()=>{
   const meta={parameters:[{name:'TS3',min:-1,max:1}]};
   assert.ok(moveControl(meta,[0],'side3',0,-1).params[0]<-.8);
   assert.equal(moveControl(meta,[0],'side3',0,.5).params[0],.15);
   assert.equal(moveControl(meta,[0],'side3',0,10).params[0],1);
-});
-test('M10 silent intervals exclude F0 at exact start and include next pose at end',()=>{
-  const frames=[{duration:.2},{duration:.05,silent:true},{duration:.25}];
-  assert.equal(silentAt(frames,.3999),false);
-  assert.equal(silentAt(frames,.4),true);
-  assert.equal(silentAt(frames,.4999),true);
-  assert.equal(silentAt(frames,.5),false);
-  assert.equal(frameIntervals(frames)[1].name,'静音');
-  assert.equal(silentAt([{duration:.05,silent:true}],1),true);
 });
 test('M10 tongue root and hyoid have two-axis control',()=>{
   const meta={parameters:['TRX','TRY','HX','HY'].map(name=>({name,min:-10,max:10}))};
@@ -107,10 +111,10 @@ test('M10 tongue root and hyoid have two-axis control',()=>{
 });
 test('M10 nasal sections stay within the reference head without artificial floor chords',()=>{
   const load=(name:string)=>JSON.parse(readFileSync(new URL('../public/vocal-tract/assets/'+name+'.json',import.meta.url),'utf8'));
-  const original=load('nasal'),nose=registerNose(original),head=load('head');
+  const original=load('nasal'),nose=registerNose(original),head=registerHead(load('head'));
   assert.equal(nose.triangles,original.triangles);
   assert.equal(nose.vertices.length,original.vertices.length);
-  for(let i=0;i<head.vertices.length;i+=3){const [x,y,z]=head.vertices.slice(i,i+3);head.vertices.splice(i,3,(z-.127)*100+6.5,(y-1.85)*85-1,x*80);}
+
   const envelope=stitch(planeSegments(head.vertices,head.triangles))[0];
   const inside=(p:number[])=>{let value=false;for(let i=0,j=envelope.length-1;i<envelope.length;j=i++){const a=envelope[i],b=envelope[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])value=!value;}return value;};
   for(const z of [-.5,.5]){

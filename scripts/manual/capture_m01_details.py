@@ -16,7 +16,7 @@ from verification_artifacts import verification_run
 
 def run(args, out, scratch):
     capture = Capture(args, out, scratch, 'm01', 'parameter-estimation',
-                      reaper_binary=ROOT / 'phonetic_toolbox/core/acoustic/reaper.exe')
+                      reaper_binary=ROOT / 'resources/research/reaper.exe')
     from PyQt6.QtWidgets import QFileDialog
     config = json.loads((ROOT / 'local-data/manual-authoring/sources.json').read_text(encoding='utf-8'))
     source = Path(config['egg'])

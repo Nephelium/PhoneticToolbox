@@ -4,13 +4,14 @@ import {tr,messageText,type MessageDescriptor} from '../../i18n/index.ts';
 import type { components } from '../../../../contracts/generated/api';
 import type { Workspace } from '../../state/workspace.ts';
 import type { ResearchFile,DirectoryGrant,Tier } from '../../platform/research.ts';
+import { stripMediaExtension } from '../../platform/media-formats.ts';
 import schema from '../../../../contracts/schemas/acousticrequest.json' with {type:'json'};
 export type Settings=components['schemas']['AcousticSettings'];
 export type SettingKey=keyof Settings;
 export type Extended=components['schemas']['AcousticExtended'];
 export type EggSettings=components['schemas']['JointEggSettings'];
-export const extendedDefaults=():Extended=>({revision:'bounded/1',max_duration_s:1800,audio_channel:null,egg:null,channel_overrides:{}});
-export const eggDefaults=():EggSettings=>({egg_channel:0,storage:'aligned',smooth_ms:20,max_gap_ms:50,derived:false,highpass_cutoff:25,lowpass_cutoff:2000,gci_method:'slope',goi_method:'scale',auto_prominence:true,peak_prominence:.01,valley_prominence:.01,silence_threshold:.01});
+export const extendedDefaults=():Extended=>({revision:'bounded/1',max_duration_s:1800,audio_channel:null,egg:null,channel_overrides:{},preprocessing:{}});
+export const eggDefaults=():EggSettings=>({f0_method:'praat/2',egg_channel:0,storage:'aligned',smooth_ms:20,max_gap_ms:50,derived:false,highpass_cutoff:25,lowpass_cutoff:2000,gci_method:'slope',goi_method:'scale',auto_prominence:true,peak_prominence:.01,valley_prominence:.01,silence_threshold:.01});
 type Rule={default:number|boolean;type:string;minimum?:number;exclusiveMinimum?:number;maximum?:number};
 export const rules=schema.$defs.AcousticSettings.properties as Record<SettingKey,Rule>;
 export const defaults=()=>Object.fromEntries(Object.entries(rules).map(([key,rule])=>[key,rule.default])) as Settings;
@@ -61,7 +62,7 @@ export function resetAssociations(state:M01State,kind:'textgrid'|'lip'){
  }
 }
 export function matchAssociation(audio:ResearchFile,files:ResearchFile[],kind:'textgrid'|'lip'){
- const stem=audio.name.replace(/\.wav$/i,'').toLowerCase();
+ const stem=stripMediaExtension(audio.name).toLowerCase();
  let matches=files.filter(f=>f.kind===kind&&f.name.toLowerCase()===stem+(kind==='textgrid'?'.textgrid':'.lip.json'));
  if(kind==='lip'&&!matches.length)matches=files.filter(f=>isLipFile(f)&&f.kind==='lip_pickle'&&f.name.toLowerCase()===stem+'.pkl');
  if(matches.length>1)throw uiError(uiMessage("modules.parameter-estimation.multiple_same_name_associations_exist_select_one_explicitly_for"));return matches[0]??null;

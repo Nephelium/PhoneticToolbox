@@ -28,7 +28,7 @@ def compute_hnr(
         if np.isnan(f0c) or f0c <= 0:
             continue
         seg = segment_for_frame(y, fs, frameshift_ms, k, N_periods, f0c)
-        if seg.size == 0:
+        if seg.size == 0 or not np.any(seg):
             continue
 
         NBins = seg.size
@@ -46,29 +46,33 @@ def compute_hnr(
             r = min(ct + N0_delta, ay.size - 1)
             ay[l:r+1] = 0.0
 
-        midL = int(round(seg.size / 2.0)) + 1
-        if midL < ay.size:
-            fill_len = ay.size - midL
-            if fill_len > 0:
-                ay[midL:] = ay[midL - 1 : midL - 1 - fill_len : -1]
+        half = ay.size // 2
+        if half > 1:
+            tail = ay.size - (half + 1)
+            if tail > 0:
+                ay[half + 1:] = ay[half - 1 : half - 1 - tail : -1]
 
         Nap = np.fft.fft(ay).real
         N = Nap.copy()
         Ha = aY - Nap
         Hdelta = f0c / fs * seg.size
         f = Hdelta
+        prev_end = -1
         while f < (seg.size / 2.0):
-            fstart = int(np.ceil(f - Hdelta))
+            fstart = max(int(np.ceil(f - Hdelta)), prev_end + 1, 0)
             fend = int(min(np.round(f), N.size - 1))
             if fstart <= fend:
-                Bdf = float(np.abs(np.minimum.reduce(Ha[max(fstart,0):fend+1])))
-                N[max(fstart,0):fend+1] -= Bdf
+                Bdf = float(np.abs(np.minimum.reduce(Ha[fstart : fend + 1])))
+                N[fstart : fend + 1] -= Bdf
+                prev_end = fend
             f += Hdelta
 
         H = aY - N
         for b in bands_hz:
+            if b > fs / 2.0:
+                continue
             Ef = int(round(b / fs * seg.size))
-            if Ef <= 1:
+            if Ef <= 1 or Ef > seg.size // 2:
                 continue
             h_val = 20.0 * float(np.mean(H[1:Ef]))
             n_val = 20.0 * float(np.mean(N[1:Ef]))

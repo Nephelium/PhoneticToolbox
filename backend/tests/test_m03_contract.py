@@ -51,14 +51,14 @@ def test_api_requires_local_identity_origin_and_asset_reference():
         assert client.post(url,json=body|dict(audio={'path':'C:/private.wav'}),headers=headers).status_code==422
 
 
-def test_runtime_missing_or_wrong_build_is_explicit(monkeypatch):
+def test_runtime_missing_or_wrong_build_is_explicit(monkeypatch, tmp_path):
     from ptb_worker.egg_runtime import command
     from ptb_worker.acoustic_errors import AcousticFailure
-    from pathlib import Path
     monkeypatch.delenv('PTB_EGG_PYTHON',raising=False)
     with pytest.raises(AcousticFailure,match='egg_runtime_unavailable'):command('request','pipe')
-    root=Path(__file__).resolve().parents[2]
-    monkeypatch.setenv('PTB_EGG_PYTHON',str(root/'.venv/m03-ui/Scripts/python.exe'))
+    fake_python=tmp_path/'python.exe'
+    fake_python.write_bytes(b'')
+    monkeypatch.setenv('PTB_EGG_PYTHON',str(fake_python))
     with pytest.raises(AcousticFailure,match='egg_runtime_mismatch'):command('request','pipe')
 
 

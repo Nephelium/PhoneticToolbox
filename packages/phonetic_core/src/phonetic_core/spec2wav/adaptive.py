@@ -9,6 +9,7 @@ import numpy as np
 from scipy.signal import find_peaks, resample_poly
 from scipy.signal.windows import hann
 from .reconstruction import window_pad
+from .image_sampling import reduce_image, sampling_metadata
 
 # Perraudin, Balazs & Søndergaard (2013), independently of Aoki initialization.
 GL_MOMENTUM = 0.99
@@ -46,9 +47,9 @@ def pulse_source(amplitude, times, sr, length):
 
 def reconstruct_calibrated(gray, *, time_start=0., time_end=1., freq_start=0., freq_end=11025.,
                            min_db=-60., max_db=0., win_length_ms=10., n_iter=32,
-                           target_sr=44100, seed=0, frequency_axis='linear', phase_initialization='auto'):
+                           target_sr=44100, seed=0, frequency_axis='linear', phase_initialization='auto', return_initial=False):
     gray = np.asarray(gray)
-    if gray.ndim!=2 or gray.dtype!=np.uint8 or min(gray.shape)<2 or gray.size>1_000_000:
+    if gray.ndim!=2 or gray.dtype!=np.uint8 or min(gray.shape)<2 or gray.size>25_000_000:
         raise ValueError('invalid_spectrogram_image')
     values=(time_start,time_end,freq_start,freq_end,min_db,max_db,win_length_ms)
     if not all(np.isfinite(v) for v in values) or not (0<=time_start<time_end<=time_start+30 and
@@ -60,6 +61,8 @@ def reconstruct_calibrated(gray, *, time_start=0., time_end=1., freq_start=0., f
         raise ValueError('invalid_spectrogram_config')
     if phase_initialization not in ('auto','pulse','random'):
         raise ValueError('invalid_spectrogram_config')
+    original_shape=gray.shape
+    gray=reduce_image(gray)
     # Multiples of 4 kHz represent integer milliseconds and quarter hops exactly.
     sr=max(24000, int(math.ceil(2*freq_end/4000))*4000)
     milliseconds=max(1, math.floor(win_length_ms+.5))
@@ -96,6 +99,7 @@ def reconstruct_calibrated(gray, *, time_start=0., time_end=1., freq_start=0., f
         excitation,count=pulse_source(amplitude,times,sr,length)
         initial=forward(excitation); mask=np.abs(initial)>1e-12
         phase[mask]=initial[mask]/np.abs(initial[mask])
+    initial_audio = inverse(magnitude * phase) if return_initial else None
     old=np.zeros_like(phase)
     for _ in range(n_iter):
         rebuilt=forward(inverse(magnitude*phase))
@@ -109,14 +113,18 @@ def reconstruct_calibrated(gray, *, time_start=0., time_end=1., freq_start=0., f
     audio,gain=auto_gain(audio)
     db=20*np.log10(np.maximum(np.abs(forward(native)),1e-10));db-=db.max()
     image=np.flipud(np.uint8(np.clip(-db/80*255,0,255)))
-    return dict(audio=audio,sr=output_sr,image=image,metadata=dict(schema_version='m09-calibrated/1',
+    result = dict(audio=audio,sr=output_sr,image=image,metadata=dict(schema_version='m09-calibrated/1',
         sample_rate=output_sr,samples=len(audio),duration=len(audio)/output_sr,requested_duration=time_end-time_start,
         time_origin=time_start,native_sr=sr,n_fft=nfft,win_length=win,window_ms=milliseconds,hop_length=hop,
         hop_ms=milliseconds/4,n_iter=n_iter,seed=seed,phase_initialization='pulse' if pulse else 'random',
         pulse_count=count,pulse_threshold_ms=15,requested_phase_initialization=phase_initialization,
         threshold_basis='applied_integer_window_ms' if phase_initialization=='auto' else 'user_choice',momentum=GL_MOMENTUM,
         frequency_axis=frequency_axis,magnitude_mapping='20log10-relative-amplitude',
-        phase_method='griffin-lim',pcm16_clipped_samples=0,**gain))
+        phase_method='griffin-lim',pcm16_clipped_samples=0,**gain,**sampling_metadata(original_shape,gray.shape)))
+    if return_initial:
+        initial = resample_poly(initial_audio, output_sr//factor, sr//factor) if sr != output_sr else initial_audio
+        result["initial_audio"] = initial[:len(audio)]
+    return result
 
 
 def comparison_image(audio,sr,metadata,config,shape):

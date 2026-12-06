@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "description": "Target performance and byte budgets for PhoneticToolbox official website (temporary-site/), plus current Wave 2 ratchet ceilings.",
+  "targets": {
+    "max_svg_embedded_base64_bytes": 32768,
+    "max_hero_image_bytes": 307200,
+    "max_font_bytes": 460800,
+    "max_cold_non_video_total_bytes": 1572864,
+    "max_css_bytes": 45000,
+    "max_css_avg_line_bytes": 180,
+    "max_js_bytes": 45000,
+    "require_video_preload_none": true,
+    "required_publish_suffixes": [".webp", ".woff2"],
+    "required_publish_css_scans": ["site.css", "site-languages.css", "ime-downloads.css"]
+  },
+  "cold_load_assets": [
+    "assets/hero-lettering.svg",
+    "assets/hero-lettering-wordmark.png",
+    "assets/feature-icons-3d-v1.png",
+    "assets/fonts/PTB-IPA-Regular.ttf",
+    "assets/fonts/ZCOOLKuaiLe-Regular.ttf",
+    "assets/author-avatar.jpg"
+  ],
+  "ratchet_ceilings": {
+    "svg_embedded_base64_bytes": {},
+    "large_cold_assets_bytes": {},
+    "cold_non_video_total_bytes": 528694,
+    "css_bytes": {
+      "site.css": 85917
+    },
+    "css_avg_line_bytes": {},
+    "js_bytes": {}
+  }
+}

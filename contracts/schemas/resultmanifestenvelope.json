@@ -10,10 +10,24 @@
             "irapt1",
             "praat_fallback",
             "unavailable",
-            "disabled"
+            "disabled",
+            "swift-f0/0.3.0"
           ],
           "title": "Actual",
           "type": "string"
+        },
+        "details": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Details"
         },
         "reason": {
           "anyOf": [
@@ -44,7 +58,8 @@
         "stage": {
           "enum": [
             "reaper",
-            "wm_f0"
+            "wm_f0",
+            "swift"
           ],
           "title": "Stage",
           "type": "string"
@@ -245,6 +260,15 @@
           "default": 1800,
           "title": "Max Duration S",
           "type": "integer"
+        },
+        "preprocessing": {
+          "additionalProperties": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "maxProperties": 1000,
+          "title": "Preprocessing",
+          "type": "object"
         },
         "revision": {
           "const": "bounded/1",
@@ -462,7 +486,8 @@
           "default": "legacy-numeric/1",
           "enum": [
             "legacy-numeric/1",
-            "reviewed-numeric/1"
+            "reviewed-numeric/1",
+            "reviewed-numeric/2"
           ],
           "title": "Algorithm Version",
           "type": "string"
@@ -480,7 +505,8 @@
           "enum": [
             "acoustic/1",
             "acoustic/2",
-            "acoustic/3"
+            "acoustic/3",
+            "acoustic/4"
           ],
           "title": "Computation Revision",
           "type": "string"
@@ -494,7 +520,7 @@
           "type": "string"
         },
         "core_version": {
-          "maxLength": 80,
+          "maxLength": 120,
           "minLength": 1,
           "title": "Core Version",
           "type": "string"
@@ -681,11 +707,41 @@
               "LipArea",
               "LipWidth",
               "LipOpen",
-              "LipCirc"
+              "LipCirc",
+              "sF0",
+              "H1_sF0",
+              "H2_sF0",
+              "H4_sF0",
+              "A1_sF0",
+              "A2_sF0",
+              "A3_sF0",
+              "H1H2u_sF0",
+              "H2H4u_sF0",
+              "H1A1u_sF0",
+              "H1A2u_sF0",
+              "H1A3u_sF0",
+              "H1A1c_sF0",
+              "H1A2c_sF0",
+              "H1A3c_sF0",
+              "H1H2c_sF0",
+              "H2H4c_sF0",
+              "H2K_sF0",
+              "H5K_sF0",
+              "H42Ku_sF0",
+              "H2KH5Ku_sF0",
+              "H42Kc_sF0",
+              "H2KH5Kc_sF0",
+              "CPP_sF0",
+              "HNR05_sF0",
+              "HNR15_sF0",
+              "HNR25_sF0",
+              "HNR35_sF0",
+              "SHR_sF0",
+              "SpectralSlope_sF0"
             ],
             "type": "string"
           },
-          "maxItems": 80,
+          "maxItems": 120,
           "title": "Keys",
           "type": "array"
         },
@@ -1079,6 +1135,15 @@
           "minimum": 0,
           "title": "Egg Channel",
           "type": "integer"
+        },
+        "f0_method": {
+          "default": "gci/1",
+          "enum": [
+            "gci/1",
+            "praat/2"
+          ],
+          "title": "F0 Method",
+          "type": "string"
         },
         "gci_method": {
           "default": "slope",

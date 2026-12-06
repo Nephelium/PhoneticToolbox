@@ -10,8 +10,7 @@ from uuid import uuid4
 
 from ptb_api.job_models import FileManifest
 from ptb_api.storage_models import UploadInput
-from ptb_api.storage import public_asset
-from ptb_api.quota import CHUNK_BYTES, QUOTA_BYTES, StorageError, expiry
+from ptb_api.quota import CHUNK_BYTES, StorageError, expiry
 from ptb_api.storage_policy import POLICY_VERSION, independent_result_expiry
 from .store import Transaction, JobError, canonical, public, core_version, adapter_version
 from .policy import fenced, cancel_state

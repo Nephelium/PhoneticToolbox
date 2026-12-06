@@ -10,6 +10,17 @@ from .errors import check_cancel, roi, cutoffs
 SOURCE_IDS = ('PENDING-EGG', 'SRC-PRAAT')
 METHOD_VERSION = 'egg-legacy/1'
 
+__all__ = [
+    'EGGAnalysisResult',
+    'EGGConfig',
+    'METHOD_VERSION',
+    'SOURCE_IDS',
+    'analyze_events',
+    'cq_segment',
+    'events_segment',
+    'prepare',
+]
+
 
 def analyze_events(result, config, cancel_event=None):
     if result.method_version == 'egg-bounded/2':

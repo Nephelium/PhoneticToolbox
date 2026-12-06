@@ -15,7 +15,7 @@ ROOT=Path(__file__).resolve().parents[1]
 def main():
     out=ROOT/'output/validation/m02-m09'/('qt-'+uuid4().hex);out.mkdir(parents=True)
     inputs=out/'inputs';inputs.mkdir();fixtures(inputs);cache=out/'cache';cache.mkdir();initialize_local_files(cache)
-    register_scheme();app=QApplication(['PhoneticToolbox']);window=Workbench(ROOT/'frontend/dist',test=True,jobs_path=DB,local_files_root=cache,reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe');window.show()
+    register_scheme();app=QApplication(['PhoneticToolbox']);window=Workbench(ROOT/'frontend/dist',test=True,jobs_path=DB,local_files_root=cache,reaper_binary=ROOT/'resources/research/reaper.exe');window.show()
     click=lambda label:"[...document.querySelectorAll('button')].find(b=>b.offsetParent&&b.textContent.trim()==="+json.dumps(label,ensure_ascii=False)+")?.click()"
     select_image="(()=>{const e=document.querySelector('select[aria-label=\"语谱图图片\"]');e.value=[...e.options].find(o=>o.textContent==='spectrogram.png').value;e.dispatchEvent(new Event('change',{bubbles:true}));})()"
     stages=[

@@ -24,7 +24,8 @@ def test_real_method_snapshot_and_cleanup(runtime,method):
     meta=json.loads(files.read_result('local',output['id'],0,output['size_bytes']))
     assert meta['config']['f0_method']==method
     d=meta['diagnostics'];assert d['actual_f0_backend']==('native_reaper' if method=='reaper' else method)
-    assert d['extraction_revision']=='m06-extract/2'
+    assert d['extraction_revision']=='m06-extract/3'
+    assert d['slope_unit']=='dB/kHz' and d['slope_harmonic_ceiling_hz']==5000
     measured=[v for v in d['measured_f0_hz'] if v is not None]
     assert measured and np.isfinite(measured).all()
     assert evidence['cleaned'] and evidence['memory_peak_bytes']>0

@@ -39,7 +39,7 @@ async function main(){
    assert.equal(await divider.getAttribute('aria-valuetext'),catalogs[code]['components.panel_width_pixels'].replace('{width}',width));
   }
   assert.equal(new Set(names).size,3);checks.push({name:'existing divider updates accessible labels and keeps its resized width',width});
-  await page.locator('.utility-grid button').first().click();await page.locator('#settings-tab-language').click();await page.locator('#settings-panel-language .language-switch select').selectOption('en');await page.waitForFunction(()=>document.documentElement.lang==='en');assert.equal(await select.inputValue(),'en');checks.push({name:'settings and home controls share the same language'});
+  await page.locator('.utility-grid button').first().click();assert.equal(await page.locator('#settings-tab-language').count(),0);await select.selectOption('en');await page.waitForFunction(()=>document.documentElement.lang==='en');assert.equal(await select.inputValue(),'en');checks.push({name:'settings omit the duplicate language page; top control updates the open page'});
   for(const code of ['en','ja','zh-CN']){
    await language(code);await page.locator('#settings-tab-appearance').click();
    assert.equal(await page.locator('.theme-mode-cards button').first().getAttribute('aria-label'),catalogs[code]['components.follow_system']);

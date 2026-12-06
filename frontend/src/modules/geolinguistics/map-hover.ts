@@ -19,7 +19,7 @@ function visibleContext(geometry:Geometry,role?:string):Geometry[]{
  * Sources are supplied topmost first. Survey geometry and displayed data stay
  * unchanged; pixel tolerance is converted using the current view resolution.
  */
-export function mapHoverName(layers:readonly HoverLayer[],coordinate:Position,resolution:number,labels:boolean,labelWidth:(name:string)=>number,maxLabelWidth=0):string{
+export function mapHoverName(layers:readonly HoverLayer[],coordinate:Position,resolution:number,labels:boolean,labelWidth:(name:string)=>number,maxLabelWidth=0,pointLabeled?:(point:MapPoint)=>boolean):string{
  if(!Number.isFinite(resolution)||resolution<=0)return '';
  const tolerance=4;
  for(const {source,kind} of layers){
@@ -36,7 +36,7 @@ export function mapHoverName(layers:readonly HoverLayer[],coordinate:Position,re
    if(kind==='points'&&datum){
     const center=geometry.getClosestPoint(coordinate),dx=(coordinate[0]-center[0])/resolution,dy=(coordinate[1]-center[1])/resolution;
     distance=Math.max(0,Math.hypot(dx,dy)-(datum.multi?5.5:4)-(datum.selected||datum.incomplete?0.75:0.5));
-    if(labels){
+    if(labels&&(!pointLabeled||pointLabeled(datum))){
      // Match the centred 12px label, -13px offset and 3px white outline.
      const labelDistance=Math.hypot(Math.max(0,Math.abs(dx)-labelWidth(name)/2-1.5),Math.max(0,Math.abs(dy-13)-7.5));
      distance=Math.min(distance,labelDistance);

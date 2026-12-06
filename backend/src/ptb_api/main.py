@@ -222,7 +222,8 @@ def create_app(mode: Literal['local', 'server'] = 'server', *, account_store: Ac
             module_ops = {'M01':{'acoustic_analysis','textgrid_segment'},'M03':{'egg_analysis'},
                 'M04':{'lpc_analysis'},'M05':{'lip_analysis'},'M06':{'speech_synthesis'},
                 'M07':{'phonation_synthesis'},'M08':{'pitch_manipulation'},
-                'M11':{'mfa_alignment'},'M14':{'phonology_induction'}}
+                'M09':{'spectrogram_to_audio'},'M11':{'mfa_alignment'},
+                'M14':{'phonology_induction'},'M16':{'recording_audio'}}
             algorithms = [module for module in algorithms if module_ops.get(module,set()).intersection(operations)]
         storage_operations = ['upload','download','delete'] if storage_ready else []
         if request.scope.get('ptb.storage_readonly'):

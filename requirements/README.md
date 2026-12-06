@@ -19,7 +19,7 @@
 | requirements-m14.in、requirements-m14-additions.lock | 音系归纳的依赖增量；additions.lock 仅包含新增项，不代表完整主环境 |
 | requirements-m18.in | 论文批注导出的依赖增量，当前没有配套 .lock |
 
-`.in` 表达依赖要求，`.lock` 固定具体版本，部分锁还包含传递依赖与下载文件 SHA。清单按目标环境选择，兼容环境和主宿主环境各自维护。根目录 [requirements.txt](../requirements.txt) 是继承的旧版通用清单，保留给旧入口；v3 环境按本目录及对应模块说明配置。
+`.in` 表达依赖要求，`.lock` 固定具体版本，部分锁还包含传递依赖与下载文件 SHA。清单按目标环境选择，兼容环境和主宿主环境各自维护。v3 环境均按本目录及对应模块说明配置。
 
 ## 路径与复现
 
@@ -28,10 +28,10 @@
 - 锁文件头部的生成命令与 `via` 注释保留生成时记录。旧报告中的根目录路径也属于历史记录；按当前目录复现时补上 `requirements/` 前缀，解释器仍使用实际目标环境。
 - 依赖清单保留原文件名，目录变化不重算历史安装/科学验收结果。来源登记的当前使用路径与核验脚本同步维护。
 
-例如，已有对应环境需要按 v3 开发锁安装时，从仓库根目录使用：
+例如，已有对应环境需要按 v3 主环境锁安装时，从仓库根目录使用：
 
 ```powershell
-uv pip install --python .venv/v3-dev/Scripts/python.exe --require-hashes -r requirements/requirements-v3-dev.lock
+uv pip install --python .venv/m14/Scripts/python.exe --require-hashes -r requirements/requirements-v3-dev.lock
 ```
 
 这是依赖安装命令，日常运行无需重复执行。首次建立环境、更新版本或重新生成锁文件须按实际任务处理；本目录整理不安装、升级或合并任何依赖。

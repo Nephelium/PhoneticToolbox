@@ -18,9 +18,9 @@ class M08Bridge:
     def invoke(self,body):
         op=body['op']
         if op=='m08_source':
-            raw,sha=self.provider.read(body['id']);entry=self.provider.entries[body['id']]
+            raw,sha=self.provider.read(body['id'])
             if body.get('sha256') and body['sha256']!=sha:raise FileAccessError('源音频已变化，请刷新。')
-            return self.service.import_input(raw,entry.name,'audio')
+            return self.service.import_input(raw,self.provider.audio_filename(body['id']),'audio')
         if op=='m08_call':
             action=body['action']
             if action=='list':return self.service.get('/api/v1/jobs/m08/list/'+PROJECT)

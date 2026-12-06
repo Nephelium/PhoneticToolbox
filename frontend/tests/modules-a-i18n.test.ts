@@ -78,7 +78,7 @@ test('switching module labels never changes scientific drafts, preset IDs, or pa
   assert.equal(draftJson(acoustic),snapshot.acoustic);assert.equal(JSON.stringify(acousticDefaults()),snapshot.settings);
   assert.equal(exportParams(speech),snapshot.speech);assert.equal(speech.f0_transform.preset,'假声');
   assert.equal(JSON.stringify([phonationDefaults(),generationDefaults(),designs()]),snapshot.phonation);assert.equal(JSON.stringify(pitchDefaults()),snapshot.pitch);
-  assert.equal(modes[0].value,'full');assert.equal(Object.keys(f0Methods).join(','),'praat_cc,praat_ac,reaper');
+  assert.equal(modes[0].value,'full');assert.equal(Object.keys(f0Methods).join(','),'praat_cc,praat_ac,reaper,swift');
   assert.equal(typeof settingLabels.min_f0[0],'string');assert.equal(typeof kinds[1],'string');
  }
  stop();assert.equal(scientificWrites,0);

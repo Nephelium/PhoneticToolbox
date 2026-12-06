@@ -72,7 +72,8 @@ class WebPapers:
 
     def cleanup(self):
         """Retire only marked scratch whose owning API and PDF child have exited."""
-        if not getattr(self.storage, 'ready', False): return
+        if not getattr(self.storage, 'ready', False) or getattr(self.storage, 'root', None) is None:
+            return
         marker = json.loads((self.storage.root / '.ptb-storage.json').read_text('utf8'))['instance_id']
         for root in self.storage.root.parent.glob('ptb-papers-*'):
             try:
@@ -121,7 +122,7 @@ class WebPapers:
                     offset += len(block)
             with self.storage._locked() as conn:
                 self.storage.project_deadline(conn, owner, project)
-                row = self.storage._sync(conn, self.storage._row(conn, owner, asset['id']))
+                self.storage._sync(conn, self.storage._row(conn, owner, asset['id']))
                 with path.open('rb') as source: digest = hashlib.file_digest(source, 'sha256').hexdigest()
                 conn.execute("UPDATE ptb_storage.assets SET state='ready',sha256=%s,reserved_bytes=0 WHERE id=%s", (digest, asset['id']))
                 return public_asset(self.storage._readable(conn, owner, asset['id']))
@@ -255,10 +256,16 @@ class WebPapers:
                             if (str(current['id']) if current else None) != (old['id'] if old else None): raise StorageError('paper_state_conflict', 409)
                             if cancel.is_set() and not preserve_completed: raise StorageError('paper_cancelled', 409)
                             conn.execute('UPDATE ptb_storage.assets SET name=%s WHERE id=%s', (NAME, state['id']))
-                            if current: self.storage._delete(conn, current)
+                            created.clear()
+                            if current:
+                                try: self.storage._delete(conn, current)
+                                except StorageError as exc:
+                                    if exc.code != 'asset_not_found': raise
                             removed = set(snapshot['files'].values()) - set(updated['files'].values())
-                            for asset_id in removed: self.storage._delete(conn, self.storage._row(conn, owner, asset_id))
-                        created.clear()
+                            for asset_id in removed:
+                                try: self.storage._delete(conn, self.storage._row(conn, owner, asset_id))
+                                except StorageError as exc:
+                                    if exc.code != 'asset_not_found': raise
                 if isinstance(value, dict) and 'root' in value:
                     # Temporary hard links have changing ctime; managed assets
                     # already carry immutable content hashes, without reading PDFs.

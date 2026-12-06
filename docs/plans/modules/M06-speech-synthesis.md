@@ -5,8 +5,8 @@
 ## 现有代码与目标文件
 现有路径均已确认存在；目录内逐函数对应由实施第一步记录，避免把旧类名机械套给新实现。
 
-- [phonetic_toolbox/gui/widgets/speech_synthesis_widget.py](../../../phonetic_toolbox/gui/widgets/speech_synthesis_widget.py)
-- [phonetic_toolbox/core/synthesis/klatt](../../../phonetic_toolbox/core/synthesis/klatt)
+- `phonetic_toolbox/gui/widgets/speech_synthesis_widget.py`
+- `phonetic_toolbox/core/synthesis/klatt`
 
 实际实施路径（其余历史候选由本节替代）：
 

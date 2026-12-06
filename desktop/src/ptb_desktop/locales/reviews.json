@@ -1,4 +1,19 @@
 {
+  "download.articulatory": {
+    "zh-CN": "cde27cd5348834a08a78295f38891d28ac2666cc3439a2735b122c688c54fa69",
+    "en": "1700f2012b57895349cb6a18170d0207ce389a700bcc4073bdd6d976cb0283e1",
+    "ja": "58a317615a98a981d618af9eb8a79e6d28675f87491ef25f587ee8b79fe41bf5"
+  },
+  "permission.microphoneTitle": {
+    "zh-CN": "20728cc98502f731c4a3130614f8cc2b3ba33074df4f9c300ea20a9d0b2d937b",
+    "en": "b172305e7986ea722684522fc3bfa728ed93a2d6222549669178514932ab5a70",
+    "ja": "905a229e8c54d43fdaeddf69caf71b147be3ba952e4422dac0b58fc3f3cd8234"
+  },
+  "permission.microphoneBody": {
+    "zh-CN": "4f52c3cf7a1e3d2f7e3d82405743f4827418a465bae3a49df76ee6be60f2c5fc",
+    "en": "95b07545c63e29b670b5a05663051adfc5e799667dce71b495a4b59d17333700",
+    "ja": "2fa0ab74e81fed03c703935fe19c670ecf11bd194df1bf89e7f568ee85a31091"
+  },
   "clipboard.tooLong": {
     "zh-CN": "5fe320dd7f3c68e6396ccdf8dbcd5d82de6f2603ce12c73ad7d002fd1b58012f",
     "en": "5905dc5e27ba30ffea68eb4dca6a096caa10537d318b2b2ff973a20f9dd6f66e",
@@ -283,6 +298,11 @@
     "zh-CN": "8037df056163d618cc467b2af2748a389ac3132d4f196f6c66418cf2a9a08013",
     "en": "666d9007536df5d0df24e4fb4aa94a501fe7ecffb2b8c111045be240589c115b",
     "ja": "c21dfe899703fa9f16f93d3e478543253a52130c08437716c274d474c2fa8db0"
+  },
+  "recording.saveFreeWave": {
+    "zh-CN": "d2ca1b5d2b7d1cde2197b58e7cea57246699843bfc86f015123b1f5a10f1f61a",
+    "en": "0f2ce122a14dd07591e0dcfd18202c58e68f9179f50a3d2bf696c1da4114ab05",
+    "ja": "50297691f41a46f5f2024c14a578346d0b9a99ce2fb45d7887bebcca95e73d12"
   },
   "recording.exportFolder": {
     "zh-CN": "7ea3444d4729a3b904e0beb8eccdba81534f2ba161f2290f03715312ec66a0da",
@@ -2519,6 +2539,51 @@
     "en": "e9bd6b0012409cfe328daeb29216c0ea5f2521edff287f95ed00f81a3af3a3a5",
     "ja": "87cefc13e19586d06c917989cad672f6147c2d49b205aee222f8cea6e37bc704"
   },
+  "errors.reconstruction.invalidImage": {
+    "zh-CN": "ddce00b39b851b5cc8b592c16685090d1f53e6cbe81f74e3e5e0aeb088b5d6dd",
+    "en": "580562eb32b0dd06e01abf339a6259a3e0a04f565db76cee0c0397ba71eccbb5",
+    "ja": "a8d5b7d4e3c2a027a799f154cd2c2ba653fb0f8e3d8dab939a70b244454dce5e"
+  },
+  "errors.reconstruction.parameterDownloadFailed": {
+    "zh-CN": "7f4ac496ae00984747701e3a48ff6859ffd141424e878992e8dd88b1eda155a3",
+    "en": "7b755ffbf0649afab47a07de94792126b3c765a9b90c897684abd4e88402064d",
+    "ja": "a0f37d29dc1830707ce6dc59df6add76444d8b3f6ae54c08c7e56e884d98e55b"
+  },
+  "errors.reconstruction.parameterModelInvalid": {
+    "zh-CN": "b5e121dfad739b9ca4a40c137b9efdeea4f047e1d5c8bb58184a439318a2cbe1",
+    "en": "a232c9f3c196fd4451e426c336f4b9952f8d8fa1e5a2510baf246fd74c1089cf",
+    "ja": "aa183962c2b550b35e62ebcc48a5f9c57fce337295172925fc2d3b98380ed40d"
+  },
+  "errors.reconstruction.predictionOutOfRange": {
+    "zh-CN": "bc9d27cfb07f16804fd636f923699460e7a66852c1594b8cbe9da8d1339161d1",
+    "en": "092318a4dc559c1922e4414e98bb0bdb8a3660cae80866b01bbc03e09cc30ae3",
+    "ja": "bd682b3695f34094e79a505ba73e3ffc2dd35c79bb53116c8d0d869f57c7d66b"
+  },
+  "errors.reconstruction.previewFailed": {
+    "zh-CN": "0477b3347c9bf8d44c85a65b1af2639467a684f14474d33e0f180ed2b57be662",
+    "en": "42a4c6311936f3e6b25fc1cced3a0949938d5c58dd269f3911fc923498aa4a49",
+    "ja": "dcfdc8ba56dcba559cc28feca8c8745c1ba06a8dbd8a6ef281f4178b3e60c3c6"
+  },
+  "errors.reconstruction.serviceUnavailable": {
+    "zh-CN": "994d75ec76b67c2bd25d9dbfe5324c646c24bf2e69a81839c56322e634b86ad5",
+    "en": "b005e04bf42d774c4fdc6e59ff38d1a00e291717a30552badd793d8507a11873",
+    "ja": "4666537df49e1e3db9056bf57e1848220866e2042cf2b8f64fb16e7c29da3c8d"
+  },
+  "errors.reconstruction.jobLimitReached": {
+    "zh-CN": "e13053a084c5384f91cbf2186b7d4939b2220423e6be846ece73f11788c00007",
+    "en": "2bef24fe924f113e5fa1e07fd74afc87ff20d524940339a3e29e142af3c911ec",
+    "ja": "ed8822f85e967a3e18f01bc3edf259ab3aea35adf4dd115aa8dbe9cf8b034ac8"
+  },
+  "errors.reconstruction.resourceLimit": {
+    "zh-CN": "92e16ffc341acbb9c62c8d9e066a00d9b87a908ba383b08d2fbb5ea040ebfc22",
+    "en": "44ab79e547bbc6ea001e2b47f6ca3ec1c7f20befc61b636a32f7685d96d932a7",
+    "ja": "001a9b401305bf665ec1da06be166ee41b1c368448a16e3e88afc66cfcfe0dba"
+  },
+  "errors.reconstruction.executionFailed": {
+    "zh-CN": "cdb0daf8dcc4ea48d334994d683820b6246c9e117437fc26dc0b9e454085484d",
+    "en": "db6fc11d5b23d28ccfaec6eafbd3e77585ac3f0c56100311b2b8758dd1852b09",
+    "ja": "21ee04cf4a830864ba6eabc64d84977bb944e93289c209d5f876f96936a5a372"
+  },
   "errors.reconstruction.invalidInput": {
     "zh-CN": "4ef190ea5099fc5718886f44e7cf5b3316133d12718d44330bce734a01638036",
     "en": "1d3a4daf73e6f201a9531ee603e63c4bab60b4dc5fb5ddbba55b2925f20278cd",
@@ -3030,9 +3095,9 @@
     "ja": "cb956d6b2fd3fbb259bc97ecc6ea0b73a724669bc8b767edc885a8c0dd840397"
   },
   "errors.m09.vocoderTrialFailed": {
-    "zh-CN": "7acff78a1a4568c692d578847848f83409422e9d52d27301e6c059bb01328a9f",
-    "en": "29bcf9e90a5d5ceb09e5a648f4dbc1ef682495006efc0ef8614e9e9493c70175",
-    "ja": "60b5903ff3f5943eda86775533d8f79a1b20a9c5e11a76b505d571b741a8f56b"
+    "zh-CN": "2a701810f4e8a508405a794be1002784fc8d459d710e1ac2cd8115e8bd2a9fad",
+    "en": "b4b76e7f707f6a64b208abbb376af1304e19d71afbdb3b38416dcfd353c1bbd0",
+    "ja": "beb8d9c2bae524a31db90e6a7b62f851fff481b5866569207b9bb4844ed47f7c"
   },
   "errors.m09.pythonCheckIncomplete": {
     "zh-CN": "0e932e3b60196f6f8ff62f893470c1fd6aad65644ffb54aecae57ad16faab90d",
@@ -3233,5 +3298,10 @@
     "zh-CN": "580d00b214aaf7d53baa2b28c99023e7a112183494fb6aa4f128f2eedda81313",
     "en": "c812f1b6f94a2fca1448c7f332e860e04c5b8eb2c2a51aa6e0dbf03debec7aa7",
     "ja": "916a922f8229fd78284fd816b90394f691796711997e13ce0de4602c31af4fa4"
+  },
+  "errors.vocalTract.noOutputDevice": {
+    "zh-CN": "f69bd8c02de6110734fc308abe64f6937c0d181b92ee244505cb3d3aad059ade",
+    "en": "eefb564b9ccde8359f6a27c96b63d730dcbd4e1364ba51aceed937826e59f0df",
+    "ja": "e490ea9ee86e7254623e0690adbc9c25181cfda6dd83cad028c3bdc200f13553"
   }
 }

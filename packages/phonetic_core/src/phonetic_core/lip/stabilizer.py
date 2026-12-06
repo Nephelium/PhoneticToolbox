@@ -134,4 +134,4 @@ class LandmarkStabilizer:
         self._dx_hat = dx_hat
         self._x_prev = x.copy()
         self._t_prev = float(timestamp)
-        return x_new
+        return x_new.copy()

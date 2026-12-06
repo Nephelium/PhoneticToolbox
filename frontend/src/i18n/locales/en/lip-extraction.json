@@ -239,5 +239,11 @@
   "modules.lip-extraction.apply_offset": "Apply offset",
   "modules.lip-extraction.offset_must_be_within_2_seconds": "offset must be within ±2 seconds",
   "modules.lip-extraction.local_recording_reached_its_memory_budget_and_stopped_save": "Local recording reached its memory budget and stopped. Save the existing recording; use the desktop file path for long recordings.",
-  "modules.lip-extraction.stoppedInputLevel": "{level} (before stopping)"
+  "modules.lip-extraction.stoppedInputLevel": "{level} (before stopping)",
+  "modules.lip-extraction.auto_denoise_after_recording": "Auto-denoise after recording",
+  "modules.lip-extraction.denoise_recording": "Denoise recording",
+  "modules.lip-extraction.denoising_recording": "Denoising...",
+  "modules.lip-extraction.recording_denoised": "Denoised the current recording audio and updated the preview.",
+  "modules.lip-extraction.recording_denoised_audio_downloaded": "Denoised WAV audio downloaded; desktop app is required to remux video files.",
+  "modules.lip-extraction.restore_original_recording": "Restore original audio"
 }

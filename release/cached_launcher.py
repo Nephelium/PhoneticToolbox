@@ -82,7 +82,8 @@ def build(application, destination, work, snapshot, host_archive, *, env):
     startup_icons = pack / 'startup-icons'
     startup_icon_report = prepare_startup_icons(snapshot, startup_icons)
     app_archive = pack/'application.tar.xz'
-    with tarfile.open(app_archive,'w:xz',preset=9) as archive:
+    from lossless_xz import tar_writer
+    with tar_writer(app_archive) as archive:
         for name in files:
             info=archive.gettarinfo(str(application/name),arcname=name)
             info.uid=info.gid=0;info.uname=info.gname='';info.mtime=0;info.mode=0o644

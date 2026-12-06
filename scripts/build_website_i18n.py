@@ -26,9 +26,11 @@ ATTRS = {"alt", "title", "aria-label", "placeholder", "content", "data-caption",
 
 def canonical(text):
     values = []
+
     def replace(match):
         values.append(match[0])
         return "{" + str(len(values) - 1) + "}"
+
     return NUMBER.sub(replace, text), values
 
 
@@ -52,7 +54,7 @@ class Catalog:
         self.missing, self.used = {}, set()
 
     def translate(self, text, context):
-        if not CJK.search(text):
+        if not CJK.search(text) and not (self.language == "en" and text.strip() in ("。", "SHA256：")):
             return text
         prefix = text[:len(text) - len(text.lstrip())]
         suffix = text[len(text.rstrip()):]
@@ -64,7 +66,14 @@ class Catalog:
             source_slots = Counter(re.findall(r"\{\d+\}", key))
             if Counter(re.findall(r"\{\d+\}", translated)) != source_slots:
                 raise ValueError(f"Translation placeholders differ: {key}")
+            if key.count("%s") != translated.count("%s"):
+                raise ValueError(f"Format placeholders (%s) differ: {key}")
             translated = re.sub(r"\{(\d+)\}", lambda m: values[int(m[1])], translated)
+            # Avoid duplicating whitespace when the catalog value already encodes outer spacing.
+            if prefix and translated.startswith((" ", "\t")):
+                prefix = ""
+            if suffix and translated.endswith((" ", "\t")):
+                suffix = ""
         else:
             # Check unmatched SOURCE characters. Japanese translations naturally
             # contain Kanji, so target-script detection cannot detect omissions.
@@ -119,7 +128,8 @@ class Translator(HTMLParser):
                 break
 
     def handle_data(self, data):
-        if CJK.search(data) and not any(row[1] for row in self.stack):
+        has_target = CJK.search(data) or (self.catalog.language == "en" and data.strip() in ("。", "SHA256："))
+        if has_target and not any(row[1] for row in self.stack):
             start = self.position()
             self.edits.append((start, start + len(data), html.escape(self.catalog.translate(html.unescape(data), "html:text"), quote=False)))
 
@@ -135,8 +145,13 @@ def apply_edits(source, edits):
 
 def javascript(path, catalog):
     source = path.read_text("utf-8")
-    result = subprocess.run(["node", str(ROOT / "scripts/website_js_strings.cjs"), str(path)],
-                            capture_output=True, text=True, encoding="utf-8", check=True)
+    result = subprocess.run(
+        ["node", str(ROOT / "scripts/website_js_strings.cjs"), str(path)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    )
     edits = []
     for row in json.loads(result.stdout):
         text = row["text"]
@@ -162,58 +177,129 @@ def language_controls(text, language):
     localized = language != "zh-CN"
     catalog = Catalog(language) if localized else None
     accessible = catalog.data.get("languageLabel", "Choose language") if catalog else "选择语言"
+    menu_label = catalog.data.get("menuLabel", "Menu") if catalog else "目录"
+    menu_aria = catalog.data.get("menuAriaLabel", "Open navigation menu") if catalog else "展开导航目录"
     globe = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg>'
+    hamburger = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>'
+
     def target(row):
         if row["language"] == language:
             return "index.html"
         return ("../" if localized else "") + (row["directory"] + "/" if row["directory"] else "") + "index.html"
+
     links, alternate = [], []
     for row in languages:
         selected = row["language"] == language
-        links.append(f'<a class="language-option" href="{target(row)}" lang="{row["language"]}" hreflang="{row["language"]}"'+(' aria-current="page"' if selected else '')+f'><span>{html.escape(row["nativeName"])}</span><span aria-hidden="true">'+('✓' if selected else '')+'</span></a>')
+        links.append(
+            f'<a class="language-option" href="{target(row)}" lang="{row["language"]}" hreflang="{row["language"]}"'
+            + (' aria-current="page"' if selected else "")
+            + f'><span>{html.escape(row["nativeName"])}</span><span aria-hidden="true">'
+            + ("✓" if selected else "")
+            + "</span></a>"
+        )
         alternate.append(f'<link rel="alternate" hreflang="{row["language"]}" href="{target(row)}">')
-    control = f'<details class="language-picker"><summary class="language-switch" aria-label="{html.escape(accessible)}">{globe}<span lang="en">Language</span><span class="language-chevron" aria-hidden="true">⌄</span></summary><div class="language-options">'+''.join(links)+'</div></details>'
+
+    control = (
+        f'<details class="language-picker"><summary class="language-switch" aria-label="{html.escape(accessible)}">'
+        f'{globe}<span lang="en">Language</span><span class="language-chevron" aria-hidden="true">⌄</span></summary>'
+        '<div class="language-options">' + "".join(links) + "</div></details>"
+    )
+
     github = re.search(r'<a class="header-github\b[\s\S]*?</a>', text)
     if not github:
         raise ValueError("Expected the website GitHub action")
     action = github[0]
     text = text[:github.start()] + text[github.end():]
-    text, count = re.subn(r'(</nav>\s*</header>)', lambda m: m[0].replace('</nav>', '</nav><div class="header-actions">'+action+control+'</div>', 1), text, count=1)
+
+    # Build a zero-JS mobile navigation drawer carrying all section anchors and GitHub.
+    nav_match = re.search(r'<nav\b[^>]*>([\s\S]*?)</nav>', text)
+    drawer_links = []
+    if nav_match:
+        for link_match in re.finditer(r'<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)</a>', nav_match.group(1)):
+            href = link_match.group(1)
+            label = re.sub(r'<span class="nav-tooltip"[\s\S]*?</span>', "", link_match.group(2))
+            label = html.unescape(re.sub(r"<[^>]+>", "", label).strip())
+            drawer_links.append(f'<a class="nav-drawer-link" href="{html.escape(href, quote=True)}">{html.escape(label)}</a>')
+    drawer_github = (
+        '<a class="nav-drawer-link nav-drawer-github" href="https://github.com/Nephelium/PhoneticToolbox" '
+        'target="_blank" rel="noopener noreferrer">'
+        '<svg aria-hidden="true"><use href="#i-github"/></svg><span>GitHub</span><span aria-hidden="true">↗</span></a>'
+    )
+    drawer = (
+        f'<details class="nav-drawer"><summary class="nav-drawer-toggle" aria-label="{html.escape(menu_aria)}">'
+        f'{hamburger}<span>{html.escape(menu_label)}</span></summary>'
+        '<div class="nav-drawer-panel">' + "".join(drawer_links) + drawer_github + "</div></details>"
+    )
+
+    text, count = re.subn(
+        r"(</nav>\s*</header>)",
+        lambda m: m[0].replace("</nav>", '</nav><div class="header-actions">' + action + control + drawer + "</div>", 1),
+        text,
+        count=1,
+    )
     if count != 1:
         raise ValueError("Expected the website header")
     shared = "../" if localized else ""
     css_hash = hashlib.sha256((SITE / "site-languages.css").read_bytes()).hexdigest()[:12]
     js_hash = hashlib.sha256((SITE / "site-languages.js").read_bytes()).hexdigest()[:12]
-    text = text.replace('</head>', f'<link rel="stylesheet" href="{shared}site-languages.css?v={css_hash}">\n<script src="{shared}site-languages.js?v={js_hash}" defer></script>\n' + '\n'.join(alternate) + '\n</head>')
+    text = text.replace(
+        "</head>",
+        f'<link rel="stylesheet" href="{shared}site-languages.css?v={css_hash}">\n'
+        f'<script src="{shared}site-languages.js?v={js_hash}" defer></script>\n'
+        + "\n".join(alternate)
+        + "\n</head>",
+    )
     return text
 
 
 def outputs(catalog):
     source = TEMPLATE.read_text("utf-8")
     downloads = json.loads((SITE / "assets/downloads.json").read_text("utf-8"))
-    expected = [f'/releases/windows-x64/{downloads["version"]}/PhoneticToolbox-windows-x64.exe',
-                f'/releases/windows-x64/{downloads["version"]}/PhoneticToolbox-{downloads["version"]}-windows-x64-setup.exe']
+    expected = [
+        f'/releases/windows-x64/{downloads["version"]}/PhoneticToolbox-windows-x64.exe',
+        f'/releases/windows-x64/{downloads["version"]}/PhoneticToolbox-{downloads["version"]}-windows-x64-setup.exe',
+    ]
     expected.append(downloads["macos"]["url"])
     if any(f'href="{url}"' not in source for url in expected):
         raise ValueError("Homepage download links differ from assets/downloads.json; reconcile the maintained template before building")
     chinese = language_controls(source, "zh-CN")
     parser = Translator(source, catalog)
     parser.feed(source)
-    english = parser.result().replace('<html lang="zh-CN">', f'<html lang="{catalog.language}">', 1)
+    localized_html = parser.result().replace('<html lang="zh-CN">', f'<html lang="{catalog.language}">', 1)
     hero = catalog.data["hero"]
-    heading = f'<h1 id="hero-heading" class="localized-heading {catalog.language}-heading">{html.escape(hero["lines"][0])}<br><em>{html.escape(hero["lines"][1])}</em></h1><p class="language-note">{html.escape(hero["note"])}</p>'
-    english = re.sub(r'<h1 id="hero-heading"[\s\S]*?</h1>', heading, english, count=1)
-    # Share media and CSS. Interactive English strings are compiled separately.
-    english = re.sub(r'((?:src|href|poster)=")((?:assets/|site\.css|ime-downloads\.css)[^\"]*)', r'\1../\2', english)
-    english = language_controls(english, catalog.language)
-    result = {SITE / "index.html": chinese, SITE / catalog.language / "index.html": english}
+    heading = (
+        f'<h1 id="hero-heading" class="localized-heading {catalog.language}-heading">'
+        f'{html.escape(hero["lines"][0])}<br><em>{html.escape(hero["lines"][1])}</em></h1>'
+        f'<p class="language-note">{html.escape(hero["note"])}</p>'
+    )
+    localized_html = re.sub(r'<h1 id="hero-heading"[\s\S]*?</h1>', heading, localized_html, count=1)
+    apple_url = catalog.data.get("appleSupportUrl")
+    if apple_url:
+        localized_html = localized_html.replace("https://support.apple.com/zh-cn/102445", apple_url)
+    # Share media and CSS. Interactive localized strings are compiled separately.
+    localized_html = re.sub(
+        r'((?:src|href|poster)=")((?:assets/|site\.css|ime-downloads\.css)[^"]*)',
+        r"\1../\2",
+        localized_html,
+    )
+    localized_html = re.sub(
+        r'(srcset=")([^"]+)',
+        lambda m: m.group(1) + re.sub(r'(?<![./])(assets/[^\s,]+)', r'../\1', m.group(2)),
+        localized_html,
+    )
+    localized_html = language_controls(localized_html, catalog.language)
+    result = {SITE / "index.html": chinese, SITE / catalog.language / "index.html": localized_html}
     for file in ("site.js", "ime-downloads.js"):
         result[SITE / catalog.language / file] = javascript(SITE / file, catalog)
     return result
 
 
 def build(check=False, inventory=False, language=None):
-    catalogs = [Catalog(row["language"]) for row in available_languages()[1:] if language is None or row["language"] == language]
+    catalogs = [
+        Catalog(row["language"])
+        for row in available_languages()[1:]
+        if language is None or row["language"] == language
+    ]
     result = {}
     for catalog in catalogs:
         result.update(outputs(catalog))

@@ -1,5 +1,5 @@
 """Opt-in, server-only leases. Closing a page never invokes an early-delete path."""
-from uuid import UUID, uuid4
+from uuid import uuid4
 from contextlib import contextmanager
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import Field,PrivateAttr
@@ -128,6 +128,8 @@ class WorkspaceService:
                 if value is not None:
                     found=c.execute(query,(value,owner)).fetchone()
                     if not found:raise StorageError('resource_not_found',404)
+                    if project is not None and str(found['project_id']) != str(project):
+                        raise StorageError('resource_not_found', 404)
                     project=found['project_id']
             if project is not None and not c.execute('SELECT 1 FROM ptb_web.workspace_projects WHERE workspace_id=%s AND project_id=%s AND owner_id=%s',(row['id'],project,owner)).fetchone():
                 raise StorageError('resource_not_found',404)

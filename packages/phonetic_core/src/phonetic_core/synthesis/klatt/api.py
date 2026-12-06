@@ -43,7 +43,7 @@ def validate(config):
         if c['f0_method']=='harvest':raise ValueError('m06_removed_f0_method')
     if not isinstance(c,dict) or set(c)!=set(defaults()) or c['schema_version']!=VERSION:
         raise ValueError('m06_invalid_config')
-    if c['f0_method'] not in ('praat_cc','praat_ac','reaper'):
+    if c['f0_method'] not in ('praat_cc','praat_ac','reaper','swift'):
         raise ValueError('m06_invalid_f0_method')
     if not finite(c['duration']) or not .1<=c['duration']<=MAX_DURATION:raise ValueError('m06_duration_range')
     if type(c['sample_rate']) is not int or not 8000<=c['sample_rate']<=192000 or c['duration']*c['sample_rate']>MAX_SAMPLES:
@@ -129,7 +129,7 @@ def synthesize_with_info(config, *, cancelled=lambda:False):
                        fixed_output_gain=64., output_gain=engine.output_gain)
 
 
-def extract(config, audio, *, cancelled=lambda:False, reaper=None, diagnostics=None):
+def extract(config, audio, *, cancelled=lambda:False, reaper=None, swift=None, diagnostics=None):
     import numpy as np
     from .engine import Engine
     c=validate(config)
@@ -144,7 +144,7 @@ def extract(config, audio, *, cancelled=lambda:False, reaper=None, diagnostics=N
     for curve in c['curves'].values():curve['points']=[[0.,curve['points'][0][1]],[c['duration'],curve['points'][-1][1]]]
     c['silence']=[];c['boundaries']=[]
     c['f0_transform']=dict(preset=None,offset_hz=0.)
-    engine=Engine(c);engine.extract(audio,mono,reaper=reaper)
+    engine=Engine(c);engine.extract(audio,mono,reaper=reaper,swift=swift)
     if diagnostics is not None:
         diagnostics.update(engine.extraction_info)
     if cancelled():raise InterruptedError('m06_cancelled')
@@ -157,6 +157,7 @@ def export_parameters(config):
     writer.writerow(['__DURATION__',c['duration'],0,False]);writer.writerow(['__VOWEL_INPUT__',0,c['sequence'],False])
     # Legacy readers ignore this metadata row; V3 retains ALL points beneath an
     # active scalar override, sample rate, fades, silence, range and smoothness.
+    writer.writerow(['__SLOPE_UNIT__',0,PARAM_DEFAULTS['Slope'][3],False])
     writer.writerow(['__PTB_CONFIG__',0,json.dumps(c,ensure_ascii=False,allow_nan=False,separators=(',',':')),False])
     for n,curve in c['curves'].items():
         if curve['override'] is not None:writer.writerow([n,0,curve['override'],True])

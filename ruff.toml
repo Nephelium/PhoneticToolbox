@@ -1,0 +1,11 @@
+target-version = "py311"
+extend-exclude = [
+    ".venv",
+    "output",
+    "dist",
+    "node_modules",
+    "temporary-site",
+]
+
+[lint]
+select = ["E9", "F401", "F811", "F821", "F841"]

@@ -6,12 +6,15 @@ Image legacy reconstruction remains in reconstruction.py.
 import numpy as np
 from cv2 import LINE_8, circle, getPerspectiveTransform, line, warpPerspective
 from scipy.signal import stft, istft
+from .image_sampling import halve_image, reduce_image, working_shape
 
 
-def rectify(gray, corners=None):
+def rectify(gray, corners=None, *, return_sampling=False):
     gray = np.asarray(gray)
     if gray.ndim != 2 or gray.dtype != np.uint8 or min(gray.shape) < 2 or gray.size > 25_000_000:
         raise ValueError('invalid_spectrogram_image')
+    original_shape = gray.shape
+    steps = 0
     if corners:
         if len(corners) != 4:
             raise ValueError('invalid_image_corners')
@@ -22,13 +25,41 @@ def rectify(gray, corners=None):
             raise ValueError('invalid_image_corners')
         width = max(int(np.linalg.norm(points[1]-points[0])), int(np.linalg.norm(points[2]-points[3])))
         height = max(int(np.linalg.norm(points[3]-points[0])), int(np.linalg.norm(points[2]-points[1])))
-        if min(width, height) < 2 or width*height > 1_000_000:
+        if min(width, height) < 2:
             raise ValueError('invalid_image_corners')
+        rectified_shape = (height, width)
+        height, width = working_shape(height, width)
+        shape = rectified_shape
+        while shape != (height, width):
+            gray = halve_image(gray)
+            shape = max(2, (shape[0]+1)//2), max(2, (shape[1]+1)//2)
+            steps += 1
+        points *= np.float32([(gray.shape[1]-1)/(original_shape[1]-1),
+                              (gray.shape[0]-1)/(original_shape[0]-1)])
         target = np.float32([[0, 0], [width-1, 0], [width-1, height-1], [0, height-1]])
         gray = warpPerspective(gray, getPerspectiveTransform(points, target), (width, height))
-    if gray.size > 1_000_000:
-        raise ValueError('spectrogram_budget')
-    return gray.copy()
+    else:
+        rectified_shape = gray.shape
+        gray = reduce_image(gray)
+        shape = original_shape
+        while shape != gray.shape:
+            shape = max(2, (shape[0]+1)//2), max(2, (shape[1]+1)//2)
+            steps += 1
+    result = gray.copy()
+    sampling = dict(source_shape=list(original_shape), rectified_shape=list(rectified_shape),
+                    working_shape=list(result.shape), halving_steps=steps,
+                    policy='halve-area-average-v1')
+    return (result, sampling) if return_sampling else result
+
+
+def rectify_rgb(rgb, corners=None, *, return_sampling=False):
+    """Apply the same calibrated geometry to all three prediction channels."""
+    rgb = np.asarray(rgb)
+    if rgb.ndim != 3 or rgb.shape[2] != 3:
+        raise ValueError('invalid_spectrogram_image')
+    first, sampling = rectify(rgb[:, :, 0], corners, return_sampling=True)
+    result = np.stack([first, *[rectify(rgb[:, :, channel], corners) for channel in (1, 2)]], axis=-1)
+    return (result, sampling) if return_sampling else result
 
 
 def pixel_brush(mask,points,diameter):
@@ -57,6 +88,8 @@ def paint(gray, strokes):
     for stroke in strokes:
         alpha = stroke['opacity']
         if alpha == 0:
+            continue
+        if not stroke['points']:
             continue
         canvas_width = width if stroke.get('canvas_width') is None else stroke['canvas_width']
         canvas_height = height if stroke.get('canvas_height') is None else stroke['canvas_height']

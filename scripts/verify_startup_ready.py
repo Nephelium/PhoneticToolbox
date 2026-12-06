@@ -28,7 +28,7 @@ def main():
     register_scheme();app=QApplication(['PTB-startup-owned-QA'])
     window=Workbench(ROOT/'frontend/dist',test=True,jobs_path=database,local_files_root=files,
         vocal_profile=out/'vocal',vocal_resources=ROOT/'resources/vocal_tract/native',
-        reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe')
+        reaper_binary=ROOT/'resources/research/reaper.exe')
     def pause(ms):
         loop=QEventLoop();QTimer.singleShot(ms,loop.quit);loop.exec()
     started=time.monotonic()

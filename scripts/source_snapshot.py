@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+from release_content_policy import exclusion
 
 CODE_ROOTS = ('backend/src', 'desktop/src', 'packages/phonetic_core/src')
 IMPORT_ROOTS = ('scripts', *CODE_ROOTS)
@@ -22,7 +23,8 @@ def selected_files(root):
     for relative in CODE_ROOTS:
         files.extend(path for path in (root / relative).rglob('*') if path.is_file()
                      and '__pycache__' not in path.parts and path.suffix not in {'.pyc', '.pyo'})
-    return sorted(path.relative_to(root).as_posix() for path in files)
+    return sorted(path.relative_to(root).as_posix() for path in files
+                  if not exclusion(path.relative_to(root).as_posix()))
 
 
 def freeze(root, snapshot):

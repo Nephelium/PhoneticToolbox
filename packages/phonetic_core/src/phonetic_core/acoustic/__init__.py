@@ -9,12 +9,34 @@ from .shr import compute_shr
 from .jitter_shimmer import compute_jitter_shimmer
 from .spectral_slope import compute_spectral_slope
 from .soe import compute_soe
-from .spectral_batch import compute_spectral_features_batch
 from .corrections import (
     correct_formants,
     compute_H1A1A2A3_corrected,
     compute_H1H2_H2H4_corrected,
-    compute_corrections_H2KH5K
+    compute_corrections_H2KH5K,
 )
 from .voicing import compute_silence_mask, compute_voiced_mask, compute_zcr_voicing_mask
 from .energy import compute_energy, compute_rms
+
+__all__ = [
+    "compute_H1A1A2A3_corrected",
+    "compute_H1H2_H2H4_corrected",
+    "compute_corrections_H2KH5K",
+    "compute_cpp",
+    "compute_energy",
+    "compute_hnr",
+    "compute_jitter_shimmer",
+    "compute_praat_f0",
+    "compute_praat_f0_track",
+    "compute_praat_formants",
+    "compute_rms",
+    "compute_shr",
+    "compute_silence_mask",
+    "compute_soe",
+    "compute_spectral_features_batch",
+    "compute_spectral_slope",
+    "compute_voiced_mask",
+    "compute_zcr_voicing_mask",
+    "correct_formants",
+    "irapt",
+]

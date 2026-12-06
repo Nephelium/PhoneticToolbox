@@ -38,7 +38,7 @@ def main():
                 audio=scale*(np.sin(2*np.pi*150*t)+.1*np.sin(2*np.pi*450*t))
                 f.write(np.column_stack((egg,audio)))
         os.environ['PTB_EGG_PYTHON']=str(ROOT/'.venv/m03-compatible/python.exe')
-        manager=InteractivePreview(reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe')
+        manager=InteractivePreview(reaper_binary=ROOT/'resources/research/reaper.exe')
         report=dict(success=False,measurements=[],source=str(path),schema_applied=[])
         try:
             clock=time.perf_counter();opened=manager.open('test',b'',source_path=path)

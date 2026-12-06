@@ -5,7 +5,7 @@
 ## 打开和保存
 
 1. 在项目根目录运行 [Start-M17-Content-Editor.ps1](../../scripts/Start-M17-Content-Editor.ps1)。它使用既有前端环境，在本机浏览器打开独立维护页面。
-2. 搜索符号、名称或稳定 ID，选择一个音标。IPA、extIPA 和 VoQS 的 625 个入口都可选择。
+2. 搜索符号、名称或稳定 ID，选择一个音标。IPA、extIPA 和 VoQS 的 655 个入口都可选择。
 3. 编辑中文名称、英文名称、含义、用法、区别及自写内容。这里的名称用于介绍页，表格与输入字符保持原目录定义。
 4. 点击保存此音标。修改写入[源码内容文件](../../frontend/src/modules/ipa-plus/data/symbol-content.json)，重新打开维护工具可继续编辑。恢复该项原介绍后，还须点击保存才生效。
 5. 关闭时点击页面右上角关闭维护工具，停止本轮本机服务。直接关闭浏览器标签不会停止服务。
@@ -36,6 +36,6 @@
 
 `renderer` 是未来实现登记的接口名，`version` 是配置协议版本，`config` 保存构形、时间轨迹等轻量数据。只有已接入相应渲染器的动画才能播放，本轮未实现具体声道运动。配置无需保存预渲染视频，仍需渲染器和其必要模型资源。
 
-代码接入使用[playback.ts](../../frontend/src/modules/ipa-plus/playback.ts)的 `registerSymbolAnimation`。渲染器接收条目、版本、配置、容器和 `AbortSignal`，可返回停止函数。收起或切换演示时，组件发送中止信号并调用停止函数，异步返回的旧渲染器也会清理。可同时配置动画与音频。现有声道科学引擎保持原实现，后续接入须单独明确运动和发声语义。
+代码接入原使用已迁出清理的 `frontend/src/modules/ipa-plus/playback.ts` 中 `registerSymbolAnimation` 协议，当前本地工作台保留 `ReferencePlayback` 参考声道回放；渲染器接收条目、版本、配置、容器和 `AbortSignal`，可返回停止函数。收起或切换演示时，组件发送中止信号并调用停止函数，异步返回的旧渲染器也会清理。可同时配置动画与音频。现有声道科学引擎保持原实现，后续接入须单独明确运动和发声语义。
 
 验证范围见[M17-R3 报告](../testing/2026-10-05-m17-r3-report.md)。

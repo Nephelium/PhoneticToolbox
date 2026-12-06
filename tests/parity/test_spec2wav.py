@@ -12,21 +12,14 @@ from ptb_worker.segmentation import unpack_bundle
 from ptb_api.spec2wav_models import Spec2WavConfig
 
 ROOT=Path(__file__).resolve().parents[2]
+FIXTURE=np.load(ROOT/'tests/fixtures/m09/spec2wav_v2_parity.npz', allow_pickle=False)
 
 
-def old(name):
-    spec=importlib.util.spec_from_file_location('original_'+name,ROOT/'phonetic_toolbox/core/spec2wav'/f'{name}.py')
-    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
-
-
-@pytest.mark.parametrize('seed,height,width,freq,sr',[(0,33,48,4000,44100),(27,65,90,11025,22050),(6,17,25,5000,0)])
-def test_v2_fixed_seed_exact_waveform_and_actual_wav(seed,height,width,freq,sr):
-    gray=np.random.RandomState(3).randint(0,256,(height,width),dtype=np.uint8)
+@pytest.mark.parametrize('idx,seed,height,width,freq,sr',[(0,0,33,48,4000,44100),(1,27,65,90,11025,22050),(2,6,17,25,5000,0)])
+def test_v2_fixed_seed_exact_waveform_and_actual_wav(idx,seed,height,width,freq,sr):
+    gray=FIXTURE[f'gray_{idx}']
+    expected=FIXTURE[f'expected_{idx}']
     config=dict(time_start=.2,time_end=.35,freq_end=freq,n_iter=3,target_sr=sr,seed=seed)
-    image=old('image_processing');gl=old('griffin_lim');common=old('common')
-    _,magnitude,_,hop,nfft=image.load_spectrogram_image(image_data=gray,time_start=.2,time_end=.35,freq_end=freq)
-    np.random.seed(seed);native=gl.griffinlim_numpy(magnitude,n_iter=3,hop_length=hop,win_length=max(1,min(int(.01*int(2*freq)),nfft)),n_fft=nfft)
-    expected=common.resample_audio(native,int(2*freq),sr) if sr else native
     before=np.random.get_state();result=reconstruct(gray,**config);after=np.random.get_state()
     np.testing.assert_array_equal(result['audio'],expected);np.testing.assert_array_equal(before[1],after[1]);assert before[2:]==after[2:]
     encoded=cv2.imencode('.png',gray)[1].tobytes();bundle=unpack_bundle(prepare(encoded,config),64_000_000)
@@ -72,4 +65,4 @@ def test_config_bounds(config):
 
 def test_corrupt_image_and_compute_budget():
     with pytest.raises(ValueError):prepare(b'not an image',{})
-    with pytest.raises(ValueError,match='spectrogram_budget'):reconstruct(np.zeros((1000,1000),np.uint8),n_iter=256,freq_start=1000)
+    with pytest.raises(ValueError,match='spectrogram_budget'):reconstruct(np.zeros((2,2),np.uint8),n_iter=256,freq_start=11024)

@@ -19,8 +19,8 @@ export function vocalProfileStore(assets:LocalAssets):VocalProfileStore {
 export function parseVocalProfile(raw:string):any {
  try{
   const value=JSON.parse(raw);
-  if(!value||typeof value!=='object'||Array.isArray(value)||value.speaker&&!['JD2','W02'].includes(value.speaker))throw Error();
-  if(value.models&&(typeof value.models!=='object'||Array.isArray(value.models)||!Object.keys(value.models).every(k=>['JD2','W02'].includes(k))||Object.values(value.models).some(m=>!m||typeof m!=='object'||Array.isArray(m))))throw Error();
+  if(!value||typeof value!=='object'||Array.isArray(value)||'speaker' in value&&!['JD2','JD2-2D','W02','W02-2D'].includes(value.speaker))throw Error();
+  if(value.models!==undefined&&(!value.models||typeof value.models!=='object'||Array.isArray(value.models)||!Object.keys(value.models).every(k=>['JD2','JD2-2D','W02','W02-2D'].includes(k))||Object.values(value.models).some(m=>!m||typeof m!=='object'||Array.isArray(m))))throw Error();
   return value;
  }catch{throw uiError(uiMessage('platform.saved_vocal_tract_data_could_not_be_read_original'));}
 }

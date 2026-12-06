@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {defaults,valid,preset,override,draw,configPreferences,restorePreferences,unavailableParameters} from '../src/modules/speech-synthesis/state.ts';
+import {defaults,valid,preset,override,draw,exportParams,importParams,configPreferences,restorePreferences,unavailableParameters} from '../src/modules/speech-synthesis/state.ts';
 import {browserM06} from '../src/platform/browser-m06.ts';
 import type {M06Port} from '../src/modules/speech-synthesis/port.ts';
 
@@ -51,4 +51,11 @@ test('M06 retry resumes after the last saved file and reports computation errors
  const broken=browserM06({} as M06Port,{project:'p',compute:async()=>{throw Error('invalid computation');},save:async()=>{throw Error('unexpected save');}});
  await assert.rejects(broken.run('generate',defaults(),undefined,new AbortController().signal,j=>{id=j.id;states.push(j.state);}),/invalid computation/);
  assert.equal(broken.canRetrySave!(id),false);assert.equal(states.at(-1),'failed');
+});
+
+test('M06 exported slope unit is explicit and existing V3 curves retain their values',()=>{
+ const config=defaults();config.curves.Slope.override=-7;
+ const text=exportParams(config);
+ assert(text.includes('"__SLOPE_UNIT__","0","dB/kHz","false"'));
+ assert.deepEqual(importParams(text.split('\r\n').filter(row=>!row.includes('__SLOPE_UNIT__')).join('\r\n')).curves.Slope,config.curves.Slope);
 });

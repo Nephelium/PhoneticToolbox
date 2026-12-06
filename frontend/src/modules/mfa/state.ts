@@ -1,6 +1,7 @@
 import {uiError as displayError,uiMessage as displayMessage} from '../module-localization.ts';
 import {tr} from '../../i18n/index.ts';
 import type {MfaConfig} from './port.ts';
+import {isMediaFile,stripMediaExtension} from '../../platform/media-formats.ts';
 export const defaults=():MfaConfig=>({beam:100,retry_beam:400});
 export type TranscriptSource='auto'|'.lab'|'.txt'|'.TextGrid';
 export function beamChanged(config:MfaConfig,beam:number):MfaConfig {
@@ -13,12 +14,12 @@ export function validate(config:MfaConfig):MfaConfig {
 }
 export function pairFiles(files:File[],source:TranscriptSource='auto') {
  const name=(f:File)=>f.webkitRelativePath||f.name;
- const audio=files.filter(f=>/\.wav$/i.test(f.name));
+ const audio=files.filter(f=>isMediaFile(f.name));
  if(!audio.length)throw displayError(displayMessage('modules.mfa.text.c2c18268f91e'));
  if(audio.length>100)throw displayError(displayMessage('modules.mfa.text.7a5642e6bcdd'));
  const names=new Set<string>();
  const pairs=audio.map(wav=>{
-  const path=name(wav),base=path.replace(/\.wav$/i,'');
+  const path=name(wav),base=stripMediaExtension(path);
   if(new TextEncoder().encode(path).length>110)throw displayError(displayMessage('modules.mfa.text.19daa7e3f93f'));
   if(names.has(path.toLowerCase()))throw displayError(displayMessage('modules.mfa.text.4c5c9df32ba6'));names.add(path.toLowerCase());
   const texts=files.filter(f=>name(f).replace(/\.(lab|txt|textgrid)$/i,'')===base&&/\.(lab|txt|textgrid)$/i.test(f.name)&&(source==='auto'||f.name.toLowerCase().endsWith(source.toLowerCase())));

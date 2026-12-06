@@ -5,6 +5,7 @@ import {parse,compileScript} from '@vue/compiler-sfc';
 import ts from 'typescript';
 import * as vue from 'vue';
 import * as i18n from '../src/i18n/index.ts';
+import * as recordingTaskLists from '../src/modules/recording/use-task-lists.ts';
 import * as localization from '../src/modules/module-localization.ts';
 
 const noop=()=>{};
@@ -35,6 +36,7 @@ function recordingFixture(stopWait?:ReturnType<typeof deferred>){
  const port={kind:'desktop',async request(body:any){calls.push(body.op);if(body.op==='play'&&calls.filter(op=>op==='play').length===1)await wait.promise;if(body.op==='play_stop'&&stopWait)await stopWait.promise;return body.op==='status'?{playback:{playing:false},capture_active:false}:{};},dispose:noop};
  const instance=page('modules/recording/RecordingPage.vue',props,{
   '../../platform/recording.ts':{getRecordingPort:()=>port},'../../state/audition.ts':{automaticAudioGain:vue.ref(true)},'../../state/audio.ts':{stop:noop},
+  './use-task-lists.ts':recordingTaskLists,
   './defaults.ts':{recordingDefaults:()=>({device:'default',channels:1,roles:['microphone'],sample_rate:48000}),recordingSettings:()=>({}),bindInput:noop},
   './task-import.ts':{autoMapping:()=>({})},'./state.ts':{currentFrames:(take:any)=>take?.versions[take.head].frames??0,projectSelection:()=>({taskId:'',takeId:'take'})}
  });

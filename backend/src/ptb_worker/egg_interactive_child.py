@@ -31,10 +31,14 @@ class Session:
             self.validate_short()
         self.prepared_key = self.events_key = self.audio_key = None
         self.pitch_bounds = None
+        self.egg_praat_key = None
+        self.swift_key = None
         self.result = None
         self.main = {}
         from collections import OrderedDict
-        self.pitch_cache=OrderedDict()
+        self.pitch_cache = OrderedDict()
+        self.egg_praat_cache = OrderedDict()
+        self.swift_cache = OrderedDict()
         self.reaper = reaper
         self.native_header = native_header or {}
 
@@ -63,45 +67,109 @@ class Session:
             result = (self.recording.result(numerical, settings.flip_channels) if self.recording else
                       prepare(self.samples, int(self.fs), numerical, flip_channels=settings.flip_channels))
             if self.recording and self.result is not None and self.prepared_key[0] == key[0] and self.prepared_key[3] == key[3]:
-                for name in ('audio_f0_times','audio_f0_values','reaper_f0_times','reaper_f0_values'):
-                    setattr(result,name,getattr(self.result,name))
+                for name in ('audio_f0_times', 'audio_f0_values', 'reaper_f0_times', 'reaper_f0_values', 'swift_f0_times', 'swift_f0_values', 'swift_f0_confidence'):
+                    setattr(result, name, getattr(self.result, name, None))
             self.result, self.prepared_key, self.events_key = result, key, None
+            self.egg_praat_key = None
+            if not (self.recording and self.result is not None):
+                self.swift_key = None
             self.main.clear()
         result = self.result
-        events_key = tuple(getattr(numerical,name) for name in (
-            'highpass_cutoff','lowpass_cutoff','gci_method','goi_method','criterion_level',
-            'peak_prominence','valley_prominence','auto_prominence','min_auto_prominence'))
-        if self.recording:events_key+=(first,last)
-        if settings.keep_gci_f0 and events_key != self.events_key:
+        events_key = tuple(getattr(numerical, name) for name in (
+            'highpass_cutoff', 'lowpass_cutoff', 'gci_method', 'goi_method', 'criterion_level',
+            'peak_prominence', 'valley_prominence', 'auto_prominence', 'min_auto_prominence'))
+        if self.recording:
+            events_key += (first, last)
+        if settings.keep_gci_f0 and settings.egg_f0_method == 'gci/1' and events_key != self.events_key:
             if self.recording:
                 from phonetic_core.egg.bounded import analyze_events as bounded_events
-                result=self.result=bounded_events(result,numerical,span=(first,last))
-            else: result = self.result = analyze_events(result, numerical)
+                result = self.result = bounded_events(result, numerical, span=(first, last))
+            else:
+                result = self.result = analyze_events(result, numerical)
             self.events_key = events_key
             self.main.clear()
-        pitch_key=(settings.flip_channels,settings.f0_policy,*pitch_bounds,first,last)
+        pitch_key = (settings.flip_channels, settings.f0_policy, *pitch_bounds, first, last)
+        egg_praat_key = (
+            (settings.flip_channels, settings.highpass_cutoff, settings.lowpass_cutoff, settings.f0_policy, *pitch_bounds, first, last)
+            if self.recording
+            else (settings.flip_channels, settings.highpass_cutoff, settings.lowpass_cutoff, settings.f0_policy, *pitch_bounds)
+        )
+        swift_key = (
+            (settings.flip_channels, settings.f0_policy, *pitch_bounds, first, last)
+            if self.recording
+            else (settings.flip_channels, settings.f0_policy, *pitch_bounds)
+        )
         if self.recording:
-            cached=self.pitch_cache.get(pitch_key,{})
-            for prefix in ('audio','reaper'):
-                for suffix in ('times','values'):
-                    setattr(result,prefix+'_f0_'+suffix,cached.get(prefix+'_f0_'+suffix))
-        elif pitch_bounds != self.pitch_bounds:
-            result.audio_f0_times = result.audio_f0_values = None
-            result.reaper_f0_times = result.reaper_f0_values = None
-            self.main.clear()
+            cached = self.pitch_cache.get(pitch_key, {})
+            for prefix in ('audio', 'reaper'):
+                for suffix in ('times', 'values'):
+                    setattr(result, prefix + '_f0_' + suffix, cached.get(prefix + '_f0_' + suffix))
+            cached_egg = self.egg_praat_cache.get(egg_praat_key, {})
+            result.egg_praat_f0_times = cached_egg.get('egg_praat_f0_times')
+            result.egg_praat_f0_values = cached_egg.get('egg_praat_f0_values')
+            cached_swift = self.swift_cache.get(swift_key, {})
+            result.swift_f0_times = cached_swift.get('swift_f0_times')
+            result.swift_f0_values = cached_swift.get('swift_f0_values')
+            result.swift_f0_confidence = cached_swift.get('swift_f0_confidence')
+        else:
+            if pitch_bounds != self.pitch_bounds:
+                result.audio_f0_times = result.audio_f0_values = None
+                result.reaper_f0_times = result.reaper_f0_values = None
+                self.main.clear()
+            if egg_praat_key != self.egg_praat_key:
+                result.egg_praat_f0_times = result.egg_praat_f0_values = None
+                self.main.clear()
+            if swift_key != self.swift_key:
+                result.swift_f0_times = result.swift_f0_values = result.swift_f0_confidence = None
+                self.main.clear()
         self.pitch_bounds = pitch_bounds
-        if ((settings.keep_praat_f0 and result.audio_f0_times is None) or
-                (settings.keep_reaper_f0 and result.reaper_f0_times is None)):
-            header=self.native_header if settings.keep_reaper_f0 and result.reaper_f0_times is None else {}
+        self.egg_praat_key = egg_praat_key
+        self.swift_key = swift_key
+        need_egg_praat = (
+            settings.keep_gci_f0
+            and settings.egg_f0_method == 'praat/2'
+            and getattr(result, 'egg_praat_f0_times', None) is None
+        )
+        need_swift = settings.keep_swift_f0 and getattr(result, 'swift_f0_times', None) is None
+        need_praat = settings.keep_praat_f0 and result.audio_f0_times is None
+        need_reaper = settings.keep_reaper_f0 and result.reaper_f0_times is None
+        if need_egg_praat or need_swift or need_praat or need_reaper:
+            header = self.native_header if need_reaper else {}
             with native_engine(header) as native:
-                populate(result,settings,self.reaper or native,praat=settings.keep_praat_f0,
-                         span=(first,last) if self.recording else None)
+                populate(
+                    result,
+                    settings,
+                    self.reaper or native,
+                    praat=settings.keep_praat_f0,
+                    span=(first, last) if self.recording else None,
+                    egg_praat=need_egg_praat,
+                )
             self.main.clear()
         if self.recording:
-            self.pitch_cache[pitch_key]={name:getattr(result,name) for name in (
-                'audio_f0_times','audio_f0_values','reaper_f0_times','reaper_f0_values')}
+            self.pitch_cache[pitch_key] = {
+                name: getattr(result, name)
+                for name in ('audio_f0_times', 'audio_f0_values', 'reaper_f0_times', 'reaper_f0_values')
+            }
             self.pitch_cache.move_to_end(pitch_key)
-            while len(self.pitch_cache)>3:self.pitch_cache.popitem(last=False)
+            while len(self.pitch_cache) > 3:
+                self.pitch_cache.popitem(last=False)
+            if getattr(result, 'egg_praat_f0_times', None) is not None:
+                self.egg_praat_cache[egg_praat_key] = {
+                    'egg_praat_f0_times': result.egg_praat_f0_times,
+                    'egg_praat_f0_values': result.egg_praat_f0_values,
+                }
+                self.egg_praat_cache.move_to_end(egg_praat_key)
+                while len(self.egg_praat_cache) > 3:
+                    self.egg_praat_cache.popitem(last=False)
+            if getattr(result, 'swift_f0_times', None) is not None:
+                self.swift_cache[swift_key] = {
+                    'swift_f0_times': result.swift_f0_times,
+                    'swift_f0_values': result.swift_f0_values,
+                    'swift_f0_confidence': result.swift_f0_confidence,
+                }
+                self.swift_cache.move_to_end(swift_key)
+                while len(self.swift_cache) > 3:
+                    self.swift_cache.popitem(last=False)
         # Disabled tracks must match the old non-requested preview exactly.
         praat = result.audio_f0_times, result.audio_f0_values
         if not settings.keep_praat_f0: result.audio_f0_times = result.audio_f0_values = None
@@ -148,8 +216,15 @@ def run():
             else: raise ValueError()
         except Exception as exc:
             code = getattr(exc, 'code', '')
-            known = {'invalid_audio':'invalid_audio','invalid_signal':'invalid_audio','filter_cutoff':'egg_filter_failed','invalid_filter_cutoff':'egg_filter_failed',
-                     'filter_failed':'egg_filter_failed','invalid_roi':'egg_invalid_roi'}
+            known = {
+                'invalid_audio': 'invalid_audio',
+                'invalid_signal': 'invalid_audio',
+                'filter_cutoff': 'egg_filter_failed',
+                'invalid_filter_cutoff': 'egg_filter_failed',
+                'filter_failed': 'egg_filter_failed',
+                'invalid_roi': 'egg_invalid_roi',
+                'pitch_failed': 'egg_pitch_failed',
+            }
             value = dict(error=known.get(code, code if code.startswith('egg_') else 'egg_preview_failed'))
         payload = json.dumps(value, allow_nan=False).encode()
         if len(payload) > 64_000_000: raise SystemExit(2)
@@ -179,8 +254,10 @@ def once():
             value['audio_base64']=first_audio
         save(session,header.get('checkpoint'))
     except Exception as exc:
-        code=getattr(exc,'code','') or str(exc)
-        value=dict(error=code if code.startswith('egg_') and len(code)<80 else 'egg_preview_failed')
+        code = getattr(exc, 'code', '') or str(exc)
+        if code == 'pitch_failed':
+            code = 'egg_pitch_failed'
+        value = dict(error=code if code.startswith('egg_') and len(code) < 80 else 'egg_preview_failed')
     payload=json.dumps(value,allow_nan=False).encode()
     if len(payload)>64_000_000:raise SystemExit(2)
     sys.stdout.buffer.write(payload);sys.stdout.buffer.flush()

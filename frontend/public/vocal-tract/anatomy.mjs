@@ -2,6 +2,20 @@ import {fitSoftTissue} from './surface-contact.mjs';
 import {constrainVentralMesh,constrainVentralLine} from './floor-contact.mjs';
 // The display reconstruction has one 3-D authority; sagittal lines are slices.
 // Native VTL defines the oral surface. MRI informs the dorsal tissue envelope.
+
+// Put the head shell into the VTL frame (cm; x anterior, y superior, z
+// lateral), in place. It is a display reference only: the fit brings its
+// nasal base to the top of the native upper lip and keeps the registered nasal
+// cavity inside the nose. The asset's chin lies behind the native lower lip by
+// more than a face allows, so the front of the lower jaw is brought forward.
+export function registerHead(head){
+  const v=head.vertices,ease=t=>{const u=Math.max(0,Math.min(1,t));return u*u*(3-2*u);};
+  for(let i=0;i<v.length;i+=3){
+    const x=(v[i+2]-.127)*100+6.1,y=(v[i+1]-1.85)*90-.82,z=v[i]*80;
+    v[i]=x+.7*ease((-1.3-y)/1.3)*ease((y+5.6)/1.4)*ease((x-.5)/3);v[i+1]=y;v[i+2]=z;
+  }
+  return head;
+}
 export function registerNose(source){
   // Reference-only affine registration: retain posterior palatal clearance,
   // lower the anterior outlet into the external head's nasal envelope.
@@ -39,7 +53,8 @@ function triangulate(points){
     }if(!found)throw Error('Invalid soft-palate profile');
   }triangles.push(...ids);return triangles;
 }
-export function velumModel(state){
+export function velumSection(state){return velumModel(state,{surface:false});}
+export function velumModel(state,{surface=true}={}){
   const c=state.contours,area=Math.max(0,state.nasal.port_area),free=c.upper_cover[9],root=c.upper_cover[13];
   // Continue the posterior wall's slope above its last native sample. A fixed
   // x clipping plane leaves tissue touching the sloping wall at small VO.
@@ -91,14 +106,23 @@ export function velumModel(state){
     // Sampling only by z cut inside those corners and changed the body shape.
     return a.map((v,k)=>v+(t-lo)*(b[k]-v));
   };
-  // Tissue tapers from the broad palate to the narrow uvula, across the midline.
-  for(let q=0;q<=Q;q++){const z=2*q/Q-1;
-    for(let j=0;j<N;j++){const p=profile[j];
-      if(j<4){vertices.push(...onZ(Array.from({length:cover.points},(_,k)=>at(cover,13-j,k)),z*1.15));}
-      else if(j<8){vertices.push(...uvulaSide(j-4,false,z));}
-      else if(j<11){vertices.push(...uvulaSide(10-j,true,z));}
-      else {const t=(j-10)/20,width=.35+(1.15-.35)*t;vertices.push(p[0],p[1]+.08*z*z,z*width);}
-    }
+  // Sample the same native meridians in both views. The sagittal plane
+  // needs only z=0; the off-midline tissue fit belongs to the 3-D mesh.
+  function tissuePoint(j,z){
+    if(j<4)return onZ(Array.from({length:cover.points},(_,k)=>at(cover,13-j,k)),z*1.15);
+    if(j<8)return uvulaSide(j-4,false,z);
+    if(j<11)return uvulaSide(10-j,true,z);
+    const p=profile[j],t=(j-10)/20,w=.35+(1.15-.35)*t;
+    return [p[0],p[1]+.08*z*z,z*w];
+  }
+  const common={gate,gap,width,wall,wallAt,contact,tip,root,area};
+  if(!surface){
+    const section=profile.map((_,j)=>tissuePoint(j,0).slice(0,2));
+    return {...common,profile:section,exposedProfile:section.slice(0,lower.length+back.length)};
+  }
+  for(let q=0;q<=Q;q++){
+    const z=2*q/Q-1;
+    for(let j=0;j<N;j++)vertices.push(...tissuePoint(j,z));
   }
   for(let q=0;q<Q;q++)for(let j=0;j<N;j++){const a=q*N+j,b=q*N+(j+1)%N,c=(q+1)*N+j,d=(q+1)*N+(j+1)%N;triangles.push(a,c,b,b,c,d);}
   const caps=triangulate(profile);for(let i=0;i<caps.length;i+=3){triangles.push(caps[i],caps[i+1],caps[i+2]);triangles.push(Q*N+caps[i],Q*N+caps[i+2],Q*N+caps[i+1]);}
@@ -167,5 +191,8 @@ export function tongueEnvelope(state,{surface=true}={}){
   const contour=[...middle.slice(0,D-1),...constrainVentralLine(middle.slice(D-1),floorMesh,lowerTeeth)].map(p=>p.slice(0,2));
   const mesh=surface?constrainVentralMesh({...native,vertices,triangles,ribs:R,dynamicRibs:D},floorMesh,D*P,lowerTeeth):null;
   const belly=constrainVentralLine([middle[D-1+Q/2]],floorMesh,lowerTeeth)[0].slice(0,2);
-  return {mesh,belly,outline:[...contour,...floor.slice(4,anchor).toReversed()],contour,anchor,end};
+  // This closed polygon is only a clipping mask. The straight bridge from
+  // the floor to the hyoid does not describe the deep edge of the tongue.
+  return {mesh,belly,outline:[...contour,...floor.slice(4,anchor).toReversed()],contour,
+    dorsal:state.contours.tongue.slice(0,D),anchor,end};
 }

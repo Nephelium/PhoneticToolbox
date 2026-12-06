@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {connectedAirway,point,sectionPaths,planeSegments,stitch,airwayReferencePaths} from '../frontend/public/vocal-tract/geometry.mjs';
-import {registerNose,velumModel} from '../frontend/public/vocal-tract/anatomy.mjs';
+import {registerNose,registerHead,velumModel} from '../frontend/public/vocal-tract/anatomy.mjs';
 const root=new URL('../',import.meta.url),read=p=>JSON.parse(readFileSync(new URL(p,root),'utf8'));
 const cases=read('output/validation/m10-r11/sweep.json'),nose=registerNose(read('frontend/public/vocal-tract/assets/nasal.json'));
-const head=read('frontend/public/vocal-tract/assets/head.json');
-for(let i=0;i<head.vertices.length;i+=3){const [x,y,z]=head.vertices.slice(i,i+3);head.vertices.splice(i,3,(z-.127)*100+6.5,(y-1.85)*85-1,x*80);}
+const head=registerHead(read('frontend/public/vocal-tract/assets/head.json'));
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
 function simple(p){for(let i=0;i<p.length;i++)for(let j=i+2;j<p.length;j++){
   if(i===0&&j===p.length-1)continue;const a=p[i],b=p[(i+1)%p.length],c=p[j],d=p[(j+1)%p.length];

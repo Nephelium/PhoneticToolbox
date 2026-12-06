@@ -156,3 +156,11 @@ test('actual page map retry and export report missing handles rather than use re
   m.setMapRef(0,null);await m.exportMap('svg');assert.match(m.error.value,/地图尚未载入/);assert.equal(retries,1);
  }finally{f.close();}
 });
+
+test('actual page binds selected region and admin index to GeoMap and keeps admin id on classification markers',async()=>{
+ const f=page();try{await f.load();const m=f.m;
+  assert(m.classMarkers.value.every((marker:model.MapPoint)=>typeof marker.admin==='string'&&marker.admin.length>0));
+  const sfc=readFileSync(new URL('../src/modules/geolinguistics/GeolinguisticsPage.vue',import.meta.url),'utf8');
+  assert.match(sfc,/:region="regionState\.effective"/);assert.match(sfc,/:admin-index="adminIndex"/);
+ }finally{f.close();}
+});

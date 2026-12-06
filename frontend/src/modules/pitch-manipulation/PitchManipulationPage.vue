@@ -1,22 +1,19 @@
 <script setup lang="ts">
-import {uiError,uiErrorMessage} from '../module-localization.ts';
-import {uiMessage,joinMessages} from '../module-localization.ts';
-import {localized} from '../module-localization.ts';
+import {localized,uiError as uErr,uiErrorMessage,uiMessage as msg,joinMessages} from '../module-localization.ts';
 import {tr,messageRef,type MessageDescriptor} from '../../i18n/index.ts';
-import {useWebSettings,settingsFields} from '../../state/web-settings.ts';
-import ResearchUpload from '../../components/ResearchUpload.vue';
-import AppIcon from '../../components/AppIcon.vue';
+import {useWebSettings,settingsFields,applyingWebSettings} from '../../state/web-settings.ts';
+const ws=()=>applyingWebSettings(props.stateKey);
+import ResearchUpload from '../../components/ResearchUpload.vue';import AppIcon from '../../components/AppIcon.vue';
 import {vTimePrecision} from '../../design/time-precision.ts';
-import PlotPlaceholder from '../../components/PlotPlaceholder.vue';
-import ModuleWorkbench from '../../components/ModuleWorkbench.vue';
+import PlotPlaceholder from '../../components/PlotPlaceholder.vue';import ModuleWorkbench from '../../components/ModuleWorkbench.vue';
 import {computed,ref,reactive,markRaw,watch,onMounted,onUnmounted} from 'vue';
-import {type ResearchContext,type ResearchFile,audioPreview,sha256} from '../../platform/research.ts';
+import {type ResearchContext,type ResearchFile,audioPreview,fileKind,sha256} from '../../platform/research.ts';
+import {MEDIA_ACCEPT,mediaImporters} from '../../platform/media-import.ts';
 import {workspace,host,type Workspace} from '../../state/workspace.ts';import {play,stop} from '../../state/audio.ts';import {decodeWav} from '../../platform/decode.ts';
 import ModuleFrame from '../../components/ModuleFrame.vue';import ModuleToolbar from '../../components/ModuleToolbar.vue';import ModuleSection from '../../components/ModuleSection.vue';import ModuleStatus from '../../components/ModuleStatus.vue';import ModalDialog from '../../components/ModalDialog.vue';
 import WaveformViewport from '../../components/WaveformViewport.vue';import AudioTransport from '../../components/AudioTransport.vue';
-import PitchCurve from './PitchCurve.vue';import HistoryPlot from './HistoryPlot.vue';
-import VariantSettings from './VariantSettings.vue';
-import type {Config,Mode,M08Port,Job,Result} from './port.ts';import {defaults,modes,finite,frequencies,validate,importF0,renamePlan,renamePrefix,visible,errorText,errorMessage,variants,shiftedF0,variantLabel,type PitchMode} from './state.ts';
+import PitchCurve from './PitchCurve.vue';import HistoryPlot from './HistoryPlot.vue';import VariantSettings from './VariantSettings.vue';
+import type {Config,Mode,M08Port,Job,Result} from './port.ts';import {defaults,modes,finite,frequencies,validate,importF0,renamePlan,renamePrefix,visible,errorText,errorMessage as errMsg,variants,shiftedF0,variantLabel,type PitchMode} from './state.ts';
 const props=defineProps<{context:ResearchContext;stateKey:string;active:boolean;port?:M08Port}>();const emit=defineEmits<{references:[]}>();
 const port=computed(()=>props.port??(props.context.files as typeof props.context.files&{m08?:M08Port}).m08);
 const wave=workspace(props.stateKey),resultWave=reactive<Workspace>({...wave,asset:null,dirty:false});
@@ -47,10 +44,10 @@ const batchPending=computed(()=>batchSubmitting.value||batchJobs.value.some(j=>[
 const variantSummary=computed(()=>{try{const count=variants(numericInput,pitchMode.value).length;return tr('modules.pitch-manipulation.value_versions_per_audio_file_value',{v0:(count),v1:(tab.value==='batch'?tr('modules.pitch-manipulation.value_in_total_for_value_selected_files',{v0:batchIds.value.length,v1:count*batchIds.value.length}):'')});}catch(e){return errorText(e);}});
 const currentBatch=computed(()=>history.value.filter(r=>r.source_id===source.value?.id&&r.start.toFixed(2)===range.value[0].toFixed(2)&&r.end.toFixed(2)===range.value[1].toFixed(2)));
 const chosen=computed(()=>manageResults.value.filter(r=>selectedResults.value.includes(r.id)));
-watch(range,()=>cancelPlayback());watch(config,()=>wave.dirty=true,{deep:true});
+watch(range,()=>cancelPlayback());watch(config,()=>{if(!ws())wave.dirty=true;},{deep:true});
 watch([numericInput,pitchMode],dirty,{deep:true});
 watch(()=>props.active,active=>{if(!active)cancelPlayback();else void poll();});
-function dirty(){wave.dirty=true;}
+function dirty(){if(!ws())wave.dirty=true;}
 function cancelPlayback(){++resultEpoch;directPlayback.value=false;stop();}
 function selectPlayback(isResult:boolean){cancelPlayback();playResult.value=isResult;}
 function selectionPlayback(){++resultEpoch;directPlayback.value=false;}
@@ -65,17 +62,17 @@ async function refreshHistory(file:ResearchFile){
  const values=await port.value!.history(file);
  if(!disposed&&ticket===historyEpoch&&sourceTicket===epoch&&file.id===source.value?.id)history.value=values.filter(r=>!removedResults.has(r.id));
 }
-async function attempt(work:()=>Promise<void>|void){error.value='';try{await work();}catch(e){if(!disposed)error.value=errorMessage(e);}}
+async function attempt(work:()=>Promise<void>|void){error.value='';try{await work();}catch(e){if(!disposed)error.value=errMsg(e);}}
 async function refresh(){const next=await props.context.files.list(directory.value||undefined);if(disposed)return;files.value=next;batchIds.value=batchIds.value.filter(id=>next.some(f=>f.id===id));}
 async function choose(){await attempt(async()=>{const grant=await props.context.files.choose?.('input');if(grant){directory.value=grant.id;await refresh();}});}
-async function add(event:Event){await attempt(async()=>{const input=event.target as HTMLInputElement;props.context.files.add?.([...input.files??[]]);input.value='';await refresh();});}
+const {add,drop:onDropFiles}=mediaImporters(props.context.files,()=>attempt(refresh),()=>{},(e:unknown)=>{if(!disposed)error.value=errMsg(e);},async(list,before)=>{const a=list.filter(f=>f.kind==='audio');const first=a.find(f=>!before.has(f.id))??a[0];if(!source.value&&first)requestLoad(first.id);},f=>fileKind(f.name)==='audio');
 function requestLoad(id:string){++viewTicket;pendingResult.value=undefined;if(wave.dirty&&source.value&&id!==source.value.id){pendingFile.value=id;return;}void load(id);}
 function selectSource(event:Event){const element=event.target as HTMLSelectElement,id=element.value;element.value=source.value?.id??'';requestLoad(id);}
 async function load(id:string){
  const file=files.value.find(f=>f.id===id);if(!file)return;
  const ticket=++epoch;previewAbort?.abort();const controller=new AbortController();previewAbort=controller;
  const current=()=>!disposed&&ticket===epoch&&!controller.signal.aborted;
- loading.value=true;loadPhase.value=uiMessage('modules.pitch-manipulation.reading_original_audio');error.value='';notice.value='';cancelPlayback();++historyEpoch;
+ loading.value=true;loadPhase.value=msg('modules.pitch-manipulation.reading_original_audio');error.value='';notice.value='';cancelPlayback();++historyEpoch;
  source.value=file;times.value=[];original.value=[];modified.value=[];result.value=undefined;resultWave.asset=null;history.value=[];wave.asset=null;playResult.value=false;
  try{
   // Original samples become usable before the durable scientific preview starts.
@@ -85,33 +82,33 @@ async function load(id:string){
    wave.asset=markRaw(data.asset);source.value={...file,sha256:data.sha256};
   }catch(e){if(!current())return;rawError=e;}
   if(wave.asset){wave.zoom=1;wave.offset=0;wave.start=0;wave.end=wave.asset.duration;wave.channel=0;}
-  if(port.value){loadPhase.value=wave.asset?uiMessage('modules.pitch-manipulation.original_waveform_and_playback_ready_extracting_f0'):uiMessage('modules.pitch-manipulation.decoding_audio_and_extracting_f0');
-   const data=await port.value.preview(source.value!,controller.signal);if(!current())return;
-   if(wave.asset&&source.value?.sha256!==data.sha256)throw uiError(uiMessage('modules.pitch-manipulation.source_audio_changed_after_reading_select_again'));
+  if(port.value){loadPhase.value=wave.asset?msg('modules.pitch-manipulation.original_waveform_and_playback_ready_extracting_f0'):msg('modules.pitch-manipulation.decoding_audio_and_extracting_f0');
+   const data=await port.value.preview(source.value!,controller.signal,config.f0_method);if(!current())return;
+   if(wave.asset&&source.value?.sha256!==data.sha256)throw uErr(msg('modules.pitch-manipulation.source_audio_changed_after_reading_select_again'));
    if(!wave.asset){const asset=await decodeWav(data.wav,file.name,controller.signal);if(!current())return;wave.asset=markRaw(asset);wave.zoom=1;wave.offset=0;wave.start=0;wave.end=asset.duration;wave.channel=0;}
    source.value={...file,sha256:data.sha256};times.value=data.times;original.value=data.original_f0;modified.value=[...data.original_f0];
   }else if(rawError)throw rawError;
   if(!current())return;
   const voiced=times.value.filter((_,i)=>original.value[i]>0);config.points=[{time:Number((voiced[0]??0).toFixed(2)),freqs:[],mode:'order'},{time:Number((voiced.at(-1)??wave.asset!.duration).toFixed(2)),freqs:[],mode:'order'}];
   const saved=host.projects.read<{sha256?:string;modified?:number[];config?:Config;numericInput?:typeof numericInput;pitchMode?:PitchMode;refs?:number[];timeRefs?:number[];ymin?:number;ymax?:number}>('m08.draft.'+props.stateKey+'.'+file.id,{});
-  if(saved.sha256===source.value?.sha256&&saved.modified?.length===times.value.length&&saved.modified.every(Number.isFinite)){modified.value=saved.modified;if(saved.config){Object.assign(config,saved.config);Object.assign(numericInput,saved.numericInput??{speed:String(config.speed),pitch_ratio:String(config.pitch_ratio),pitch_hz:String(config.pitch_hz)});pitchMode.value=saved.pitchMode??(config.pitch_hz!==0&&config.pitch_ratio===1?'hz':'ratio');}refs.value=saved.refs??[];timeRefs.value=saved.timeRefs??[];ymin.value=saved.ymin??50;ymax.value=saved.ymax??350;minInput.value=String(ymin.value);maxInput.value=String(ymax.value);}
+  if((saved.config?.f0_method??'praat')===(config.f0_method??'praat')&&saved.sha256===source.value?.sha256&&saved.modified?.length===times.value.length&&saved.modified.every(Number.isFinite)){modified.value=saved.modified;if(saved.config){Object.assign(config,saved.config);Object.assign(numericInput,saved.numericInput??{speed:String(config.speed),pitch_ratio:String(config.pitch_ratio),pitch_hz:String(config.pitch_hz)});pitchMode.value=saved.pitchMode??(config.pitch_hz!==0&&config.pitch_ratio===1?'hz':'ratio');}refs.value=saved.refs??[];timeRefs.value=saved.timeRefs??[];ymin.value=saved.ymin??50;ymax.value=saved.ymax??350;minInput.value=String(ymin.value);maxInput.value=String(ymax.value);}
   await Promise.resolve();if(!current())return;wave.dirty=false;
-  if(port.value){loadPhase.value=uiMessage('modules.pitch-manipulation.f0_ready_reading_history');await refreshHistory(source.value!);}
- }catch(e){if(current())error.value=errorMessage(e);}finally{if(ticket===epoch){loading.value=false;loadPhase.value='';}}
+  if(port.value){loadPhase.value=msg('modules.pitch-manipulation.f0_ready_reading_history');await refreshHistory(source.value!);}
+ }catch(e){if(current())error.value=errMsg(e);}finally{if(ticket===epoch){loading.value=false;loadPhase.value='';}}
 }
-function save(){try{if(loading.value)throw uiError(uiMessage('modules.pitch-manipulation.wait_for_f0_to_load_before_saving_the_draft'));if(!source.value)throw uiError(uiMessage('modules.pitch-manipulation.select_audio_first'));const values=variants(numericInput,pitchMode.value);if(!host.projects.write('m08.draft.'+props.stateKey+'.'+source.value.id,{sha256:source.value.sha256,modified:modified.value,config:{...config,...values[0]},numericInput:{...numericInput},pitchMode:pitchMode.value,refs:refs.value,timeRefs:timeRefs.value,ymin:ymin.value,ymax:ymax.value}))throw uiError(uiMessage('modules.pitch-manipulation.failed_to_save_draft'));wave.dirty=false;notice.value=uiMessage('modules.pitch-manipulation.f0_and_parameter_draft_saved');return true;}catch(e){error.value=errorMessage(e);return false;}}
+function save(){try{if(loading.value)throw uErr(msg('modules.pitch-manipulation.wait_for_f0_to_load_before_saving_the_draft'));if(!source.value)throw uErr(msg('modules.pitch-manipulation.select_audio_first'));const values=variants(numericInput,pitchMode.value);if(!host.projects.write('m08.draft.'+props.stateKey+'.'+source.value.id,{sha256:source.value.sha256,modified:modified.value,config:{...config,...values[0]},numericInput:{...numericInput},pitchMode:pitchMode.value,refs:refs.value,timeRefs:timeRefs.value,ymin:ymin.value,ymax:ymax.value}))throw uErr(msg('modules.pitch-manipulation.failed_to_save_draft'));wave.dirty=false;notice.value=msg('modules.pitch-manipulation.f0_and_parameter_draft_saved');return true;}catch(e){error.value=errMsg(e);return false;}}
 defineExpose({save});
 function pan(delta:number){wave.offset=Math.max(0,Math.min((wave.asset?.duration??0)-(range.value[1]-range.value[0]),wave.offset+delta));}
 function zoom(factor:number,time:number){if(!wave.asset)return;const old=range.value,rel=(time-old[0])/(old[1]-old[0]);wave.zoom=Math.max(1,Math.min(wave.asset.duration/.05,wave.zoom*factor));wave.offset=Math.max(0,Math.min(wave.asset.duration-wave.asset.duration/wave.zoom,time-rel*wave.asset.duration/wave.zoom));}
-function addReference(){void attempt(()=>{if(refDirection.value==='time'){const value=finite(timeRefInput.value,tr('modules.pitch-manipulation.reference_line_time'));if(value<0)throw uiError(uiMessage('modules.pitch-manipulation.reference_line_time_cannot_be_below_0_seconds'));timeRefs.value.push(value);}else refs.value.push(finite(refInput.value,tr('modules.pitch-manipulation.reference_line_frequency')));dirty();});}
-function applyAxis(){void attempt(()=>{const a=finite(minInput.value,tr('modules.pitch-manipulation.minimum_f0')),b=finite(maxInput.value,tr('modules.pitch-manipulation.maximum_f0'));if(a>=b)throw uiError(uiMessage('modules.pitch-manipulation.maximum_f0_must_exceed_minimum_f0'));ymin.value=a;ymax.value=b;dirty();});}
+function addReference(){void attempt(()=>{if(refDirection.value==='time'){const value=finite(timeRefInput.value,tr('modules.pitch-manipulation.reference_line_time'));if(value<0)throw uErr(msg('modules.pitch-manipulation.reference_line_time_cannot_be_below_0_seconds'));timeRefs.value.push(value);}else refs.value.push(finite(refInput.value,tr('modules.pitch-manipulation.reference_line_frequency')));dirty();});}
+function applyAxis(){void attempt(()=>{const a=finite(minInput.value,tr('modules.pitch-manipulation.minimum_f0')),b=finite(maxInput.value,tr('modules.pitch-manipulation.maximum_f0'));if(a>=b)throw uErr(msg('modules.pitch-manipulation.maximum_f0_must_exceed_minimum_f0'));ymin.value=a;ymax.value=b;dirty();});}
 function applyImport(){void attempt(()=>{modified.value=importF0(times.value,modified.value,...range.value,importText.value);dirty();importing.value=false;});}
 function editPoints(){rows.value=config.points.map(p=>({time:String(p.time),freqs:p.freqs.join(','),mode:p.mode,selected:false}));editing.value=true;}
 function savePoints(){void attempt(()=>{const points=rows.value.map(r=>({time:finite(r.time,tr('modules.pitch-manipulation.time')),freqs:frequencies(r.freqs),mode:r.mode}));const middle=points.slice(1,-1).sort((a,b)=>a.time-b.time);const sorted=[points[0],...middle,points.at(-1)!];validate(sorted,...range.value);config.points=sorted;editing.value=false;});}
 function snapshot(action:Config['action'],whole=false,values={speed:1,pitch_ratio:1,pitch_hz:0}):Config {
  const [a,b]=range.value;if(action==='linear')validate(config.points,a,b);
  const start=whole?0:a,end=whole?(action==='transform'?null:wave.asset!.duration):b;
- return {action,start,end,...values,modified_f0:action==='synthesize'?shiftedF0(modified.value,values.pitch_ratio,values.pitch_hz,{times:times.value,start,end:end!}):null,points:action==='linear'?config.points.map(p=>({...p,freqs:[...p.freqs]})):[],offset:config.offset};
+ return {action,start,end,f0_method:config.f0_method,...values,modified_f0:action==='synthesize'?shiftedF0(modified.value,values.pitch_ratio,values.pitch_hz,{times:times.value,start,end:end!}):null,points:action==='linear'?config.points.map(p=>({...p,freqs:[...p.freqs]})):[],offset:config.offset};
 }
 async function viewResult(r:Result){
  const ticket=++viewTicket;followResults=false;error.value='';
@@ -119,10 +116,10 @@ async function viewResult(r:Result){
  if(!target){
   const job=jobs.value.find(j=>j.results.some(v=>v.id===r.id));
   const candidates=audioFiles.value.filter(f=>f.name===job?.source_name||f.sha256===job?.source_sha256&&!!job?.source_sha256);
-  try{for(const file of candidates){const read=await props.context.files.read(file);if(ticket!==viewTicket||disposed)return;if(await sha256(read.buffer)===job?.source_sha256){target=file;break;}}}catch(e){if(ticket===viewTicket)error.value=errorMessage(e);return;}
+  try{for(const file of candidates){const read=await props.context.files.read(file);if(ticket!==viewTicket||disposed)return;if(await sha256(read.buffer)===job?.source_sha256){target=file;break;}}}catch(e){if(ticket===viewTicket)error.value=errMsg(e);return;}
  }
  if(ticket!==viewTicket||disposed)return;
- if(!target){error.value=uiMessage('modules.pitch-manipulation.open_the_original_audio_folder_for_this_result_before');return;}
+ if(!target){error.value=msg('modules.pitch-manipulation.open_the_original_audio_folder_for_this_result_before');return;}
  const selected={...r,source_id:target.id};
  if(selected.source_id!==source.value?.id){
   if(wave.dirty&&source.value){pendingFile.value=selected.source_id;pendingResult.value=selected;return;}
@@ -142,7 +139,7 @@ async function show(r:Result,autoplay=false){
   const asset=await decodeWav(bytes,r.name);if(!current())return;
   result.value=r;resultWave.asset=markRaw(asset);resultWave.start=0;resultWave.end=0;resultWave.zoom=1;resultWave.offset=0;resultWave.channel=0;
   if(autoplay&&props.active){playResult.value=true;directPlayback.value=true;await play(asset,0,asset.duration,0);}
- }catch(e){if(current())error.value=errorMessage(e);}
+ }catch(e){if(current())error.value=errMsg(e);}
 }
 async function poll(){
  if(polling||disposed||!port.value)return;polling=true;
@@ -153,18 +150,18 @@ async function poll(){
    if(followResults&&latest.results.length)await show(latest.results[0]);await refreshHistory(file);
   }
   offerBatchSave();
- }catch(e){if(!disposed)error.value=errorMessage(e);}finally{polling=false;}
+ }catch(e){if(!disposed)error.value=errMsg(e);}finally{polling=false;}
 }
 async function submit(action:Config['action'],whole=false){await attempt(async()=>{
- if(!source.value||!port.value)throw uiError(uiMessage('modules.pitch-manipulation.tempo_pitch_computation_is_unavailable_here_use_the_desktop'));
+ if(!source.value||!port.value)throw uErr(msg('modules.pitch-manipulation.tempo_pitch_computation_is_unavailable_here_use_the_desktop'));
  const configs=action==='linear'?[snapshot(action,whole)]:variants(numericInput,pitchMode.value).map(v=>snapshot(action,whole,v));
- if(action==='synthesize'&&!configs[0].modified_f0?.length)throw uiError(uiMessage('modules.pitch-manipulation.no_actual_f0_is_available_for_synthesis'));
+ if(action==='synthesize'&&!configs[0].modified_f0?.length)throw uErr(msg('modules.pitch-manipulation.no_actual_f0_is_available_for_synthesis'));
  await submitVersions([{...source.value}],configs,configs.length>1);
 });}
-async function batch(){await attempt(async()=>{if(!port.value)throw uiError(uiMessage('modules.pitch-manipulation.tempo_pitch_computation_is_unavailable_here_use_the_desktop'));const configs=variants(numericInput,pitchMode.value).map(v=>snapshot('transform',true,v)),inputs=audioFiles.value.filter(f=>batchIds.value.includes(f.id));if(!inputs.length)throw uiError(uiMessage('modules.pitch-manipulation.select_at_least_one_batch_file'));await submitVersions(inputs,configs,true);});}
+async function batch(){await attempt(async()=>{if(!port.value)throw uErr(msg('modules.pitch-manipulation.tempo_pitch_computation_is_unavailable_here_use_the_desktop'));const configs=variants(numericInput,pitchMode.value).map(v=>snapshot('transform',true,v)),inputs=audioFiles.value.filter(f=>batchIds.value.includes(f.id));if(!inputs.length)throw uErr(msg('modules.pitch-manipulation.select_at_least_one_batch_file'));await submitVersions(inputs,configs,true);});}
 async function submitVersions(inputs:ResearchFile[],configs:Config[],collect:boolean){
- if(batchPending.value)throw uiError(uiMessage('modules.pitch-manipulation.wait_for_this_batch_to_finish_or_cancel_remaining'));
- if(inputs.length*configs.length>256)throw uiError(uiMessage('modules.pitch-manipulation.this_batch_exceeds_256_versions_reduce_files_or_parameter'));
+ if(batchPending.value)throw uErr(msg('modules.pitch-manipulation.wait_for_this_batch_to_finish_or_cancel_remaining'));
+ if(inputs.length*configs.length>256)throw uErr(msg('modules.pitch-manipulation.this_batch_exceeds_256_versions_reduce_files_or_parameter'));
  busy.value=true;notice.value='';cancelSubmit.value=false;followResults=!collect;batchSubmitting.value=collect;
  if(collect){lastBatchIds.value=[];batchSavePending.value=true;}
  const failures:MessageDescriptor[]=[];let count=0;
@@ -172,8 +169,8 @@ async function submitVersions(inputs:ResearchFile[],configs:Config[],collect:boo
   const job=await port.value!.submit(file,structuredClone(cfg),crypto.randomUUID());count++;
   jobs.value=[...jobs.value.filter(j=>j.id!==job.id),job];if(collect)lastBatchIds.value.push(job.id);
   if(cancelSubmit.value||disposed)await port.value!.cancel(job.id);
- }catch(e){failures.push(joinMessages(file.name,' · ',uiMessage('modules.pitch-manipulation.tempo_value_value',{v0:cfg.speed,v1:cfg.pitch_hz!==0?uiMessage('modules.pitch-manipulation.pitch_value_value_hz',{v0:cfg.pitch_hz>0?'+':'',v1:cfg.pitch_hz}):uiMessage('modules.pitch-manipulation.pitch_value',{v0:cfg.pitch_ratio})}),': ',errorMessage(e)));}}
- notice.value=uiMessage('modules.pitch-manipulation.value_value_tasks_value',{v0:(cancelSubmit.value?uiMessage('modules.pitch-manipulation.further_submission_stopped_submitted'):uiMessage('modules.pitch-manipulation.submitted')),v1:(count),v2:(collect?uiMessage('modules.pitch-manipulation.choose_versions_to_save_when_complete'):'')});
+ }catch(e){failures.push(joinMessages(file.name,' · ',msg('modules.pitch-manipulation.tempo_value_value',{v0:cfg.speed,v1:cfg.pitch_hz!==0?msg('modules.pitch-manipulation.pitch_value_value_hz',{v0:cfg.pitch_hz>0?'+':'',v1:cfg.pitch_hz}):msg('modules.pitch-manipulation.pitch_value',{v0:cfg.pitch_ratio})}),': ',errMsg(e)));}}
+ notice.value=msg('modules.pitch-manipulation.value_value_tasks_value',{v0:(cancelSubmit.value?msg('modules.pitch-manipulation.further_submission_stopped_submitted'):msg('modules.pitch-manipulation.submitted')),v1:(count),v2:(collect?msg('modules.pitch-manipulation.choose_versions_to_save_when_complete'):'')});
  if(failures.length)error.value=joinMessages(...failures.flatMap((value,index)=>index?['\n',value]:[value]));
  }finally{busy.value=false;batchSubmitting.value=false;await poll();offerBatchSave();}
 }
@@ -186,15 +183,15 @@ function offerBatchSave(){
 async function saveAudio(){if(result.value)await exportAudio([result.value]);}
 async function exportAudio(selected:Result[],numbered=false){
  await attempt(async()=>{
-  if(!port.value?.saveMany)throw uiError(uiMessage('modules.pitch-manipulation.this_entry_does_not_provide_audio_saving'));if(!selected.length)throw uiError(uiMessage('modules.pitch-manipulation.check_the_audio_files_to_save'));
+  if(!port.value?.saveMany)throw uErr(msg('modules.pitch-manipulation.this_entry_does_not_provide_audio_saving'));if(!selected.length)throw uErr(msg('modules.pitch-manipulation.check_the_audio_files_to_save'));
   busy.value=true;notice.value='';
   try{
    if(numbered&&!exportSequence)exportSequence=Object.fromEntries(selected.map((r,i)=>[r.id,i+1]));
    const out=await port.value.saveMany(selected,numbered?exportSequence:undefined);
-   if(out.cancelled){notice.value=uiMessage('modules.pitch-manipulation.save_cancelled_generated_results_retained');return;}
+   if(out.cancelled){notice.value=msg('modules.pitch-manipulation.save_cancelled_generated_results_retained');return;}
    if(out.saved.length)savedOutput.value={directory:out.directory,destination:out.destination,names:out.saved.map(f=>f.name)};
-   notice.value=uiMessage('modules.pitch-manipulation.saved_value_audio_files_value',{v0:(out.saved.length),v1:(out.failed.length?uiMessage('modules.pitch-manipulation.value_not_saved',{v0:out.failed.length}):'')});
-   if(out.failed.length){selectedResults.value=out.failed.map(f=>f.id);error.value=joinMessages(...out.failed.flatMap((f,index)=>[...(index?['\n']:[]),selected.find(r=>r.id===f.id)?.name??f.id,': ',errorMessage(f.error)]));}
+   notice.value=msg('modules.pitch-manipulation.saved_value_audio_files_value',{v0:(out.saved.length),v1:(out.failed.length?msg('modules.pitch-manipulation.value_not_saved',{v0:out.failed.length}):'')});
+   if(out.failed.length){selectedResults.value=out.failed.map(f=>f.id);error.value=joinMessages(...out.failed.flatMap((f,index)=>[...(index?['\n']:[]),selected.find(r=>r.id===f.id)?.name??f.id,': ',errMsg(f.error)]));}
    else manage.value=null;
   }finally{busy.value=false;}
  });
@@ -206,18 +203,18 @@ function openManage(kind:'delete'|'rename'|'save',values:Result[]=currentBatch.v
 async function manageFiles(){
  if(manage.value==='save'){await exportAudio([...chosen.value],numberExports.value);return;}
  await attempt(async()=>{
-  if(!port.value||!chosen.value.length)throw uiError(uiMessage('modules.pitch-manipulation.check_the_results_to_process'));
+  if(!port.value||!chosen.value.length)throw uErr(msg('modules.pitch-manipulation.check_the_results_to_process'));
   const selected=[...chosen.value];busy.value=true;notice.value='';
   try{
    if(manage.value==='delete'){
     const out=await port.value.remove(selected.map(r=>r.id));for(const id of out.removed)removedResults.add(id);
     history.value=history.value.filter(r=>!removedResults.has(r.id));
     if(result.value&&removedResults.has(result.value.id)){cancelPlayback();result.value=undefined;resultWave.asset=null;playResult.value=false;}
-    notice.value=uiMessage('modules.pitch-manipulation.deleted_value_results_from_this_batch',{v0:(out.removed.length)});
+    notice.value=msg('modules.pitch-manipulation.deleted_value_results_from_this_batch',{v0:(out.removed.length)});
     if(out.failed.length){manageResults.value=manageResults.value.filter(r=>!removedResults.has(r.id));selectedResults.value=out.failed.map(f=>f.id);throw Error(out.failed.map(f=>f.id+': '+f.error).join('\n'));}
    }else{
     const updated=await port.value.rename(renamePlan(selected,prefix.value,history.value.filter(r=>!selectedResults.value.includes(r.id)).map(r=>r.name)));
-    if(result.value)result.value=updated.find(r=>r.id===result.value!.id)??result.value;notice.value=uiMessage('modules.pitch-manipulation.renaming_complete');
+    if(result.value)result.value=updated.find(r=>r.id===result.value!.id)??result.value;notice.value=msg('modules.pitch-manipulation.renaming_complete');
    }
    manage.value=null;
   }finally{
@@ -226,12 +223,12 @@ async function manageFiles(){
   }
  });
 }
-async function exportPng(){await attempt(async()=>{const blob=await historyPlot.value!.png(),url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='comparison_plot.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notice.value=uiMessage('modules.pitch-manipulation.actual_historical_f0_comparison_exported');});}
+async function exportPng(){await attempt(async()=>{const blob=await historyPlot.value!.png(),url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='comparison_plot.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notice.value=msg('modules.pitch-manipulation.actual_historical_f0_comparison_exported');});}
 onMounted(()=>{void attempt(refresh);void poll();timer=setInterval(()=>{if(props.active!==false||jobs.value.some(j=>['queued','running','cancel_requested'].includes(j.state)))void poll();},1000);});onUnmounted(()=>{disposed=true;++epoch;++resultEpoch;previewAbort?.abort();clearInterval(timer);stop();});
-useWebSettings(props.stateKey,{...settingsFields(config,['offset']),...settingsFields(numericInput,['speed','pitch_ratio','pitch_hz']),pitchMode,minInput,maxInput,ymin,ymax,refInput,refs,timeRefInput,timeRefs,refDirection,directPlayback});
+useWebSettings(props.stateKey,{...settingsFields(config,['offset']),...settingsFields(numericInput,['speed','pitch_ratio','pitch_hz']),pitchMode,minInput,maxInput,ymin,ymax,refInput,refs,timeRefInput,timeRefs,refDirection});
 </script>
-<template><ModuleFrame unified fit :label="tr('modules.pitch-manipulation.tempo_and_pitch_workspace')" class="m08-page" :aria-busy="busy||loading">
-<template #toolbar><ModuleToolbar><ResearchUpload :files="context.files" accept=".wav,.mp3,.flac" @uploaded="refresh" folders/><button class="primary" v-if="context.files.choose" :disabled="busy" @click="choose"><AppIcon name="folder"/>{{tr('modules.pitch-manipulation.open_audio_folder')}}</button><button class="primary" v-if="context.files.add" :disabled="busy" @click="picker?.click()">{{tr('modules.pitch-manipulation.import_audio')}}</button><button class="primary" v-if="context.files.add" :disabled="busy" @click="folderPicker?.click()">{{tr('modules.pitch-manipulation.import_folder')}}</button><input ref="picker" hidden type="file" multiple accept=".wav,.mp3,.flac" @change="add"/><input ref="folderPicker" hidden type="file" multiple webkitdirectory @change="add"/><button :disabled="busy" @click="attempt(refresh)">{{tr('modules.pitch-manipulation.refresh_files')}}</button><button :aria-pressed="tab==='single'" @click="tab='single'">{{tr('modules.pitch-manipulation.single_file_and_fundamental_frequency')}}</button><button :aria-pressed="tab==='batch'" @click="tab='batch'">{{tr('modules.pitch-manipulation.batch_tempo_and_pitch')}}</button><template #actions><button :disabled="!source||loading" @click="save">{{tr('modules.pitch-manipulation.save_editing_draft')}}</button><button @click="help=true">{{tr('modules.pitch-manipulation.help')}}</button><button @click="emit('references')"><AppIcon name="book"/>{{tr('modules.pitch-manipulation.methods_and_references')}}</button></template></ModuleToolbar></template>
+<template><ModuleFrame unified fit :label="tr('modules.pitch-manipulation.tempo_and_pitch_workspace')" class="m08-page" :aria-busy="busy||loading" @dragover.prevent @drop.prevent="onDropFiles">
+<template #toolbar><ModuleToolbar><label>F0 <select v-model="config.f0_method" :disabled="loading" @change="source&amp;&amp;load(source.id)"><option value="praat">Praat</option><option value="swift" title="46.875–2093.75 Hz · 16 ms">SwiftF0</option></select></label><ResearchUpload :files="context.files" :accept="MEDIA_ACCEPT" @uploaded="refresh" folders/><button class="primary" v-if="context.files.choose" :disabled="busy" @click="choose"><AppIcon name="folder"/>{{tr('modules.pitch-manipulation.open_audio_folder')}}</button><button class="primary" v-if="context.files.add" :disabled="busy" @click="picker?.click()">{{tr('modules.pitch-manipulation.import_audio')}}</button><button class="primary" v-if="context.files.add" :disabled="busy" @click="folderPicker?.click()">{{tr('modules.pitch-manipulation.import_folder')}}</button><input ref="picker" hidden type="file" multiple :accept="MEDIA_ACCEPT" @change="add"/><input ref="folderPicker" hidden type="file" multiple webkitdirectory @change="add"/><button :disabled="busy" @click="attempt(refresh)">{{tr('modules.pitch-manipulation.refresh_files')}}</button><button :aria-pressed="tab==='single'" @click="tab='single'">{{tr('modules.pitch-manipulation.single_file_and_fundamental_frequency')}}</button><button :aria-pressed="tab==='batch'" @click="tab='batch'">{{tr('modules.pitch-manipulation.batch_tempo_and_pitch')}}</button><template #actions><button :disabled="!source||loading" @click="save">{{tr('modules.pitch-manipulation.save_editing_draft')}}</button><button @click="help=true">{{tr('modules.pitch-manipulation.help')}}</button><button @click="emit('references')"><AppIcon name="book"/>{{tr('modules.pitch-manipulation.methods_and_references')}}</button></template></ModuleToolbar></template>
 
 <ModuleWorkbench unified :state-key="stateKey" :left-label="tr('modules.pitch-manipulation.audio_and_parameters')" :center-label="tr('modules.pitch-manipulation.audio_and_fundamental_frequency_plots')" :right-label="tr('modules.pitch-manipulation.tasks_and_history')"><template #left><ModuleSection :label="tr('modules.pitch-manipulation.audio_and_parameters')"><div class="row"><label>{{tr('modules.pitch-manipulation.audio')}}<select :aria-label="tr('modules.pitch-manipulation.tempo_pitch_audio')" :value="source?.id??''" :disabled="busy" @change="selectSource"><option value="">{{tr('modules.pitch-manipulation.select_audio')}}</option><option v-for="file in audioFiles" :key="file.id" :value="file.id">{{file.name}}</option></select></label><span>{{wave.dirty?tr('modules.pitch-manipulation.unsaved_edits'):tr('modules.pitch-manipulation.edits_saved')}}</span></div><VariantSettings v-if="tab==='single'" v-model:mode="pitchMode" :values="numericInput" :summary="variantSummary"/></ModuleSection>
 <ModuleSection :label="tr('modules.pitch-manipulation.curves_and_playback')"><div class="row"><label>{{tr('modules.pitch-manipulation.minimum_f0_hz')}}<input v-model="minInput" :aria-label="tr('modules.pitch-manipulation.minimum_f0')" type="text" inputmode="decimal" class="numeric-input"/></label><label>{{tr('modules.pitch-manipulation.maximum_hz')}}<input v-model="maxInput" :aria-label="tr('modules.pitch-manipulation.maximum_f0')" type="text" inputmode="decimal" class="numeric-input"/></label><button @click="applyAxis">{{tr('modules.pitch-manipulation.apply_range')}}</button><label>{{tr('modules.pitch-manipulation.reference_line_orientation')}}<select v-model="refDirection" :aria-label="tr('modules.pitch-manipulation.reference_line_orientation')"><option value="hz">{{tr('modules.pitch-manipulation.horizontal_hz')}}</option><option value="time">{{tr('modules.pitch-manipulation.vertical_seconds')}}</option></select></label><label v-if="refDirection==='time'">{{tr('modules.pitch-manipulation.reference_line_seconds')}}<input v-model="timeRefInput" :aria-label="tr('modules.pitch-manipulation.reference_line_seconds')" type="text" inputmode="decimal" class="numeric-input"/></label><label v-else>{{tr('modules.pitch-manipulation.reference_line_hz')}}<input v-model="refInput" :aria-label="tr('modules.pitch-manipulation.reference_line_hz')" type="text" inputmode="decimal" class="numeric-input"/></label><button @click="addReference">{{tr('modules.pitch-manipulation.add_reference_line')}}</button><button @click="refs=[];timeRefs=[];dirty()">{{tr('modules.pitch-manipulation.clear_reference_lines')}}</button><button :disabled="!times.length" @click="importing=true">{{tr('modules.pitch-manipulation.import_fundamental_frequency_sequence')}}</button></div>

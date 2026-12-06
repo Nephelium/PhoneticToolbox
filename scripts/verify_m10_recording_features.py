@@ -48,7 +48,7 @@ def main(root=None,out=None):
         until("d.querySelector('#engineStatus')?.textContent.includes('已连接')",55);ready()
         assert local("return d.querySelector('#f0Range').value;")=='150'
         assert not local("return !!d.querySelector('[data-preset=s]');")
-        input('#sourceMode','whisper');ready();click('[data-preset=i]');ready();assert local("return d.querySelector('#sourceMode').value;")=='whisper'
+        input('#sourceMode','h');ready();click('[data-preset=i]');ready();assert local("return d.querySelector('#sourceMode').value;")=='h'
         click('#savePreset');input('#presetName','演示 /i/');click('#presetConfirm');until("!d.querySelector('#presetDialog').open")
         assert not local("return d.querySelector('#renamePreset').disabled;")
         click('#renamePreset');until("d.querySelector('#presetDialog').open");input('#presetName','视频 /i/');click('#presetConfirm');until("!d.querySelector('#presetDialog').open")
@@ -56,7 +56,7 @@ def main(root=None,out=None):
         assert custom['name']=='视频 /i/'
         click('[data-preset=a]');ready();input('#customPreset',custom['id']);ready()
         assert float(local("return d.querySelector('#p-TCX').value;"))==round(custom['params'][8],2)
-        input('#sourceMode','voiced');ready();click('#tab-motion');click('#captureFrame');click('[data-preset=a]');ready();click('#captureFrame')
+        input('#sourceMode','modal');ready();click('#tab-motion');click('#captureFrame');click('[data-preset=a]');ready();click('#captureFrame')
         until("d.querySelectorAll('.pose-card').length===2")
         assert json.loads(local("return JSON.stringify([...d.querySelectorAll('.pose-card input[type=number]')].map(e=>e.value));"))==['0.2','0.2']
         click('#captureSilence');until("d.querySelectorAll('.pose-card').length===3");click('[aria-label="前移姿势 3"]');input('[aria-label="姿势 2 静音秒数"]',.05)

@@ -20,7 +20,7 @@ def main():
     out=root/'output/validation/m17-r3'/('qt-'+uuid4().hex);out.mkdir(parents=True)
     register_scheme();app=QApplication(['M17-R3-owned-QA'])
     w=Workbench(args.frontend or root/'frontend/dist',test=True,vocal_profile=out/'vocal',start_module='M17')
-    w.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen);w.resize(1366,768);w.show()
+    w.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen);w.resize(1920,1080);w.show()
     report={'success':False,'scope':'Windows actual hidden Qt, built frontend; no physical DPI, listening or EXE','checks':[],'layouts':[]}
     def pause(ms=100):
         loop=QEventLoop();QTimer.singleShot(ms,loop.quit);loop.exec()
@@ -57,12 +57,14 @@ def main():
             js('(()=>{const e=document.querySelector(".m17-editor");e.value="保留文字";e.dispatchEvent(new Event("input",{bubbles:true}));[...document.querySelectorAll(".m17-toggle")].find(e=>e.textContent.includes("点击播放")).querySelector("input").click();})()');pause(120)
             for value in ['p','b','t']:
                 pointer('[data-symbol-id='+ids[value]+']',True)
-                until('(()=>{const es=[...document.querySelectorAll(".m17-playback audio,.m17-playback video")];return es.length>0&&es.every(e=>e.currentTime>0&&e.readyState>=2)})()')
+                until('document.querySelector("dialog audio")?.currentTime>0 && !!document.querySelector("dialog .gram .heat")')
                 assert js('document.querySelector(".m17-editor").value')=='保留文字'
-                if value=='p':assert js('document.body.innerText.includes("源码内容分发验证")')
-                w.view.grab();pause(200);w.view.grab().save(str(out/f'media-{value}.png'))
-                click('收起')
-            report['checks'].append('real native custom-scheme bundled WAV, WebM and audio/video combination decode; curated static content visible; text preserved; synthetic muted media only')
+                assert js('document.querySelector("dialog audio").currentSrc.endsWith(".wav")')
+                assert not js('!!document.querySelector("dialog video,dialog .glottis")')
+                until('!!document.querySelector("dialog .tract svg [data-role=head-outline]")')
+                w.view.grab().save(str(out/f'media-{value}.png'))
+                pointer('dialog[open] .dialog-header button',True)
+            report['checks'].append('1920x1080 native Qt original recordings, waveform, spectrogram, recording-derived sagittal vocal tract, unchanged editor text, three physical pointer clicks')
             report['success']=True;return
         for width,height in [(1366,768),(1920,1080)]:
             w.resize(width,height);pause(150)
@@ -81,21 +83,20 @@ def main():
                     js('document.querySelector(".m17-chart-viewport").dispatchEvent(new Event("scroll"))');pause(100)
         report['checks'].append('12 real-pointer light/dark scaled layouts; symbol and pointer clear, viewport fit and compact bibliography')
         w.resize(1366,768);js('document.documentElement.style.zoom="1";document.documentElement.style.setProperty("--page-scale","1")');pause(100)
+        matrix_dom=js('({colGroups:document.querySelectorAll(".m17-section-extended .m17-col-group").length,splits:document.querySelectorAll(".m17-section-extended .m17-cell-split").length,rows:document.querySelectorAll(".m17-section-extended tbody tr").length})')
+        assert matrix_dom=={'colGroups':2,'splits':2,'rows':13},matrix_dom
         js('(()=>{const e=document.querySelector(".m17-editor");e.value="甲𝼆乙";e.setSelectionRange(1,3);e.dispatchEvent(new Event("input",{bubbles:true}));})()')
-        pointer('[data-symbol-id='+ids['p']+']',True);assert js('document.querySelector(".m17-editor").value')=='甲p乙';click('撤销')
-        js('(()=>{const e=[...document.querySelectorAll(".m17-toggle")].find(e=>e.textContent.includes("点击播放")).querySelector("input");e.click()})()');pause(100)
+        pointer('[data-symbol-id='+ids['p']+']',True);assert js('document.querySelector(".m17-editor").value')=='甲p乙';click('撤销');assert js('document.querySelector(".m17-editor").value')=='甲𝼆乙'
+        assert js('[...document.querySelectorAll(".m17-toggle")].find(e=>e.textContent.includes("点击播放"))?.querySelector("input")?.disabled===false')
+        pointer('[data-symbol-id='+ids['b']+']',True);assert js('document.querySelector(".m17-editor").value')=='甲b乙';click('撤销');assert js('document.querySelector(".m17-editor").value')=='甲𝼆乙'
         before=js('(()=>{const e=document.querySelector(".m17-editor");return [e.value,e.selectionStart,e.selectionEnd]})()')
-        pointer('[data-symbol-id='+ids['b']+']',True);until('document.body.innerText.includes("此音标尚未添加演示内容")')
+        js('document.querySelector("[data-symbol-id='+ids['p']+']").focus()');pause(80)
+        target=w.view.focusProxy() or w.view;QTest.keyClick(target,Qt.Key.Key_Return,Qt.KeyboardModifier.AltModifier);until('!!document.querySelector(".m17-detail-panel")')
+        assert not js('!!document.querySelector(".reference-playback")')
         after=js('(()=>{const e=document.querySelector(".m17-editor");return [e.value,e.selectionStart,e.selectionEnd]})()')
-        report['playbackSelection']={'before':before,'after':after}
-        assert after==before,report['playbackSelection']
-        click('收起');js('document.querySelector("[data-symbol-id='+ids['p']+']").focus()');pause(80)
-        target=w.view.focusProxy() or w.view;QTest.keyClick(target,Qt.Key.Key_Return);pause(200);until('document.body.innerText.includes("此音标尚未添加演示内容")')
-        assert js('document.querySelector(".m17-editor").value')==before[0]
-        click('收起');js('document.querySelector("[data-symbol-id='+ids['p']+']").focus()');pause(80)
-        QTest.keyClick(target,Qt.Key.Key_Return,Qt.KeyboardModifier.AltModifier);until('!!document.querySelector(".m17-detail-panel")')
-        assert not js('!!document.querySelector(".m17-playback")')
-        report['checks'].append('native pointer replacement/undo, playback pointer/Enter leave text/selection intact, missing-material feedback, native Alt+Enter remains inspection')
+        report['playbackSelection']={'before':before,'after':after};assert after==before,report['playbackSelection']
+        click('收起')
+        report['checks'].append('15x13 extended matrix DOM, enabled play-on-click switch, native pointer replacement/undo, and non-mutating native Alt+Enter inspection')
         report['success']=True
     except Exception as error:
         report['failure']=str(error);w.view.grab().save(str(out/'failure.png'));raise

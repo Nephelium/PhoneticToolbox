@@ -15,10 +15,10 @@ M10-R15：视频默认 MP4（已有隔离 PyAV 运行时编码 H.264/AAC），�
 ## 现有代码与目标文件
 现有路径均已确认存在；目录内逐函数对应由实施第一步记录，避免把旧类名机械套给新实现。
 
-- [phonetic_toolbox/core/vocal_tract](../../../phonetic_toolbox/core/vocal_tract)
-- [phonetic_toolbox/services/vocal_tract](../../../phonetic_toolbox/services/vocal_tract)
-- [phonetic_toolbox/gui/resources/vocal_tract](../../../phonetic_toolbox/gui/resources/vocal_tract)
-- [phonetic_toolbox/resources/vocal_tract](../../../phonetic_toolbox/resources/vocal_tract)
+- `phonetic_toolbox/core/vocal_tract`
+- `phonetic_toolbox/services/vocal_tract`
+- `phonetic_toolbox/gui/resources/vocal_tract`
+- `phonetic_toolbox/resources/vocal_tract`
 
 最初拟创建/修改路径（以下保留历史提案；实际 Windows 路径及执行命令见本轮计划/报告，未建设服务器模块或 e2e 文件）：
 

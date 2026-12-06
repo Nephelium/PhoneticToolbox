@@ -25,7 +25,7 @@ async function main(){
    const height=document.documentElement.scrollHeight;
    const rect=e=>{const r=e.getBoundingClientRect();return {top:r.top+scrollY,bottom:r.bottom+scrollY}};
    // Protect complete functional sections, screenshots, headings and decorations.
-   const protectedRects=[...document.querySelectorAll('.hero,.feature-ribbon,.showcase-copy,.screen-stage,.section-heading,.tool-divider,.more-features,.content-section,.guide-section,.author-note,.site-stats,.site-footer,.site-header')].map(rect);
+   const protectedRects=[...document.querySelectorAll('.hero,.feature-ribbon,.showcase-copy,.screen-stage,.section-heading,.tool-divider,.content-section,.author-note,.site-stats,.site-footer,.site-header')].map(rect);
    // Protect rotated screenshots and shadows; decorative background color may cross a seam.
    protectedRects.push(...[...document.querySelectorAll('.screen-link')].map(e=>{const r=rect(e);return {top:r.top-24,bottom:r.bottom+24}}));
    const blocked=protectedRects.filter(r=>r.bottom>r.top).sort((a,b)=>a.top-b.top),merged=[];

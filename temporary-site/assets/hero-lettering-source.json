@@ -1,0 +1,28 @@
+{
+  "schema": "ptb-website-title/1",
+  "source_image": {
+    "file": "hero-handwritten-i.png",
+    "sha256": "8120f6c0eefb53f71c20270fd5aaa66f739eefec1ebedfe95c63eeeeb5be48f9",
+    "width": 1536,
+    "height": 1024,
+    "origin": "Built-in imagegen concept I, selected by the user on 2026-10-18"
+  },
+  "view_box": [
+    365,
+    222,
+    796,
+    598
+  ],
+  "display_size": [
+    410,
+    290
+  ],
+  "underline": {
+    "color": "#ffe147",
+    "points": [[375, 537, 12], [452, 526, 17], [528, 523, 13], [610, 535, 15], [694, 541, 18], [774, 531, 13], [855, 523, 16], [934, 530, 14], [1015, 539, 17], [1091, 538, 12], [1151, 528, 9]],
+    "style": "Loose uneven hand-drawn wave, rounded ends and varying pen pressure"
+  },
+  "text": "语音学工具箱",
+  "approval": "User selected this exact wordmark and requested a continuous lively hand-drawn yellow wave beneath all three characters in the first row, explicitly rejecting a straight line.",
+  "font_software_embedded": false
+}

@@ -239,5 +239,11 @@
   "modules.lip-extraction.apply_offset": "オフセットを適用",
   "modules.lip-extraction.offset_must_be_within_2_seconds": "offsetは±2秒以内にしてください",
   "modules.lip-extraction.local_recording_reached_its_memory_budget_and_stopped_save": "ローカル録画がメモリ上限に達したため停止しました。現在の録画を保存してください。長時間の録画にはデスクトップのファイル保存を使用してください。",
-  "modules.lip-extraction.stoppedInputLevel": "{level}（停止前）"
+  "modules.lip-extraction.stoppedInputLevel": "{level}（停止前）",
+  "modules.lip-extraction.auto_denoise_after_recording": "録画終了後に自動でノイズ除去",
+  "modules.lip-extraction.denoise_recording": "録音をノイズ除去",
+  "modules.lip-extraction.denoising_recording": "ノイズ除去中...",
+  "modules.lip-extraction.recording_denoised": "現在の録画音声のノイズを除去し、プレビューを更新しました。",
+  "modules.lip-extraction.recording_denoised_audio_downloaded": "ノイズ除去済み WAV をダウンロードしました。動画への再多重化はデスクトップ版で行えます。",
+  "modules.lip-extraction.restore_original_recording": "元の音声に戻す"
 }

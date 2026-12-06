@@ -14,7 +14,7 @@ let peak=0;const peaks=new WeakMap<Float32Array,number>();
 function updateGain(){if(gain)gain.gain.value=playback.volume*peakGain(peak,automaticAudioGain.value);}
 watch(automaticAudioGain,updateGain,{flush:'sync'});
 let started=0,origin=0,limit=0,raf=0,generation=0;
-const channel=typeof BroadcastChannel!=='undefined'?new BroadcastChannel('ptb-v3-audio'):null;
+const channel=typeof window!=='undefined'&&typeof BroadcastChannel!=='undefined'?new BroadcastChannel('ptb-v3-audio'):null;
 if(channel) channel.onmessage=()=>pause();
 function tick(){ if(!context || !playback.playing)return;playback.position=Math.min(limit,origin+context.currentTime-started);raf=requestAnimationFrame(tick); }
 export function pause(){generation++;playback.playing=false;cancelAnimationFrame(raf);if(source){source.onended=null;source.stop();source.disconnect();source=undefined;}gain?.disconnect();gain=undefined;}

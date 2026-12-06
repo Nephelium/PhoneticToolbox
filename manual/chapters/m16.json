@@ -35,6 +35,18 @@
         ]
       },
       {
+        "type": "paragraph",
+        "attrs": {
+          "id": "m16-neural-audio-preview"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "本地测试版的降噪方法可选DPDFNet和传统谱减法。DPDFNet无需选择噪声段，直接处理勾选的音频声道并创建新版本，可试听原音、处理音和差分。EGG及未选声道逐样本保留。初次使用下载CPU组件和模型，SHA-256校验后可离线运行。下面的噪声样本和强度操作适用于传统谱减法。"
+          }
+        ]
+      },
+      {
         "type": "heading",
         "attrs": {
           "textAlign": null,
@@ -363,33 +375,7 @@
                 "content": [
                   {
                     "type": "text",
-                    "text": "点 "
-                  },
-                  {
-                    "type": "text",
-                    "text": "新建工程",
-                    "marks": [
-                      {
-                        "type": "bold"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "text",
-                    "text": "。桌面端选择可写空目录，网页版使用当前临时项目；继续已有录音可用 "
-                  },
-                  {
-                    "type": "text",
-                    "text": "打开工程",
-                    "marks": [
-                      {
-                        "type": "bold"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "text",
-                    "text": "。"
+                    "text": "自由录音可以直接开始。若要按任务清单采集，则先新建或打开录音工程。"
                   }
                 ]
               }
@@ -595,33 +581,7 @@
                 "content": [
                   {
                     "type": "text",
-                    "text": "选 "
-                  },
-                  {
-                    "type": "text",
-                    "text": "试听与语谱声道",
-                    "marks": [
-                      {
-                        "type": "bold"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "text",
-                    "text": " 后 "
-                  },
-                  {
-                    "type": "text",
-                    "text": "播放",
-                    "marks": [
-                      {
-                        "type": "bold"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "text",
-                    "text": "。不满意可重录，要交付旧条需另标记为选用。"
+                    "text": "停止后可试听和重录。"
                   }
                 ]
               }
@@ -649,33 +609,7 @@
                 "content": [
                   {
                     "type": "text",
-                    "text": "点 "
-                  },
-                  {
-                    "type": "text",
-                    "text": "保存 / 批量导出",
-                    "marks": [
-                      {
-                        "type": "bold"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "text",
-                    "text": "，选范围、版本和格式。桌面端导出到工程外目录，网页版点 "
-                  },
-                  {
-                    "type": "text",
-                    "text": "生成下载包",
-                    "marks": [
-                      {
-                        "type": "bold"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "text",
-                    "text": " 保存 ZIP；继续编辑所需的完整工程另行备份。"
+                    "text": "点 保存最后一条自由录音，只生成最后一条自由录音当前版本的 WAV。任务工程可用 保存 / 批量导出 选择范围和格式。"
                   }
                 ]
               }
@@ -934,59 +868,7 @@
         "content": [
           {
             "type": "text",
-            "text": "尚未建工程时点击 "
-          },
-          {
-            "type": "text",
-            "text": "自由录音",
-            "marks": [
-              {
-                "type": "bold"
-              }
-            ]
-          },
-          {
-            "type": "text",
-            "text": "、"
-          },
-          {
-            "type": "text",
-            "text": "开始录音",
-            "marks": [
-              {
-                "type": "bold"
-              }
-            ]
-          },
-          {
-            "type": "text",
-            "text": " 或 "
-          },
-          {
-            "type": "text",
-            "text": "设备与录前检测",
-            "marks": [
-              {
-                "type": "bold"
-              }
-            ]
-          },
-          {
-            "type": "text",
-            "text": "，会打开录音前准备提示。点 "
-          },
-          {
-            "type": "text",
-            "text": "知道了",
-            "marks": [
-              {
-                "type": "bold"
-              }
-            ]
-          },
-          {
-            "type": "text",
-            "text": " 返回后先新建工程，再选择设备并检测。已有工程但未选输入时，录音和检测入口会提示先准备设备。"
+            "text": "自由录音和设备检测可直接使用。先选择输入设备。点击自由录音或开始录音会收起设备面板；检测进行中点击开始录音，会结束检测并开始采集正式录音。"
           }
         ]
       },
@@ -24491,25 +24373,7 @@
         "content": [
           {
             "type": "text",
-            "text": "清单、剪辑和处理看成功提示；每次停止提交录音。"
-          },
-          {
-            "type": "text",
-            "text": "已存入本地工程，尚未导出仍需另导 WAV。",
-            "marks": [
-              {
-                "type": "bold"
-              },
-              {
-                "type": "textStyle",
-                "attrs": {
-                  "color": "#3b2f00",
-                  "colorDark": "#fff0bb",
-                  "backgroundColor": "#fff1c2",
-                  "backgroundColorDark": "#514218"
-                }
-              }
-            ]
+            "text": "自由录音可连续重录，最后用 保存最后一条自由录音 导出单个 WAV。桌面未建工程时使用临时工作区，取消文件选择后还可以继续编辑或重试。任务工程会在每次停止时保存录音和编辑历史。"
           }
         ]
       },
@@ -26558,7 +26422,7 @@
         "content": [
           {
             "type": "text",
-            "text": "每次桌面导出另建子目录。任务选用范围内，缺录、停用或跳过任务只记在清单中，不生成空 WAV。失败或取消后核对已完成项目，.wav.partial 是未完成文件。CSV 可能为文字加单引号，精确文字看 JSON。"
+            "text": "桌面批量导出另建子目录。任务选用范围内，缺录、停用或跳过任务只记在清单中，不生成空 WAV。失败或取消后核对已完成项目，.wav.partial 是未完成文件。CSV 可能为文字加单引号，精确文字看 JSON。"
           }
         ]
       },

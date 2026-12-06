@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {msg,tr,join,bindText,appendText,bindAttribute,onLocaleChange,setFrameLocale,uiError,receiveError} from '../public/vocal-tract/i18n.mjs';
-import {frameIntervals} from '../public/vocal-tract/keyframes.js';
 import {localizedPresetChart,presetChart} from '../src/modules/vocal-tract/ipa-chart.ts';
 import {setLocale} from '../src/i18n/index.ts';
 import {messageSnapshot,uiMessage,joinMessages} from '../src/modules/module-localization.ts';
@@ -52,7 +51,7 @@ test('M10 bridge snapshots retain nested descriptors and literal diagnostics acr
 
 test('M10 cached labels/errors change language without replacing controls, scientific values, or sequence names',async()=>{
  const previous=(globalThis as any).document;(globalThis as any).document=document;
- const frames=[{name:'作者的姿势',duration:.2,f0:120,params:[1,2],silent:false},{duration:.3,silent:true,f0:0}],before=JSON.stringify(frames),intervals=JSON.stringify(frameIntervals(frames));
+ const frames=[{name:'作者的姿势',duration:.2,f0:120,params:[1,2],silent:false},{duration:.3,silent:true,f0:0}],before=JSON.stringify(frames);
  let redraws=0;const off=onLocaleChange(()=>redraws++);
  try{
   await setFrameLocale('zh-CN');
@@ -68,7 +67,7 @@ test('M10 cached labels/errors change language without replacing controls, scien
   assert.equal(label.attributes.get('aria-label'),'Lip protrusion');
   const unchanged=redraws;await setFrameLocale('en');assert.equal(redraws,unchanged);
   await setFrameLocale('ja');assert.equal(label.textContent,'唇の突出LP');assert.match(status.textContent,/保存失敗：raw diagnostic 007/);
-  assert.deepEqual(input,{value:'0.',focused:true});assert.equal(JSON.stringify(frames),before);assert.equal(JSON.stringify(frameIntervals(frames)),intervals);
+  assert.deepEqual(input,{value:'0.',focused:true});assert.equal(JSON.stringify(frames),before);
  }finally{off();await setFrameLocale('zh-CN');(globalThis as any).document=previous;}
 });
 

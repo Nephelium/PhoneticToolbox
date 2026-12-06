@@ -18,8 +18,7 @@ def run():
     # Per-child thread budget, set before loading NumPy/SciPy. No host/system change.
     for variable in ('OPENBLAS_NUM_THREADS','OMP_NUM_THREADS','MKL_NUM_THREADS'):
         os.environ[variable]='1'
-    from .m08_jobs import execute, read_authorized
-    from phonetic_core.manipulation.m08_rules import track
+    from .m08_jobs import execute, read_authorized, pitch_track
     from .io.scratch import no_links
     import parselmouth
     from scipy.io import wavfile
@@ -51,7 +50,7 @@ def run():
                 if not 0 < native.stat().st_size <= MAX_BYTES:
                     raise ValueError('m08_output_budget')
                 saved = parselmouth.Sound(str(native))
-                times, f0 = track(saved)
+                times, f0 = pitch_track(saved,header['config'].get('f0_method','praat'))
                 raw = native.read_bytes()
                 emit_file(name, raw)
                 item = dict(name=name, start=snapshot['source_start_s'], end=snapshot['source_end_s'],

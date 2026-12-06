@@ -1,18 +1,20 @@
 """Device-free ports for the shared VTL session. Lives only in its owned worker."""
 import base64
-import json
 import math
 import time
 import threading
 from functools import wraps
 import copy
-from phonetic_core.vocal_tract.preset_library import LibraryProfile, active_set
+from phonetic_core.vocal_tract.preset_library import LibraryProfile, active_set, initial_library, DEFAULT_FAVORITES
 import numpy as np
 from phonetic_core.vocal_tract.envelope import audition_samples, attack_envelope
+from phonetic_core.vocal_tract.trills import live_tube_block
 from phonetic_core.playback_gain import peak_gain,sample_peak
 from phonetic_core.vocal_tract.monitor import OutputHistory
 from phonetic_core.vocal_tract.trajectory import validate_frames, validate_pitch_curve, validate_pressure_curve, MAX_SEQUENCE_SECONDS
 from phonetic_core.vocal_tract.perturbation import validate_perturbation
+from phonetic_core.vocal_tract.sequence_controls import validate_global_controls
+from phonetic_core.vocal_tract.suprasegmentals import validate_features
 
 WEB_SEQUENCE_SECONDS=5.
 WEB_VIDEO_SECONDS=MAX_SEQUENCE_SECONDS
@@ -20,6 +22,8 @@ WEB_VIDEO_SECONDS=MAX_SEQUENCE_SECONDS
 
 def validate_web_operation(runtime,op,body):
     """Server policy for bounded browser audition; desktop keeps its own policy."""
+    if not isinstance(body, dict):
+        raise ValueError('无效的声道请求')
     if op=='live' and body.get('active'):
         raise ValueError('由于服务器性能限制，网页版暂不支持持续发声，请下载桌面版。')
     if runtime.live.active and runtime.live.mode=='preview' and op in ('pose','source/update','preview','audio/test','audio/settings','animation/prepare','animation/play'):
@@ -30,10 +34,12 @@ def validate_web_operation(runtime,op,body):
         frames=validate_frames(runtime.engine,body.get('frames'))
         if round(sum(f['duration'] for f in frames),9)>WEB_SEQUENCE_SECONDS:
             raise ValueError('网页版单次关键帧播放和视频导出最多 5 秒，请缩短序列或下载桌面版。')
-    if op=='video/begin' and float(body.get('duration',0))>WEB_VIDEO_SECONDS:
-        error=ValueError(f'单次视频导出最多 {WEB_VIDEO_SECONDS:g} 秒，请缩短序列。')
-        error.display={'key':'native.errors.vocalWeb.videoLimit','values':{'duration':f'{WEB_VIDEO_SECONDS:g}'}}
-        raise error
+    if op=='video/begin':
+        duration=body.get('duration',0)
+        if type(duration) in (int,float) and math.isfinite(duration) and duration>WEB_VIDEO_SECONDS:
+            error=ValueError(f'单次视频导出最多 {WEB_VIDEO_SECONDS:g} 秒，请缩短序列。')
+            error.display={'key':'native.errors.vocalWeb.videoLimit','values':{'duration':f'{WEB_VIDEO_SECONDS:g}'}}
+            raise error
 
 
 class MemoryProfile(LibraryProfile):
@@ -43,14 +49,70 @@ class MemoryProfile(LibraryProfile):
         self.speaker='JD2';self.models={};self.library=None
 
     def set_speaker(self,speaker):
-        if speaker not in ('JD2','W02'):raise ValueError('无效的声道模型')
-        if speaker==self.speaker:return
+        if speaker not in ('JD2','JD2-2D','W02','W02-2D'):
+            raise ValueError('无效的声道模型')
+        if speaker==self.speaker:
+            return
         self.models[self.speaker]={'sequence':self.sequence,'presets':self.presets,'favorites':self.favorites,'library':self.library}
-        state=self.models.get(speaker,{'sequence':{'frames':[],'pitch_curve':[]},'presets':[],
-                                      'favorites':['a','i','u','e','o','E','y','2','l','n','t']})
-        self.sequence=state['sequence'];self.presets=state['presets'];self.favorites=state['favorites'];self.speaker=speaker;self.library=state.get('library')
+        state=self.models.get(speaker)
+        if state is None:
+            state={'sequence':{'frames':[],'pitch_curve':[]},'presets':[],
+                   'favorites':['a','i','u','e','o','E','y','2','l','n','t']}
+        elif not isinstance(state,dict):
+            raise ValueError('无效的声道模型保存记录')
+        self.sequence=state.get('sequence',{'frames':[],'pitch_curve':[]})
+        self.presets=state.get('presets',[])
+        self.favorites=state.get('favorites',list(DEFAULT_FAVORITES))
+        self.speaker=speaker
+        self.library=state.get('library')
 
-    def load_sequence(self,engine):return self.sequence
+    def male_source_sets(self,engine,speaker,operation):
+        if not isinstance(operation, dict):
+            raise ValueError('请选择同维度的男性构型套装')
+        snapshot = operation.get('source_snapshot')
+        if snapshot is not None:
+            if not isinstance(snapshot, dict):
+                raise ValueError('请选择同维度的男性构型套装')
+            source_set = snapshot.get('set')
+            if (
+                snapshot.get('speaker') != speaker
+                or not isinstance(source_set, dict)
+                or not isinstance(source_set.get('id'), str)
+                or source_set.get('id') != operation.get('id')
+            ):
+                raise ValueError('请选择同维度的男性构型套装')
+            return [source_set]
+        state = self.models.get(speaker, {})
+        if not isinstance(state, dict):
+            raise ValueError('无效的声道模型保存记录')
+        library = state.get('library')
+        if library is None:
+            library = initial_library(state.get('presets', []), state.get('favorites', DEFAULT_FAVORITES))
+        if not isinstance(library, dict) or not isinstance(library.get('sets'), list):
+            raise ValueError('无效的构型套装记录')
+        seeded = bool(library.get('factory_seeded'))
+        result = []
+        for item in library['sets']:
+            if not isinstance(item, dict):
+                raise ValueError('无效的构型套装记录')
+            result.append({**item, 'factory_seeded': seeded})
+        return result
+
+    def load_sequence(self,engine):
+        saved=self.sequence
+        if not isinstance(saved,dict) or 'frames' not in saved:
+            raise ValueError('无效的声道关键帧数据')
+        result={'frames':validate_frames(engine,saved['frames'],for_storage=True),
+                'pitch_curve':validate_pitch_curve(saved.get('pitch_curve',[]))}
+        pressure=validate_pressure_curve(saved.get('pressure_curve',[]))
+        if pressure:result['pressure_curve']=pressure
+        perturbation=validate_perturbation(saved.get('perturbation'))
+        if perturbation is not None:result['perturbation']=perturbation
+        controls=validate_global_controls(engine,saved.get('global_controls'))
+        if controls:result['global_controls']=controls
+        features=validate_features(engine,saved.get('features'))
+        if features:result['features']=features
+        return result
     def save_frames(self,frames,pitch_curve,pressure_curve=None,perturbation=None,global_controls=None,features=None):
         self.sequence={'frames':frames,'pitch_curve':validate_pitch_curve(pitch_curve)}
         pressure=validate_pressure_curve(pressure_curve or [])
@@ -81,6 +143,7 @@ class BrowserAudio:
     attack. History is committed at the browser's acknowledged playback position.
     """
     def __init__(self,engine):
+        self.trill_cycle=None
         self.guard=threading.RLock()
         self.engine=engine;self.playback_allowed=True;self.params=engine.params.copy()
         self.f0=engine.default_f0;self.volume=.8;self.gain_db=0.;self.lip_width=1.;self.larynx_height=0.;self.tongue_shape=[0.]*4;self.lip_shape=[0.]*4;self.source=None
@@ -116,6 +179,8 @@ class BrowserAudio:
 
     @locked
     def acknowledge(self,obj):
+        if not isinstance(obj,dict):
+            raise ValueError('无效的声道请求')
         if obj.get('playback_generation',self.output_history.generation)!=self.output_history.generation:return
         value=obj.get('position',self.position_seconds)
         if type(value) not in (int,float) or not math.isfinite(value) or not 0<=value<=self.offset/self.engine.sr+1e-6:raise ValueError('无效的播放位置')
@@ -131,6 +196,8 @@ class BrowserAudio:
 
     @locked
     def pull(self,obj):
+        if not isinstance(obj,dict):
+            raise ValueError('无效的声道请求')
         if obj.get('playback_generation',self.output_history.generation)!=self.output_history.generation:return self.packet(np.empty(0,dtype=np.float32),True)
         self.acknowledge(obj)
         if not self.active:return self.packet(np.empty(0,dtype=np.float32),True)
@@ -142,8 +209,8 @@ class BrowserAudio:
             envelope=None
             if self.buffer is None:
                 target=self.tube;g=self.engine.glottis(self.f0,source=self.source)
-                self.current_tube={k:(target[k] if k=='articulators' else v+.4*(target[k]-v)) for k,v in self.current_tube.items()}
-                block=self.engine.block_tube(self.current_tube,g,n)*np.linspace(self.current_pitch_gain,self.pitch_gain,n)*10**((self.source or {}).get('audition_gain_db',0)/20)
+                self.current_tube,block=live_tube_block(self.engine,self.current_tube,target,g,n,self.offset,self.trill_cycle)
+                block=block*np.linspace(self.current_pitch_gain,self.pitch_gain,n)*10**((self.source or {}).get('audition_gain_db',0)/20)
                 self.current_pitch_gain=self.pitch_gain
                 envelope=attack_envelope(self.offset,n,self.engine.sr)
             else:

@@ -1,0 +1,13 @@
+{
+  "schema": "ptb-design-content-parity/1",
+  "source_sha256": "88221ca461ba79eb15ab207603a84113ca8203a6609816335e35c98440537db8",
+  "preview_sha256": "f87bcd1cd0441f50225cee9e21e6f7175c213d47c3119eaab8bc4e2b69f3b1d1",
+  "text_nodes": 4380,
+  "controls": 1374,
+  "media_elements": 129,
+  "text_order_identical": true,
+  "controls_identical": true,
+  "media_identical": true,
+  "source_business_script": "site.js (unchanged)",
+  "scope": "Local style preview; generated from the current complete homepage"
+}

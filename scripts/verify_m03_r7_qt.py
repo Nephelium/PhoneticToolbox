@@ -19,7 +19,7 @@ def main():
     cache=out/'cache';cache.mkdir();initialize_local_files(cache);saved=out/'saved';saved.mkdir()
     os.environ['PTB_EGG_PYTHON']=str(ROOT/'.venv/m03-compatible/python.exe')
     register_scheme();app=QApplication(['M03-R7-owned-QA']);app.setApplicationName('M03-R7-owned-QA')
-    w=Workbench(ROOT/'frontend/dist',test=True,jobs_path=db,local_files_root=cache,vocal_profile=out/'vocal',reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe')
+    w=Workbench(ROOT/'frontend/dist',test=True,jobs_path=db,local_files_root=cache,vocal_profile=out/'vocal',reaper_binary=ROOT/'resources/research/reaper.exe')
     w.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen);w.showMaximized();w.page.setAudioMuted(True)
     QFileDialog.getExistingDirectory=lambda *a,**k:str(saved if '结果' in str(a) else args.source.resolve().parent)
     report=dict(success=False,checks=[],schema_applied=[])

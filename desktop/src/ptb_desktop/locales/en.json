@@ -1,4 +1,7 @@
 {
+  "download.articulatory": "Save articulatory playback",
+  "permission.microphoneTitle": "Vocal tract inversion recording",
+  "permission.microphoneBody": "Allow microphone access to record this utterance and estimate its tract shape on this device?",
   "clipboard.tooLong": "The text is too long to copy. Save it as a text file.",
   "clipboard.unavailable": "The system clipboard is temporarily unavailable. Try again.",
   "vocal.importPack": "Import vocal-tract configuration pack",
@@ -56,6 +59,7 @@
   "permission.captureBody": "Allow the selected camera and microphone for this lip capture? Live video is processed locally.",
   "recording.newFolder": "Choose an empty folder for a local recording project",
   "recording.openFolder": "Open local recording project folder",
+  "recording.saveFreeWave": "Save last free recording",
   "recording.exportFolder": "Choose recording export folder",
   "color.title": "Eyedropper",
   "color.screen": "Pick screen color",
@@ -503,6 +507,15 @@
   "errors.reconstruction.previewBusy": "Another preview is being processed. Try again shortly.",
   "errors.reconstruction.previewTimeout": "The spectrogram preview timed out. Reduce the input size and try again.",
   "errors.reconstruction.inputUnavailable": "The source file is no longer available. Select it again.",
+  "errors.reconstruction.invalidImage": "Invalid image format. Use a PNG, JPEG or BMP image.",
+  "errors.reconstruction.parameterDownloadFailed": "The prediction model could not be downloaded or verified. Check the network and try again.",
+  "errors.reconstruction.parameterModelInvalid": "The built-in parameter prediction model could not be read. Check the application installation integrity.",
+  "errors.reconstruction.predictionOutOfRange": "Predicted values exceed supported ranges. Check the image calibration or enter window length and dB manually.",
+  "errors.reconstruction.previewFailed": "The spectrogram preview or parameter prediction service is temporarily unavailable. Try again shortly.",
+  "errors.reconstruction.serviceUnavailable": "The local reconstruction task service is temporarily unavailable. Try again shortly.",
+  "errors.reconstruction.jobLimitReached": "The reconstruction task limit has been reached. Wait for existing tasks to finish and try again.",
+  "errors.reconstruction.resourceLimit": "The image or computation exceeds resource limits. Use a smaller image or fewer iterations and try again.",
+  "errors.reconstruction.executionFailed": "Spectrogram processing did not complete. Check the image format and runtime environment and try again.",
   "errors.reconstruction.invalidInput": "The spectrogram settings or input are invalid. Check the ranges and try again.",
   "errors.parameters.previewBusy": "A preview is already being read. Try again shortly.",
   "errors.parameters.indexTimeout": "Indexing the parameter table timed out. Open the SQLite result with the same name if available.",
@@ -605,7 +618,7 @@
   "errors.m09.gpuUnavailable": "This environment cannot use CUDA. Check the GPU build of PyTorch and the graphics driver.",
   "errors.m09.pythonDependencies": "This environment lacks inference dependencies. It requires torch, numpy, scipy, librosa, matplotlib and huggingface-hub.",
   "errors.m09.pythonChanged": "The Python environment changed. Select it again and check compatibility.",
-  "errors.m09.vocoderTrialFailed": "The GPU model trial failed. Check environment compatibility or use the CPU.",
+  "errors.m09.vocoderTrialFailed": "The model trial failed. Check shared environment compatibility or select another environment.",
   "errors.m09.pythonCheckIncomplete": "The Python environment check did not finish. Select a working Python environment.",
   "errors.vocalTract.requestFailed": "The vocal-tract request failed.",
   "errors.vocalTract.engineExited": "The vocal-tract engine exited. Reopen the module.",
@@ -645,5 +658,6 @@
   "errors.vocalWeb.incompletePlayback": "Audio playback is not complete.",
   "errors.vocalWeb.bufferFull": "The audio buffer is full. Wait for playback.",
   "errors.vocalWeb.videoDurationRange": "Video duration must be 0.05–{maximum} seconds.",
-  "errors.vocalWeb.videoLimit": "Video export is limited to {duration} seconds per export. Shorten the sequence."
+  "errors.vocalWeb.videoLimit": "Video export is limited to {duration} seconds per export. Shorten the sequence.",
+  "errors.vocalTract.noOutputDevice": "No audio output device is available. Connect an output device and try again."
 }

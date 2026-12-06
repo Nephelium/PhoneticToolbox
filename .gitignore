@@ -57,12 +57,9 @@ settings.json
 *.pkl
 *.npy
 *.npz
+!/resources/vocal_tract/native/sentence-grid-JD2.npz
+!/resources/vocal_tract/native/sentence-grid-W02.npz
 
-auto_alignment/env/
-auto_alignment/**/*.TextGrid
-auto_alignment/**/*.lab
-auto_alignment/**/*.csv
-auto_alignment/**/*.xlsx
 
 _MEI*/
 
@@ -88,6 +85,8 @@ playwright-report/
 !docs/references/m17-symbol-coverage.csv
 # M03 deterministic public synthetic arrays only; private captures stay ignored.
 !/tests/fixtures/m03/EGG-SYN-*.npz
+!/resources/vocal_tract/native/sentence-grid-JD2.npz
+!/resources/vocal_tract/native/sentence-grid-W02.npz
 
 # M04 original V2 captures contain deterministic public synthetic arrays only.
 !/tests/fixtures/m04/arrays.npz
@@ -108,14 +107,16 @@ playwright-report/
 /打开音标内容编辑器.cmd
 /打开反馈管理工具.vbs
 # Local model weights and website-only media are not public source assets.
-/packages/phonetic_core/src/phonetic_core/spec2wav/data/parameters-v5.json
+/packages/phonetic_core/src/phonetic_core/spec2wav/data/parameters-convnext-rgb-20261113.npz
 /temporary-site/assets/author-avatar.jpg
+/temporary-site/assets/author-avatar.webp
 /temporary-site/assets/tiny-whisper.jpg
+/temporary-site/assets/tiny-whisper.webp
 /temporary-site/assets/screens/*.png
+/temporary-site/assets/screens/thumbs/
 /temporary-site/assets/spectrogram-examples/*.png
-# Unreferenced legacy illustrations retained locally, excluded from v3 source.
-/PT.png
-/image/ARCHITECTURE/1776325135506.png
+/temporary-site/assets/voxfigura-*-thumb.webp
+/temporary-site/assets/videos/*.jpg
 
 # Local databases and private credentials (never source fixtures).
 *.db
@@ -140,7 +141,6 @@ playwright-report/
 *.zip
 *.7z
 *.rar
-!/phonetic_toolbox/core/acoustic/reaper.exe
-!/phonetic_toolbox/gui/resources/perception_experiment.zip
-!/phonetic_toolbox/resources/vocal_tract/sources/VTL2.4-API-source.zip
 !/resources/vocal_tract/sources/VTL2.4-API-source.zip
+/frontend/.voxfigura-source.local
+/frontend/public/ipa-reference-media/

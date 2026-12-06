@@ -1,0 +1,31 @@
+{
+  "WEB-ASSET-BUDGET": {
+    "publish_missing_css_scans": [],
+    "publish_missing_suffixes": []
+  },
+  "WEB-DEAD-CSS-PREVIEW": {
+    "dead_css_classes": {},
+    "stale_design_preview": false,
+    "write_only_language_storage": false
+  },
+  "WEB-I18N-DRIFT": {
+    "outdated_monolingual_claims": {},
+    "w1_js_concat_counts": {}
+  },
+  "WEB-PROGRESSIVE-NOJS": {
+    "hidden_macos_summary_css": false,
+    "non_button_tutorial_play_mark": false,
+    "static_hidden_release_panels": 0
+  },
+  "WEB-SSOT-REFS": {
+    "dead_expansion_symbols": [],
+    "missing_reference_source_ids": 0,
+    "regex_scrapes_registry_ts": false
+  },
+  "WEB-SYNC-ALLOWLIST": {
+    "unmapped_public_assets": []
+  },
+  "description": "Tightened Wave 3 ratchet baselines for official website checks: all 14 Wave 2 items cleared to zero.",
+  "pending_wave2_cleanup": false,
+  "schema_version": 1
+}

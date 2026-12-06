@@ -6,7 +6,7 @@
       "target": "packages/phonetic_core/src/phonetic_core/vocal_tract/engine.py",
       "source_sha256": "e29aa003a6d715e3136ae6c3b93f744817757d8a6efb85a22418fdf577d70506",
       "migration_sha256": "60636b86bd228264521ce75c6950640e2bb7dc0302b7c37801166aa4e6d21747",
-      "current_sha256": "a432a4e727948c232dbf0e0f5c6a2ceba324c1da33fba28bbd61bce9b4ef27b2"
+      "current_sha256": "065cae6c96cbb42c5cb4ea249630e95aafc3e5c72a6fa806e82f300287b0907e"
     },
     {
       "source": "phonetic_toolbox/core/vocal_tract/monitor.py",
@@ -20,14 +20,14 @@
       "target": "packages/phonetic_core/src/phonetic_core/vocal_tract/source.py",
       "source_sha256": "93c71f4ceed030e8a1923ba30396351a28208d6b2ec03639b46e09bcef37c151",
       "migration_sha256": "91d7700e7858ac46313a21c084405bdd32d3afa05395964f10c3a99247d54a7a",
-      "current_sha256": "9f43f681a85b9245f79c422a39828898c4d75e748719ff57daff5a90811a8a78"
+      "current_sha256": "3011ee529360fda01e5be9e9691f4a1c5da8f83dd04f239898c1c645d35748c5"
     },
     {
       "source": "phonetic_toolbox/core/vocal_tract/trajectory.py",
       "target": "packages/phonetic_core/src/phonetic_core/vocal_tract/trajectory.py",
       "source_sha256": "3dda971316110832411e866717bcc467cbd8a634bf758bc328aba5700bb18f1c",
       "migration_sha256": "3dda971316110832411e866717bcc467cbd8a634bf758bc328aba5700bb18f1c",
-      "current_sha256": "190f875c405aa35125e8c2373fa15989c3c42e0af4bbf8321f1f8796cd317fa7"
+      "current_sha256": "a263a31d9e68624b5fdf0421b367ebf203f5e41e53e147f12f8afce80c1b1f8c"
     },
     {
       "source": "phonetic_toolbox/core/vocal_tract/__init__.py",
@@ -41,28 +41,28 @@
       "target": "packages/phonetic_core/src/phonetic_core/vocal_tract/source_models.py",
       "source_sha256": "9a6c442900727271a780397cd57350ba1b8b3966bf10670ed5f53703c4834fc4",
       "migration_sha256": "9a6c442900727271a780397cd57350ba1b8b3966bf10670ed5f53703c4834fc4",
-      "current_sha256": "30834f9f0e184535acac0ea28fe968e1d4ce5d729a812032c03f9d15cc7bf6f0"
+      "current_sha256": "61fd96e79ea2b913fc4dc3daf8c19a03dcbab2b0ba32cbaaee104ed9d759b14a"
     },
     {
       "source": "phonetic_toolbox/services/vocal_tract/animation.py",
       "target": "packages/phonetic_core/src/phonetic_core/vocal_tract/animation.py",
       "source_sha256": "ae254cb77cd4af51eb89ad529f6b8f09b401424244ab3e29ecd8746e2b3c0d37",
       "migration_sha256": "4fda61c3d2ef9fa99afd0693dcd8ddbaccaeb5f310c0a6b389172e0b4f3bfa86",
-      "current_sha256": "8f337f7c064702927e079ec78db520d49fdf8b65aa7a626c1fb7c95d887aaa22"
+      "current_sha256": "eefe328365b2567844f8fab4560a31a11f65a04e80a1190dbd6900f8f63d6135"
     },
     {
       "source": "phonetic_toolbox/services/vocal_tract/audio_output.py",
       "target": "desktop/src/ptb_desktop/vocal_tract/audio_output.py",
       "source_sha256": "b3dba8228465b5b9111d6300b7516a2da021fa65c90e8fadaa887841b5525bee",
       "migration_sha256": "f270f6661e1590e788e54cf4379888885a5b7c32ce4d97cd74e94b4d37d450c6",
-      "current_sha256": "87f284537c5141b352eaac4fd32a589acc6d4e917f83a4bb39c99724f9aee4a3"
+      "current_sha256": "b537c852faabbc5a8223d84a7c909df64cba3dea13c1b81323591ec7f591b75b"
     },
     {
       "source": "phonetic_toolbox/services/vocal_tract/profile.py",
       "target": "desktop/src/ptb_desktop/vocal_tract/profile.py",
       "source_sha256": "159057e886714d80eb233ab8b8516c93269e40290848f1c4aa337f6843a96f84",
       "migration_sha256": "30175d58c38356030c8681eb227fbfaf1bafcbea8ec8dd2c83a338aeda8f757c",
-      "current_sha256": "6465eb0b6e6ed7d54038bfe3a7ca433ce30200e57c786cdb7e415cb44bf5f3f1"
+      "current_sha256": "60e70d7c210d0b2fcbbc1f96c8e294636458f3d99a1993ddfbac26e14b520945"
     },
     {
       "source": "phonetic_toolbox/services/vocal_tract/process_guard.py",
@@ -76,21 +76,21 @@
       "target": "frontend/public/vocal-tract/anatomy.mjs",
       "source_sha256": "fd7687f898de264df6164a2822229c7f9fc9b4c9b4745a7dff8a8db6526a09ed",
       "migration_sha256": "fd7687f898de264df6164a2822229c7f9fc9b4c9b4745a7dff8a8db6526a09ed",
-      "current_sha256": "d32c3df68a785d7d4225dd8a86593ae5f2f53f3bb338fa8ec69ac8345468b716"
+      "current_sha256": "3b77acb0ceb0e29a6b815baf52a9dc1c41d188b349811158c108291828a043ff"
     },
     {
       "source": "phonetic_toolbox/gui/resources/vocal_tract/app.js",
       "target": "frontend/public/vocal-tract/app.js",
       "source_sha256": "4068a0de83984149304fc20cb34fb28526ccd973e4894baa79830c6838ee8300",
       "migration_sha256": "4068a0de83984149304fc20cb34fb28526ccd973e4894baa79830c6838ee8300",
-      "current_sha256": "396085973fc126731019d001b09a4bd5e2c533a89e1aee2bba08277f7ce6343a"
+      "current_sha256": "254cdb143500316c9af86e07dffde9aa875ae4392f88abe158b5337ac19bac89"
     },
     {
       "source": "phonetic_toolbox/gui/resources/vocal_tract/controls.mjs",
       "target": "frontend/public/vocal-tract/controls.mjs",
       "source_sha256": "0a9c53845ed459f0e8e7b61a75363dc57a8eaabea578dd82540dacbdd0216403",
       "migration_sha256": "0a9c53845ed459f0e8e7b61a75363dc57a8eaabea578dd82540dacbdd0216403",
-      "current_sha256": "e821a3efb3d9ef5e65915faad933e5fa3cada4b1962427a18ad71cf8ee120617"
+      "current_sha256": "9e16fa2334d83c2e2e4400c1270958efd2dbcaede4bb2a91be12129412a284a5"
     },
     {
       "source": "phonetic_toolbox/gui/resources/vocal_tract/desktop.css",
@@ -104,56 +104,56 @@
       "target": "frontend/public/vocal-tract/geometry.mjs",
       "source_sha256": "dd1b08ca9813e6a0b46a160594ad51419236de0b01dd67bf5ff52648c83f91ed",
       "migration_sha256": "dd1b08ca9813e6a0b46a160594ad51419236de0b01dd67bf5ff52648c83f91ed",
-      "current_sha256": "4fa29f3ff76dda0cbdf419a19580acbd7c83f828c41f9fb26d51304c914e1ef4"
+      "current_sha256": "3e22df731771f2d58282233ab25466c3c3cb1e637953a38e488fc851200def7f"
     },
     {
       "source": "phonetic_toolbox/gui/resources/vocal_tract/index.html",
       "target": "frontend/public/vocal-tract/index.html",
       "source_sha256": "bcd5d4cdb43df745c50f5b99e674ec5479f2da1373a71242a900651c973ca658",
       "migration_sha256": "bcd5d4cdb43df745c50f5b99e674ec5479f2da1373a71242a900651c973ca658",
-      "current_sha256": "134e33b0ca6a3a24bb7bc237b58925a5479d0f157016baf10866ee472f4b16c1"
+      "current_sha256": "de4ebda3135bc951a3a0ab3c73121734622792d90262a9387675b587695a7c73"
     },
     {
       "source": "phonetic_toolbox/gui/resources/vocal_tract/keyframes.js",
       "target": "frontend/public/vocal-tract/keyframes.js",
       "source_sha256": "0a6521d8995d7c46ba735bf3887d537afb958e318f7cde9bafbc15d83bf49ff6",
       "migration_sha256": "0a6521d8995d7c46ba735bf3887d537afb958e318f7cde9bafbc15d83bf49ff6",
-      "current_sha256": "3249f76ba7f0c0f66f7d80cc713fa61ab2216c82e1276d6a33f56f558bde65db"
+      "current_sha256": "58953a118caf3f54cd4777b5f21badf71e972bd62353c00578be49be19bcc20d"
     },
     {
       "source": "phonetic_toolbox/gui/resources/vocal_tract/layout.js",
       "target": "frontend/public/vocal-tract/layout.js",
       "source_sha256": "790387ecc5043fd2d0e8ad6c45c8d7804882309dbf063c96ef1fc9b499455893",
       "migration_sha256": "790387ecc5043fd2d0e8ad6c45c8d7804882309dbf063c96ef1fc9b499455893",
-      "current_sha256": "343c6949a3931b8e2d2f48f59c75a412e9bfd05ac04813efe29176bbb0e12e82"
+      "current_sha256": "b58afb094fef0686f45dd8905bbf706ede2bf85a5aa1504a11bfe11ac766becf"
     },
     {
       "source": "phonetic_toolbox/gui/resources/vocal_tract/monitor.js",
       "target": "frontend/public/vocal-tract/monitor.js",
       "source_sha256": "f88dcf8438bda63d583d881b5c27e55b96de6d552ff78ed1e7784f32249768d4",
       "migration_sha256": "f88dcf8438bda63d583d881b5c27e55b96de6d552ff78ed1e7784f32249768d4",
-      "current_sha256": "3026842c349ec92a6c5ab14da64b1a73510c8ca4737f4d5723ab1adcb9a6368b"
+      "current_sha256": "1bd71f9c3ddf1ad3e1e5e01e086310b6125e0f20e86c42f19388b6b3ff1ad064"
     },
     {
       "source": "phonetic_toolbox/gui/resources/vocal_tract/pitch.js",
       "target": "frontend/public/vocal-tract/pitch.js",
       "source_sha256": "6446152cb323fa921bc4ed7ebf9e47f45f6152ed9516e20fa52d63344629a197",
       "migration_sha256": "6446152cb323fa921bc4ed7ebf9e47f45f6152ed9516e20fa52d63344629a197",
-      "current_sha256": "6ca227d53f129fb78328aa253bdd455f2597d663145b9c6acc3773b6c42dcf7b"
+      "current_sha256": "aa587dc0881871454da45b6f8916eb181d80cf70d8b237e5121e9d4df15ca3d1"
     },
     {
       "source": "phonetic_toolbox/gui/resources/vocal_tract/scene.js",
       "target": "frontend/public/vocal-tract/scene.js",
       "source_sha256": "ceedff892e9071680753a0fe01d14e87401365648a8d3e726eac682a426fea53",
       "migration_sha256": "ceedff892e9071680753a0fe01d14e87401365648a8d3e726eac682a426fea53",
-      "current_sha256": "c3b149755fca84a4ad9568e6bc1dbc310e31b4ea14d419d4bd441100ae367606"
+      "current_sha256": "9b240cb61a52eb14bcb9ca10e5c3014e0fe5f61d903abb503671352133938c62"
     },
     {
       "source": "phonetic_toolbox/gui/resources/vocal_tract/styles.css",
       "target": "frontend/public/vocal-tract/styles.css",
       "source_sha256": "7feba9d8248a083c6da42667c11752529f5fbca72b6d4cee354a7c50b041751a",
       "migration_sha256": "7feba9d8248a083c6da42667c11752529f5fbca72b6d4cee354a7c50b041751a",
-      "current_sha256": "c29897860c0edb277b5629b6664713fda16a4abae933fd17e234b20e5bc20d87"
+      "current_sha256": "e0da1cc0c2cfd8f9f980f18bad8da0ddbb90f56b51385148499cd0f72baa78cc"
     },
     {
       "source": "phonetic_toolbox/gui/resources/vocal_tract/viewer.js",
@@ -209,7 +209,7 @@
       "target": "resources/vocal_tract/bundle-manifest.json",
       "source_sha256": "8b6296438c031b60a9e85746614d5965361d49ac96bf39ffed9405e187cee7b9",
       "migration_sha256": "8b6296438c031b60a9e85746614d5965361d49ac96bf39ffed9405e187cee7b9",
-      "current_sha256": "f08378da7efb2fb5560903021d452da4b9a54b3ad13c5bce7c9c7f4c3de7e7d1"
+      "current_sha256": "b67c5ba11096cb81564d892ff386754c95fdd5c0a6f74f9a8968eb3f7194c859"
     },
     {
       "source": "phonetic_toolbox/resources/vocal_tract/sources.lock.json",
@@ -223,7 +223,7 @@
       "target": "resources/vocal_tract/THIRD_PARTY_NOTICES.md",
       "source_sha256": "d3f50c64bb635452cc81a4e298e44b6cf6c6313d43bd63f719bc01f6a5293729",
       "migration_sha256": "d3f50c64bb635452cc81a4e298e44b6cf6c6313d43bd63f719bc01f6a5293729",
-      "current_sha256": "a7be21c67a784816b1650c0e17acc4c2b32a95486182979a17a702f9f7458c1f"
+      "current_sha256": "b9a1045bb5117f338b29d214851f3e7515df73403a9897b1f172088a22c04360"
     },
     {
       "source": "phonetic_toolbox/resources/vocal_tract/VTL-LICENSE.txt",
@@ -303,6 +303,6 @@
       "current_sha256": "aa696bf4cf5c44cbd433304943aebb241e5ea3064b949daf5ea09f96567cff9b"
     }
   ],
-  "behavior_revision": "R21 smoothing and source features; Windows/Wasm rebuilt; Darwin arm64 R21 rebuilt from current shared sources on 2026-10-24, native/runtime checks passed and final app checks pending; see docs/testing/m10-smoothing-review.md and docs/testing/m19-geolinguistics.md",
+  "behavior_revision": "R21 smoothing and source features; Darwin arm64 native/runtime checks on 2026-10-24, final app checks pending. Male JD2 spatial and midsagittal views share R21. Windows/native and browser/Wasm checks for trills, fricatives, connected speech and numbered-score singing: docs/testing/m10-jd2-planar.md",
   "presentation_revision": "P04-FONT: docs/testing/p04-fonts-report.md; font-only development checks do not validate other R5 behavior"
 }

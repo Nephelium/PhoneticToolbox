@@ -19,9 +19,8 @@ const {createHash}=require('node:crypto');
   const ready=()=>page.locator('.m17-body[data-loaded=true][data-font-ready=true]').waitFor();
   const editor=page.getByRole('textbox',{name:'国际音标文本',exact:true}),toggle=page.getByLabel('点击播放',{exact:true}),panel=page.locator('.m17-hover-panel');
   await page.goto(server.resolvedUrls.local[0]+'#M17');await ready();
-  assert(await toggle.isDisabled());assert(!await toggle.isChecked());
-  assert.equal(await page.locator('.m17-toggle-unavailable').getAttribute('title'),'演示内容正在创作中，将在后续更新中开放。');
-  const unavailable=page.locator('.m17-toggle-unavailable');await unavailable.hover();const toggleBox=await unavailable.boundingBox();await page.mouse.click(toggleBox.x+toggleBox.width*.75,toggleBox.y+toggleBox.height/2);assert(!await toggle.isChecked());
+  assert(await toggle.isEnabled());assert(!await toggle.isChecked());
+  await toggle.check();assert(await toggle.isChecked());await toggle.uncheck();
   for(const size of [{width:1366,height:768},{width:1024,height:720}])for(const theme of ['light','dark'])for(const zoom of [1,1.5]){
    await page.setViewportSize(size);await page.evaluate(async({theme,zoom})=>{const {setPageScale}=await import('/src/state/pageZoom.ts');setPageScale(zoom*100);document.documentElement.dataset.theme=theme;},{theme,zoom});
    await editor.fill('保留的草稿');
@@ -67,9 +66,9 @@ const {createHash}=require('node:crypto');
   await long.click();assert.equal(await editor.inputValue(),'甲'+data.entries.find(entry=>entry.id==='voqs-scope-009').insertText+'乙');await page.getByRole('button',{name:'撤销',exact:true}).click();assert.equal(await editor.inputValue(),'甲乙');
   await page.locator('[data-symbol-id=voqs-larynx-002]').hover();await panel.waitFor();assert((await panel.innerText()).includes('VoQS: 音质符号 (2016中英双语版)[EB/OL]. (2020-08-30)[2026-10-11]'));await page.mouse.move(1,1);await panel.waitFor({state:'hidden'});
   await page.getByRole('button',{name:'IPA',exact:true}).click();const search=page.getByRole('textbox',{name:'查找符号、名称、码位或 CIN',exact:true});await search.fill('pʰ');const shortId=data.entries.find(entry=>entry.system==='ipa'&&entry.isExample&&entry.insertText==='pʰ').id;await page.locator(`[data-symbol-id="${shortId}"]`).hover();await panel.waitFor();assert.equal(await panel.locator('.m17-detail-heading-example').count(),0,'Short examples keep the original side-by-side heading');await search.fill('');
-  await page.reload();await ready();assert(!await toggle.isChecked());assert(await toggle.isDisabled());
+  await page.reload();await ready();assert(!await toggle.isChecked());assert(await toggle.isEnabled());
   for(const system of ['ipa','extipa']){await page.getByRole('button',{name:system==='ipa'?'IPA':'extIPA',exact:true}).click();assert.equal(await page.locator('.m17-chart-grid').getAttribute('data-chart-view-active'),'all');}
-  assert.deepEqual(errors,[]);await write('report.json',{passed:true,charts,layouts,errors,browser:context.browser()?.version(),checks:['Disabled playback with hover message and label-click protection','All-first defaults after reload; all 351 IPA and 209 extIPA IDs appear once; real wheel scroll, end reached, editor and text retained; individual views remain usable','24 long/short hover layouts at two windows, two themes and two zooms; readable headings, no horizontal overflow, viewport bounds and panel entry','Long full detail wraps; exact Unicode insertion and undo; current VoQS access date displayed']});outcome='passed';console.log(out);
+  assert.deepEqual(errors,[]);await write('report.json',{passed:true,charts,layouts,errors,browser:context.browser()?.version(),checks:['Playback can be enabled and disabled; insertion is the default','All-first defaults after reload; all 381 IPA and 209 extIPA IDs appear once; real wheel scroll, end reached, editor and text retained; individual views remain usable','24 long/short hover layouts at two windows, two themes and two zooms; readable headings, no horizontal overflow, viewport bounds and panel entry','Long full detail wraps; exact Unicode insertion and undo; current VoQS access date displayed']});outcome='passed';console.log(out);
  }catch(error){await write('failure.json',{error:String(error),errors,charts,layouts});if(page)await page.screenshot({path:path.join(out,'failure.png')}).catch(()=>{});throw error;}
  finally{
   try{if(context)await context.close();if(server)await server.close();}

@@ -10,7 +10,8 @@ import hashlib
 import os
 import secrets
 import stat
-from .file_provider import Directory, Entry, FileAccessError, checked_path, identity, fingerprint, read_locked, open_locked
+from .file_provider import Directory, FileAccessError, checked_path, identity, fingerprint, read_locked
+from .media_formats import is_media_file, media_stem
 
 
 def _process_alive(pid):
@@ -63,21 +64,8 @@ class AnnotationFiles:
 
     @contextmanager
     def _audio_stream(self, file_id):
-        entry = self.provider.entries.get(file_id) if not self.provider.closed else None
-        if entry is None or not entry.name.lower().endswith('.wav'):
-            raise FileAccessError('音频授权已失效，请重新扫描。')
-        directory = self.provider.directory(entry.directory)
-        if directory.purpose == 'output':
-            raise FileAccessError('输出目录没有音频读取授权。')
-        try:
-            path = checked_path(directory.path / entry.name)
-            if path.parent != directory.path:
-                raise FileAccessError('音频超出目录授权。')
-            with open_locked(path, directory.path, entry.fingerprint) as stream:
-                yield stream
-                self.provider.directory(entry.directory)
-        except OSError:
-            raise FileAccessError('音频不可读取，请刷新列表。') from None
+        with self.provider.audio_stream(file_id) as stream:
+            yield stream
 
     def audio(self, file_id):
         from .annotation_audio import preview_audio
@@ -88,7 +76,7 @@ class AnnotationFiles:
 
     def _source(self, file_id):
         entry = self.provider.entries.get(file_id)
-        if entry and entry.name.lower().endswith('.wav'):
+        if entry and is_media_file(entry.name):
             from .annotation_audio import source_hash
             with self._audio_stream(file_id) as stream:
                 return b'', source_hash(stream)
@@ -166,13 +154,13 @@ class AnnotationFiles:
             raise FileAccessError('来源授权已失效，请重新扫描。')
         self._source(body['id'])
         directory = self.provider.directory(entry.directory)
-        if directory.purpose not in ('input', 'association'):
+        if entry.directory == '__imported__' or directory.purpose not in ('input', 'association'):
             raise FileAccessError('没有标注写入能力。')
-        if role == 'textgrid' and entry.name.lower().endswith('.wav'):
+        if role == 'textgrid' and is_media_file(entry.name):
             suffix = body.get('suffix', '_自动保存')
             if type(suffix) != str or len(suffix) > 60 or any(ord(c) < 32 or c in '/\\:*?"<>|' for c in suffix) or suffix.endswith(('.', ' ')):
                 raise FileAccessError('文件后缀无效。')
-            name = Path(entry.name).stem + suffix + '.TextGrid'
+            name = media_stem(entry.name) + suffix + '.TextGrid'
         elif role == 'lip' and entry.name.lower().endswith(('.pkl', '.lip.json')) and not entry.name.lower().endswith('_timestamps.pkl'):
             name = entry.name
         else:
@@ -203,7 +191,7 @@ class AnnotationFiles:
         if source_entry.directory != grant:
             raise FileAccessError('保存来源与目录不符。')
         if role == 'textgrid':
-            if not source_entry.name.lower().endswith('.textgrid') and not (source_entry.name.lower().endswith('.wav') and source['id'] == origin_id):
+            if not source_entry.name.lower().endswith('.textgrid') and not (is_media_file(source_entry.name) and source['id'] == origin_id):
                 raise FileAccessError('标注保存需要原 TextGrid 版本，或新建标注所绑定的同一 WAV 版本。')
             validate_textgrid(body.get('text'))
             payload = body['text'].encode('utf-8')

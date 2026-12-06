@@ -213,7 +213,7 @@ class LegacyCalculations:
 
         return gci, goi, peaks
 
-    def _calculate_gci_f0(self, result: EGGAnalysisResult):
+    def _calculate_gci_f0(self, result: EGGAnalysisResult, min_f0: float = 30.0):
         if not result.gci_times or len(result.gci_times) < 2:
             result.gci_f0_times = None
             result.gci_f0_values = None
@@ -235,7 +235,7 @@ class LegacyCalculations:
                 base = vals.copy()
                 base[np.abs(base - med) >= thr] = np.nan
 
-                force_keep = vals < 100.0
+                force_keep = (vals >= float(min_f0)) & (vals < 100.0)
                 base[force_keep] = vals[force_keep]
 
                 nan_arr = np.isnan(base)

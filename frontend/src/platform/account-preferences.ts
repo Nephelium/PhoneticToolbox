@@ -35,7 +35,7 @@ export class AccountPreferences {
   const response=await this.transport('/api/v1/preferences'+path,{method:body===undefined?'GET':'PATCH',credentials:'same-origin',cache:'no-store',signal:this.controller.signal,
    headers:{'X-PTB-Account':this.owner,...(raw?{'Content-Type':'application/json','X-CSRF-Token':this.csrf()}: {})},body:raw,keepalive:keepalive&&!!raw&&new TextEncoder().encode(raw).length<60000});
   if(this.closed)throw Error('settings_account_closed');
-  if(!response.ok){const value=await response.json().catch(()=>({}));throw Error(value.detail??'settings_service_unavailable');}
+  if(!response.ok){const value=await response.json().catch(()=>({}));const err=Error(value.detail??'settings_service_unavailable') as Error&{status?:number};err.status=response.status;throw err;}
   return response.json();
  }
  private hydrate(snapshot:Snapshot){
@@ -78,16 +78,29 @@ export class AccountPreferences {
  async flush(keepalive=false):Promise<void>{
   clearTimeout(this.timer);if(this.flight)return this.flight;if(this.closed||!this.pending.size)return;
   this.flight=(async()=>{try{
+   let rejectedNotice='';
    while(this.pending.size&&!this.closed){
-    const [module,patch]=[...this.pending][0]!,sent=clone(patch);let saved:View|undefined;
+    const [module,patch]=[...this.pending][0]!,sent=clone(patch);let saved:View|undefined;let rejected=false;
     for(let attempt=0;attempt<4;attempt++){
      try{saved=await this.request('/'+module,{expected_revision:this.views.get(module)?.revision??0,changes:sent},keepalive);break;}
-     catch(error){if((error as Error).message!=='settings_revision_conflict'||attempt===3)throw error;this.hydrate(await this.request());}
+     catch(error){
+      if((error as {status?:number}).status===422){
+       const remaining=preferenceChanges(sent,this.pending.get(module)??{});
+       if(Object.keys(remaining).length)this.pending.set(module,remaining);else this.pending.delete(module);
+       this.record();rejected=true;rejectedNotice=module;
+       accountSettingsError.value=uiMessage('platform.settings_field_rejected',{module});
+       break;
+      }
+      if((error as Error).message!=='settings_revision_conflict'||attempt===3)throw error;
+      this.hydrate(await this.request());
+     }
     }
+    if(rejected)continue;
     if(!saved)throw Error('settings_service_unavailable');
     const remaining=preferenceChanges(sent,this.pending.get(module)??{});
     if(Object.keys(remaining).length)this.pending.set(module,remaining);else this.pending.delete(module);
-    this.views.set(module,{...saved,values:mergePreferences(saved.values,remaining)});this.record();accountSettingsError.value='';
+    this.views.set(module,{...saved,values:mergePreferences(saved.values,remaining)});this.record();
+    if(!rejectedNotice)accountSettingsError.value='';
    }
   }catch(error){if(!this.closed){accountSettingsError.value=uiMessage('platform.settings_have_not_been_saved_to_the_server_check');this.timer=setTimeout(()=>void this.flush().catch(()=>{}),5000);}throw error;}
   finally{this.flight=undefined;}})();return this.flight;

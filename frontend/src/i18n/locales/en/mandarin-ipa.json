@@ -233,5 +233,8 @@
   "modules.mandarin-ipa.text.1f77bb400af9": "More than 128 tone categories. Check the IPA column and tone notation.",
   "modules.mandarin-ipa.text.035c4d5b6de6": "Record {v0}: {v1}",
   "modules.mandarin-ipa.reading.select": "Select a reading for {character}",
-  "modules.mandarin-ipa.standard.beijing": "Standard Chinese (Beijing)"
+  "modules.mandarin-ipa.standard.beijing": "Standard Chinese (Beijing)",
+  "modules.mandarin-ipa.copy.action": "Copy result",
+  "modules.mandarin-ipa.copy.copied": "Copied",
+  "modules.mandarin-ipa.copy.copiedStatus": "Conversion result copied"
 }

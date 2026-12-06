@@ -10,7 +10,8 @@ def test_config_snapshot_and_legacy_defaults():
     selection.append('rF0')
     assert config.selected_parameter_keys == ('pF0',)
     assert config.frameshift_ms == 5.0 and config.windowsize_ms == 40.0
-    assert len(PARAMETER_MAPPING) == 80
+    base_keys = [k for k in PARAMETER_MAPPING if k != 'sF0' and not k.endswith('_sF0')]
+    assert len(base_keys) == 80 and len(PARAMETER_MAPPING) == 110
     assert 'reaper_bin_path' not in dataclasses.asdict(config)
     with pytest.raises(dataclasses.FrozenInstanceError):
         config.frameshift_ms = 10.

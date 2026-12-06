@@ -171,10 +171,6 @@ def main(output,fixtures):
             for packet in aus.encode(pcm):container.mux(packet)
             for packet in aus.encode():container.mux(packet)
             for packet in vs.encode():container.mux(packet)
-        mp4_root=work/'mp4';mp4_root.mkdir();(mp4_root/'request.json').write_text(json.dumps(dict(source=str(webm),target=str(mp4_root/'result.mp4'),config=dict(width=320,height=240,duration=.1))))
-        from ptb_worker import vocal_mp4
-        process=OwnedProcess([sys.executable,'-I','-B',vocal_mp4.__file__,str(mp4_root/'request.json')],mp4_root,1_073_741_824)
-        value=finish_file_child(process,mp4_root/'response.json');assert value['ok'],value;checks.append('mp4_h264_aac_decode_frame_timestamps')
         # Actual decoder and FaceMesh run. Black frames intentionally have no face.
         video=work/'synthetic.mp4'
         with av.open(str(video),'w') as container:

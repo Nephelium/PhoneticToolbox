@@ -18,7 +18,7 @@ subprocess.run=hidden_run
 warnings.filterwarnings('error',message='.*[Ff]allback.*')
 pairs=[];svc=old.PhonationSynthesisService()
 with Scratch(out,400000) as scratch:
- native=Reaper(ROOT/'phonetic_toolbox/core/acoustic/reaper.exe',scratch)
+ native=Reaper(ROOT/'resources/research/reaper.exe',scratch)
  for i,hz in enumerate((120,180)):
   t=np.arange(16000)/16000;a=sum(np.sin(2*np.pi*hz*k*t)/k for k in range(1,30))*.15;pcm=np.round(a*32767).astype(np.int16);path=out/f'input{i}.wav';wavfile.write(path,16000,pcm)
   original=svc.analyze_file(path,old.PhonationAnalysisConfig(f0_backend='reaper'));migrated=core.analyze(pcm.astype(float)/32768,16000,PhonationAnalysisConfig(f0_backend='reaper'),estimator(native))

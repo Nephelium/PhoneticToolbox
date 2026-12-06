@@ -84,7 +84,7 @@ def test_invalid_parameters(runtime,change):
 def test_native_reaper_actual_and_missing_explicit(runtime):
     runtime[1].reaper_binary=None
     with pytest.raises(JobError,match='m07_reaper_unavailable'):submit(runtime[0],'local',body(runtime,analysis={'f0_backend':'reaper'}))
-    runtime[1].reaper_binary=ROOT/'phonetic_toolbox/core/acoustic/reaper.exe'
+    runtime[1].reaper_binary=ROOT/'resources/research/reaper.exe'
     # A pure sine is correctly unvoiced for this native estimator; use rich periodic input.
     for i,hz in enumerate((120,180)):
         t=np.arange(16000)/16000

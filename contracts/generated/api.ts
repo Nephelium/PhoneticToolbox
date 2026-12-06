@@ -2080,7 +2080,14 @@ export interface components {
              * Actual
              * @enum {string}
              */
-            actual: "native_reaper" | "reaper_python" | "irapt1" | "praat_fallback" | "unavailable" | "disabled";
+            actual: "native_reaper" | "reaper_python" | "irapt1" | "praat_fallback" | "unavailable" | "disabled" | "swift-f0/0.3.0";
+            /**
+             * Details
+             * @default null
+             */
+            details: {
+                [key: string]: unknown;
+            } | null;
             /**
              * Reason
              * @default null
@@ -2095,7 +2102,7 @@ export interface components {
              * Stage
              * @enum {string}
              */
-            stage: "reaper" | "wm_f0";
+            stage: "reaper" | "wm_f0" | "swift";
         };
         /** AcousticBackendPolicy */
         AcousticBackendPolicy: {
@@ -2250,6 +2257,12 @@ export interface components {
              * @constant
              */
             max_duration_s: 1800;
+            /** Preprocessing */
+            preprocessing?: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
             /**
              * Revision
              * @default bounded/1
@@ -2359,7 +2372,7 @@ export interface components {
              * @default legacy-numeric/1
              * @enum {string}
              */
-            algorithm_version: "legacy-numeric/1" | "reviewed-numeric/1";
+            algorithm_version: "legacy-numeric/1" | "reviewed-numeric/1" | "reviewed-numeric/2";
             /** Backends */
             backends: components["schemas"]["AcousticBackendObservation"][];
             /**
@@ -2367,7 +2380,7 @@ export interface components {
              * @default acoustic/1
              * @enum {string}
              */
-            computation_revision: "acoustic/1" | "acoustic/2" | "acoustic/3";
+            computation_revision: "acoustic/1" | "acoustic/2" | "acoustic/3" | "acoustic/4";
             config: components["schemas"]["AcousticConfigSnapshot"];
             /** Config Sha256 */
             config_sha256: string;
@@ -2393,7 +2406,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "pF0" | "rF0" | "pF1" | "pF2" | "pF3" | "pF4" | "pB1" | "pB2" | "pB3" | "pB4" | "H1_pF0" | "H1_rF0" | "H2_pF0" | "H2_rF0" | "H4_pF0" | "H4_rF0" | "A1_pF0" | "A1_rF0" | "A2_pF0" | "A2_rF0" | "A3_pF0" | "A3_rF0" | "H1H2u_pF0" | "H1H2u_rF0" | "H2H4u_pF0" | "H2H4u_rF0" | "H1A1u_pF0" | "H1A1u_rF0" | "H1A2u_pF0" | "H1A2u_rF0" | "H1A3u_pF0" | "H1A3u_rF0" | "H1A1c_pF0" | "H1A1c_rF0" | "H1A2c_pF0" | "H1A2c_rF0" | "H1A3c_pF0" | "H1A3c_rF0" | "H1H2c_pF0" | "H1H2c_rF0" | "H2H4c_pF0" | "H2H4c_rF0" | "H2K_pF0" | "H2K_rF0" | "H5K_pF0" | "H5K_rF0" | "H42Ku_pF0" | "H42Ku_rF0" | "H2KH5Ku_pF0" | "H2KH5Ku_rF0" | "H42Kc_pF0" | "H42Kc_rF0" | "H2KH5Kc_pF0" | "H2KH5Kc_rF0" | "CPP_pF0" | "CPP_rF0" | "Intensity" | "HNR05_pF0" | "HNR15_pF0" | "HNR25_pF0" | "HNR35_pF0" | "HNR05_rF0" | "HNR15_rF0" | "HNR25_rF0" | "HNR35_rF0" | "SHR_pF0" | "SHR_rF0" | "SpectralSlope_pF0" | "SpectralSlope_rF0" | "Jitter_Local" | "Jitter_RAP" | "Jitter_PPQ5" | "Shimmer_Local" | "Shimmer_APQ3" | "Shimmer_APQ5" | "Shimmer_APQ11" | "LipArea" | "LipWidth" | "LipOpen" | "LipCirc" | "SOE_pF0" | "SOE_rF0";
+            key: "pF0" | "rF0" | "pF1" | "pF2" | "pF3" | "pF4" | "pB1" | "pB2" | "pB3" | "pB4" | "H1_pF0" | "H1_rF0" | "H2_pF0" | "H2_rF0" | "H4_pF0" | "H4_rF0" | "A1_pF0" | "A1_rF0" | "A2_pF0" | "A2_rF0" | "A3_pF0" | "A3_rF0" | "H1H2u_pF0" | "H1H2u_rF0" | "H2H4u_pF0" | "H2H4u_rF0" | "H1A1u_pF0" | "H1A1u_rF0" | "H1A2u_pF0" | "H1A2u_rF0" | "H1A3u_pF0" | "H1A3u_rF0" | "H1A1c_pF0" | "H1A1c_rF0" | "H1A2c_pF0" | "H1A2c_rF0" | "H1A3c_pF0" | "H1A3c_rF0" | "H1H2c_pF0" | "H1H2c_rF0" | "H2H4c_pF0" | "H2H4c_rF0" | "H2K_pF0" | "H2K_rF0" | "H5K_pF0" | "H5K_rF0" | "H42Ku_pF0" | "H42Ku_rF0" | "H2KH5Ku_pF0" | "H2KH5Ku_rF0" | "H42Kc_pF0" | "H42Kc_rF0" | "H2KH5Kc_pF0" | "H2KH5Kc_rF0" | "CPP_pF0" | "CPP_rF0" | "Intensity" | "HNR05_pF0" | "HNR15_pF0" | "HNR25_pF0" | "HNR35_pF0" | "HNR05_rF0" | "HNR15_rF0" | "HNR25_rF0" | "HNR35_rF0" | "SHR_pF0" | "SHR_rF0" | "SpectralSlope_pF0" | "SpectralSlope_rF0" | "Jitter_Local" | "Jitter_RAP" | "Jitter_PPQ5" | "Shimmer_Local" | "Shimmer_APQ3" | "Shimmer_APQ5" | "Shimmer_APQ11" | "LipArea" | "LipWidth" | "LipOpen" | "LipCirc" | "sF0" | "H1_sF0" | "H2_sF0" | "H4_sF0" | "A1_sF0" | "A2_sF0" | "A3_sF0" | "H1H2u_sF0" | "H2H4u_sF0" | "H1A1u_sF0" | "H1A2u_sF0" | "H1A3u_sF0" | "H1A1c_sF0" | "H1A2c_sF0" | "H1A3c_sF0" | "H1H2c_sF0" | "H2H4c_sF0" | "H2K_sF0" | "H5K_sF0" | "H42Ku_sF0" | "H2KH5Ku_sF0" | "H42Kc_sF0" | "H2KH5Kc_sF0" | "CPP_sF0" | "HNR05_sF0" | "HNR15_sF0" | "HNR25_sF0" | "HNR35_sF0" | "SHR_sF0" | "SpectralSlope_sF0" | "SOE_pF0" | "SOE_rF0";
             /** Label */
             label: string;
             /**
@@ -2474,7 +2487,7 @@ export interface components {
         /** AcousticSelection */
         AcousticSelection: {
             /** Keys */
-            keys?: ("pF0" | "rF0" | "pF1" | "pF2" | "pF3" | "pF4" | "pB1" | "pB2" | "pB3" | "pB4" | "H1_pF0" | "H1_rF0" | "H2_pF0" | "H2_rF0" | "H4_pF0" | "H4_rF0" | "A1_pF0" | "A1_rF0" | "A2_pF0" | "A2_rF0" | "A3_pF0" | "A3_rF0" | "H1H2u_pF0" | "H1H2u_rF0" | "H2H4u_pF0" | "H2H4u_rF0" | "H1A1u_pF0" | "H1A1u_rF0" | "H1A2u_pF0" | "H1A2u_rF0" | "H1A3u_pF0" | "H1A3u_rF0" | "H1A1c_pF0" | "H1A1c_rF0" | "H1A2c_pF0" | "H1A2c_rF0" | "H1A3c_pF0" | "H1A3c_rF0" | "H1H2c_pF0" | "H1H2c_rF0" | "H2H4c_pF0" | "H2H4c_rF0" | "H2K_pF0" | "H2K_rF0" | "H5K_pF0" | "H5K_rF0" | "H42Ku_pF0" | "H42Ku_rF0" | "H2KH5Ku_pF0" | "H2KH5Ku_rF0" | "H42Kc_pF0" | "H42Kc_rF0" | "H2KH5Kc_pF0" | "H2KH5Kc_rF0" | "CPP_pF0" | "CPP_rF0" | "Intensity" | "HNR05_pF0" | "HNR15_pF0" | "HNR25_pF0" | "HNR35_pF0" | "HNR05_rF0" | "HNR15_rF0" | "HNR25_rF0" | "HNR35_rF0" | "SHR_pF0" | "SHR_rF0" | "SpectralSlope_pF0" | "SpectralSlope_rF0" | "Jitter_Local" | "Jitter_RAP" | "Jitter_PPQ5" | "Shimmer_Local" | "Shimmer_APQ3" | "Shimmer_APQ5" | "Shimmer_APQ11" | "LipArea" | "LipWidth" | "LipOpen" | "LipCirc")[];
+            keys?: ("pF0" | "rF0" | "pF1" | "pF2" | "pF3" | "pF4" | "pB1" | "pB2" | "pB3" | "pB4" | "H1_pF0" | "H1_rF0" | "H2_pF0" | "H2_rF0" | "H4_pF0" | "H4_rF0" | "A1_pF0" | "A1_rF0" | "A2_pF0" | "A2_rF0" | "A3_pF0" | "A3_rF0" | "H1H2u_pF0" | "H1H2u_rF0" | "H2H4u_pF0" | "H2H4u_rF0" | "H1A1u_pF0" | "H1A1u_rF0" | "H1A2u_pF0" | "H1A2u_rF0" | "H1A3u_pF0" | "H1A3u_rF0" | "H1A1c_pF0" | "H1A1c_rF0" | "H1A2c_pF0" | "H1A2c_rF0" | "H1A3c_pF0" | "H1A3c_rF0" | "H1H2c_pF0" | "H1H2c_rF0" | "H2H4c_pF0" | "H2H4c_rF0" | "H2K_pF0" | "H2K_rF0" | "H5K_pF0" | "H5K_rF0" | "H42Ku_pF0" | "H42Ku_rF0" | "H2KH5Ku_pF0" | "H2KH5Ku_rF0" | "H42Kc_pF0" | "H42Kc_rF0" | "H2KH5Kc_pF0" | "H2KH5Kc_rF0" | "CPP_pF0" | "CPP_rF0" | "Intensity" | "HNR05_pF0" | "HNR15_pF0" | "HNR25_pF0" | "HNR35_pF0" | "HNR05_rF0" | "HNR15_rF0" | "HNR25_rF0" | "HNR35_rF0" | "SHR_pF0" | "SHR_rF0" | "SpectralSlope_pF0" | "SpectralSlope_rF0" | "Jitter_Local" | "Jitter_RAP" | "Jitter_PPQ5" | "Shimmer_Local" | "Shimmer_APQ3" | "Shimmer_APQ5" | "Shimmer_APQ11" | "LipArea" | "LipWidth" | "LipOpen" | "LipCirc" | "sF0" | "H1_sF0" | "H2_sF0" | "H4_sF0" | "A1_sF0" | "A2_sF0" | "A3_sF0" | "H1H2u_sF0" | "H2H4u_sF0" | "H1A1u_sF0" | "H1A2u_sF0" | "H1A3u_sF0" | "H1A1c_sF0" | "H1A2c_sF0" | "H1A3c_sF0" | "H1H2c_sF0" | "H2H4c_sF0" | "H2K_sF0" | "H5K_sF0" | "H42Ku_sF0" | "H2KH5Ku_sF0" | "H42Kc_sF0" | "H2KH5Kc_sF0" | "CPP_sF0" | "HNR05_sF0" | "HNR15_sF0" | "HNR25_sF0" | "HNR35_sF0" | "SHR_sF0" | "SpectralSlope_sF0")[];
             /**
              * Mode
              * @default catalog
@@ -3037,6 +3050,8 @@ export interface components {
                 number,
                 number
             ] | null;
+            /** @default null */
+            swift: components["schemas"]["EggSeries"] | null;
         };
         /** EggPreviewSession */
         EggPreviewSession: {
@@ -3083,6 +3098,12 @@ export interface components {
              * @default true
              */
             auto_prominence: boolean;
+            /**
+             * Egg F0 Method
+             * @default gci/1
+             * @enum {string}
+             */
+            egg_f0_method: "gci/1" | "praat/2";
             /**
              * Export Policy
              * @default sample-aligned/1
@@ -3147,6 +3168,11 @@ export interface components {
              * @default false
              */
             keep_reaper_f0: boolean;
+            /**
+             * Keep Swift F0
+             * @default false
+             */
+            keep_swift_f0: boolean;
             /**
              * Lowpass Cutoff
              * @default 1000
@@ -3502,6 +3528,12 @@ export interface components {
              */
             egg_channel: number;
             /**
+             * F0 Method
+             * @default gci/1
+             * @enum {string}
+             */
+            f0_method: "gci/1" | "praat/2";
+            /**
              * Gci Method
              * @default slope
              * @enum {string}
@@ -3826,7 +3858,7 @@ export interface components {
              * @default parselmouth
              * @enum {string}
              */
-            f0_backend: "parselmouth" | "reaper";
+            f0_backend: "parselmouth" | "reaper" | "swift";
             /**
              * F0 Frame Interval Ms
              * @default 1
@@ -4041,6 +4073,12 @@ export interface components {
             action: "preview" | "synthesize" | "transform" | "linear";
             /** End */
             end?: number | null;
+            /**
+             * F0 Method
+             * @default praat
+             * @enum {string}
+             */
+            f0_method: "praat" | "swift";
             /** Modified F0 */
             modified_f0?: number[] | null;
             /**
@@ -4386,6 +4424,15 @@ export interface components {
              */
             text: string;
         };
+        /** ModelDownload */
+        ModelDownload: {
+            /**
+             * Kind
+             * @default vocoder
+             * @enum {string}
+             */
+            kind: "vocoder" | "amplitude_pipeline";
+        };
         /** PaperRequest */
         PaperRequest: {
             /** Args */
@@ -4450,7 +4497,7 @@ export interface components {
              * Module
              * @enum {string}
              */
-            module: "APP" | "M01" | "M02" | "M03" | "M04" | "M05" | "M06" | "M07" | "M08" | "M09" | "M10" | "M11" | "M12" | "M13" | "M14" | "M15" | "M16" | "M17" | "M18";
+            module: "APP" | "M01" | "M02" | "M03" | "M04" | "M05" | "M06" | "M07" | "M08" | "M09" | "M10" | "M11" | "M12" | "M13" | "M14" | "M15" | "M16" | "M17" | "M18" | "M19";
             /** Revision */
             revision: number;
             /**
@@ -4568,6 +4615,11 @@ export interface components {
              */
             action: "noise" | "denoise" | "gain" | "keep" | "delete" | "cut" | "paste" | "export";
             /**
+             * Auto Noise
+             * @default false
+             */
+            auto_noise: boolean;
+            /**
              * Channel
              * @default 0
              */
@@ -4592,6 +4644,12 @@ export interface components {
              * @default 310000000
              */
             max_output_bytes: number;
+            /**
+             * Method
+             * @default spectral
+             * @enum {string}
+             */
+            method: "spectral" | "dpdfnet";
             /** Reference End */
             reference_end?: number | null;
             /** Reference Roles */
@@ -4740,7 +4798,7 @@ export interface components {
              * @default griffin_lim
              * @enum {string}
              */
-            algorithm: "griffin_lim" | "neural_pipeline";
+            algorithm: "griffin_lim" | "neural_pipeline" | "amplitude_pipeline";
             /**
              * Audio Fft
              * @default 1024
@@ -4759,6 +4817,8 @@ export interface components {
             channel: number;
             /** Corners */
             corners?: components["schemas"]["ImagePoint"][] | null;
+            /** Dynamic Known */
+            dynamic_known?: boolean | null;
             /**
              * Dynamic Range
              * @default 60
@@ -4858,6 +4918,8 @@ export interface components {
              * @default 10
              */
             win_length_ms: number;
+            /** Window Known */
+            window_known?: boolean | null;
         };
         /** Spec2WavManifest */
         Spec2WavManifest: {
@@ -8180,7 +8242,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ModelDownload"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -8189,6 +8255,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -8383,7 +8458,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                module: "APP" | "M01" | "M02" | "M03" | "M04" | "M05" | "M06" | "M07" | "M08" | "M09" | "M10" | "M11" | "M12" | "M13" | "M14" | "M15" | "M16" | "M17" | "M18";
+                module: "APP" | "M01" | "M02" | "M03" | "M04" | "M05" | "M06" | "M07" | "M08" | "M09" | "M10" | "M11" | "M12" | "M13" | "M14" | "M15" | "M16" | "M17" | "M18" | "M19";
             };
             cookie?: never;
         };

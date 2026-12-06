@@ -93,7 +93,7 @@ async function main(){
   await drag(page.getByRole('separator',{name:'工具导航宽度'}),10);await page.getByRole('status').filter({hasText:'栏宽未能保存'}).waitFor();near(await size('.sidebar'),269,'storage failure keeps width');
   await page.evaluate(()=>Storage.prototype.setItem=window.__setItem);checks.push('Navigation drag/collapse/reload; explicit storage failure keeps current width usable');
   await page.goto(url+'?vocal=1');await open('声道工作台');const vf=page.frameLocator('.vocal-page iframe');await vf.locator('.workspace .panel-resize-handle:visible').first().waitFor();
-  await vf.locator('#columnLayout').selectOption('three');await page.waitForTimeout(250);assert.equal(await vf.locator('.panel-resize-handle:visible').count(),2);
+  assert.equal(await vf.locator('html').getAttribute('data-columns'),'three');assert.equal(await vf.locator('.panel-resize-handle:visible').count(),2);
   const vh=vf.getByRole('separator',{name:'操作面板宽度'}),vw=Number(await vh.getAttribute('aria-valuenow'));await vh.focus();await vh.press('ArrowLeft');await page.waitForTimeout(100);near(Number(await vh.getAttribute('aria-valuenow')),vw+10,'M10 shared handler');
   assert.equal(await vf.locator('.masthead h1').count(),0);assert.equal(await vf.locator('#shutdownButton').count(),0);await snap('M10-layout-only');
   checks.push('Actual M10 wrapper + iframe reuse controller in three-column mode; native engine deliberately unavailable');

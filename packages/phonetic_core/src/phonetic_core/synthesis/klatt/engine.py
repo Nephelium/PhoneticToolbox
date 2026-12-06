@@ -21,7 +21,6 @@ from ...acoustic.hnr import compute_hnr
 from ...acoustic.shr import compute_shr
 from ...acoustic.voicing import compute_voiced_mask
 from ...acoustic.jitter_shimmer import compute_jitter_shimmer
-from ...acoustic.spectral_slope import compute_spectral_slope
 from ...acoustic.spectral_batch import compute_spectral_features_batch
 
 class ParameterCurve:
@@ -214,7 +213,12 @@ class Engine:
             resize_audio("Slope"),
             resize_audio("HNR"),
         )
-        audio = spec_filter.apply_shimmer(audio, resize_audio("Shimmer") * 100.0)
+        audio = spec_filter.apply_shimmer(
+            audio,
+            resize_audio("Shimmer") * 100.0,
+            f0_arr=self._resize_to(effective_f0, target_len),
+            seed=0,
+        )
         # Exact all-source silence must survive the logarithmic spectrum path.
         if not np.any(arrays['AV'] > 0) and not np.any(arrays['AH'] > 0):
             audio[:] = 0.
@@ -323,8 +327,6 @@ class Engine:
         fade_out_ms = self.fade_out
         arrays = {name: curve.get_array(self.duration, self.fs) for name, curve in self.params.items()}
         effective_f0 = arrays['F0'].copy()
-        mask = arrays['SHR'] >= 0.2
-        effective_f0[:len(mask)][mask] *= 2.0
         intervals = self._merge_silence_intervals()
         if intervals:
             # Absolute half-open sample boundaries prevent accumulated rounding
@@ -352,7 +354,7 @@ class Engine:
         audio = audio * self.output_gain
         return audio
 
-    def extract(self, audio, mono, *, reaper=None):
+    def extract(self, audio, mono, *, reaper=None, swift=None):
         y = mono
         fs = self.fs
         path = audio
@@ -361,7 +363,11 @@ class Engine:
         max_f0 = float(self.f0_max_hz)
         target_len = max(2, int(round(self.duration * 1000.0 / frameshift_ms)))
         target_times = np.arange(target_len, dtype=float) * frameshift_ms / 1000.
-        if self.f0_method == 'reaper':
+        if self.f0_method == 'swift':
+            if swift is None: raise ValueError('SwiftF0 推理组件未准备')
+            track = swift(audio,min_f0,max_f0)
+            actual = track.actual_backend
+        elif self.f0_method == 'reaper':
             if reaper is None:
                 raise ValueError('m06_reaper_unavailable')
             try:
@@ -374,7 +380,7 @@ class Engine:
             actual = self.f0_method
         f0 = align_track_to_grid(track.times,track.values,target_times)
         voiced_mask = compute_voiced_mask(f0)
-        self.extraction_info = dict(extraction_revision='m06-extract/2',f0_method=self.f0_method,
+        self.extraction_info = dict(extraction_revision='m06-extract/3',slope_unit='dB/kHz',slope_harmonic_ceiling_hz=5000.,f0_method=self.f0_method,
             actual_f0_backend=actual,frame_shift_ms=frameshift_ms,f0_range_hz=[min_f0,max_f0],
             reaper_hilbert=False,reaper_no_highpass=False,
             f0_time_axis_s=target_times.tolist(),
@@ -397,8 +403,11 @@ class Engine:
         hnr_res = compute_hnr(y, fs, frameshift_ms, f0, N_periods=5, voiced_mask=voiced_mask)
         hnr_tracks = [self._fit_track_to_len(hnr_res.get(k), target_len) for k in ['HNR05', 'HNR15', 'HNR25', 'HNR35']]
         hnr_stack = np.vstack(hnr_tracks) if hnr_tracks else np.full((1, target_len), np.nan)
-        hnr = np.nanmean(hnr_stack, axis=0)
-        slope = self._fit_track_to_len(compute_spectral_slope(y, fs, frameshift_ms, f0, min_pitch=min_f0, voiced_mask=voiced_mask), target_len)
+        observed = np.isfinite(hnr_stack)
+        counts = observed.sum(axis=0)
+        hnr = np.divide(np.where(observed, hnr_stack, 0.).sum(axis=0), counts,
+                        out=np.full(target_len, np.nan), where=counts > 0)
+        slope = SpectralFilter(fs).measure_slope(y, f0, target_times, voiced_mask)
         energy = self._fit_track_to_len(compute_energy(y, fs, frameshift_ms, f0, energy_window_ms=20.0), target_len)
         spec = compute_spectral_features_batch(y, fs, frameshift_ms, f0, f1, f2, f3, 5, voiced_mask=voiced_mask)
         a1 = self._fit_track_to_len(spec.get('A1'), target_len)

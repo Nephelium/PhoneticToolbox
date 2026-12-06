@@ -60,7 +60,7 @@ def verify(config,out):
                 if time.monotonic()>deadline or server.poll() is not None:raise RuntimeError('Owned test API unavailable')
                 time.sleep(.1)
         worker=subprocess.Popen([sys.executable,'-m','ptb_worker.cli'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,encoding='utf-8',creationflags=hidden)
-        worker.stdin.write(json.dumps(options|dict(kind='postgres',reaper_binary=str(ROOT/'phonetic_toolbox/core/acoustic/reaper.exe')))+'\n');worker.stdin.flush()
+        worker.stdin.write(json.dumps(options|dict(kind='postgres',reaper_binary=str(ROOT/'resources/research/reaper.exe')))+'\n');worker.stdin.flush()
         assert json.loads(worker.stdout.readline())=={'ready':True}
         runtime=Path.home()/'.cache/codex-runtimes/codex-primary-runtime/dependencies/node'
         browser_input=dict(origin=origin,people=people,playwright=str(runtime/'node_modules/playwright'),browser='C:/Program Files/Google/Chrome/Application/chrome.exe',output=str(out),
