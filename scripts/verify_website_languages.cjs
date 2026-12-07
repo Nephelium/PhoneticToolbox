@@ -67,7 +67,7 @@ async function main(){
     await page.evaluate(()=>{location.hash='#voxfigura';});
     await popup.locator('[data-vf-close]').first().waitFor({state:'visible'});
    }
-   assert.equal(await popup.locator('.vf-cta').getAttribute('href'),'https://www.zhihu.com/hackathon/project/159?activity_code=zhihu_hackathon_2026_p3');
+   assert.equal(await popup.locator('.vf-cta').getAttribute('href'),'https://www.phonetictoolbox.com/voxfigura/');
    assert.equal(await popup.locator('.vf-video').getAttribute('href'),'https://b23.tv/4boLpJ7');
    assert.match(await popup.locator('.vf-video').getAttribute('rel'),/noopener/);
    await popup.locator('.vf-thumb img').evaluateAll(async es=>{for(const e of es){e.loading='eager';await e.decode().catch(()=>{});}});
@@ -95,8 +95,8 @@ async function main(){
    assert.equal(normalize(await release.locator('.release-content').textContent()),normalize(expected),'Every approved release-note paragraph must be present');
    assert.equal(await release.locator('.release-content h4').count(),7);assert.equal(await release.locator('.release-content li').count(),20);
    const linkHrefs=await release.locator('.release-content a[target="_blank"]').evaluateAll(els=>els.map(a=>a.getAttribute('href')));
-   assert(linkHrefs.includes('https://www.zhihu.com/hackathon/project/159?activity_code=zhihu_hackathon_2026_p3'),language+': Zhihu Hackathon link must be present');
-   assert(!linkHrefs.includes('https://www.phonetictoolbox.com/voxfigura/'),language+': release notes should guide via Zhihu Hackathon rather than direct /voxfigura/');
+   assert(linkHrefs.includes('https://www.phonetictoolbox.com/voxfigura/'),language+': VoxFigura direct link must be present');
+   assert(!linkHrefs.some(h=>h&&h.includes('zhihu.com/hackathon')),language+': release notes must not retain Zhihu Hackathon link');
    assert.equal(await release.locator('video,audio').count(),0,'The song belongs in the playground, outside the release notes');
    const inversion=page.locator('#vocal-tract-demo'),movie=page.locator('#next-ipa-demo');
    assert((await inversion.locator('source').getAttribute('src')).endsWith('v3.1.5-inversion-nimen-shi-jiwei.mp4'));

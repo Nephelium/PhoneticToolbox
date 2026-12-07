@@ -116,8 +116,8 @@ test('2026-12-05 frontend audit: regression guards across platform, shell, compo
   for (const name of ['3.2.0.md', '3.2.0.en.md', '3.2.0.ja.md']) {
     const md = fs.readFileSync(path.join(FRONTEND, '..', 'release', 'notes', name), 'utf8');
     const html = renderReleaseNotes(md);
-    assert(html.includes('href="https://www.zhihu.com/hackathon/project/159?activity_code=zhihu_hackathon_2026_p3" target="_blank" rel="noopener noreferrer"'), `${name} missing Zhihu Hackathon link`);
-    assert(!html.includes('href="https://www.phonetictoolbox.com/voxfigura/"'), `${name} should link to Zhihu Hackathon rather than direct /voxfigura/`);
+    assert(html.includes('href="https://www.phonetictoolbox.com/voxfigura/" target="_blank" rel="noopener noreferrer"'), `${name} missing VoxFigura direct link`);
+    assert(!html.includes('zhihu.com/hackathon'), `${name} must not retain Zhihu Hackathon link`);
     assert(!/<script|<img/i.test(html), `${name} must not render raw script or image tags`);
   }
 });

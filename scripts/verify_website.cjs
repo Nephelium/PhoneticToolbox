@@ -1189,13 +1189,14 @@ async function main(){
     assert.equal(await popup.evaluate(e=>e.open),true,'First visit should open VoxFigura popup once');
     assert.equal(await page.evaluate(()=>localStorage.getItem('ptb-voxfigura-popup-seen-v1')),'1');
     const cta=popup.locator('.vf-cta'),videoLink=popup.locator('.vf-video');
-    assert.equal(await cta.getAttribute('href'),'https://www.zhihu.com/hackathon/project/159?activity_code=zhihu_hackathon_2026_p3');
+    assert.equal(await cta.getAttribute('href'),'https://www.phonetictoolbox.com/voxfigura/');
     assert.equal(await cta.getAttribute('target'),'_blank');
     assert.match(await cta.getAttribute('rel'),/noopener/);
     assert.equal(await videoLink.getAttribute('href'),'https://b23.tv/4boLpJ7');
     assert.equal(await videoLink.getAttribute('target'),'_blank');
     assert.match(await videoLink.getAttribute('rel'),/noopener/);
-    assert((await popup.innerText()).includes('产品链接'));
+    const popupText=await popup.innerText();
+    assert(popupText.includes('在线试用')&&!popupText.includes('知乎黑客松'));
     await popup.locator('.vf-thumb img').evaluateAll(async es=>{for(const e of es){e.loading='eager';await e.decode().catch(()=>{});}});
     assert(await popup.locator('.vf-thumb img').evaluateAll(es=>es.length===3&&es.every(e=>e.complete&&e.naturalWidth>=600)));
     for(const width of [1440,390,320]){

@@ -6,7 +6,15 @@
 
 ## 未发布
 
-（暂无）
+### 2026-12-07 · 公告、3.2.0 更新说明、三语官网与 GitHub Release 的 VoxFigura 链接改用官网直达入口
+
+- **用户可见更新**：
+  - **公告与三语更新说明中的 VoxFigura 链接改用官方直达网址**：将应用内全量公告（`voxfigura-1-0-0-launched`）、官网首次访问弹窗（`#voxfigura-popup`）、中/英/日三语 `release/notes/3.2.0{,.en,.ja}.md`、自动更新清单 `notesByLocale`、三语官网 `#release-panel-320` 与 GitHub Release `v3.2.0` 正文中的知乎黑客松页面链接统一改为 `https://www.phonetictoolbox.com/voxfigura/`，打开即可直接使用网页版或下载桌面端。
+  - **已看过弹窗的用户不再重复弹出**：保留原有公告标识 `voxfigura-1-0-0-launched` 与官网本地记忆键 `ptb-voxfigura-popup-seen-v1`，已读或已关闭过弹窗的桌面与网页访客不会再次被自动弹窗打扰。
+- **开发修改记录**：
+  - 更新 `deployment/announcements/public.json`、`release/notes/3.2.0{,.en,.ja}.md`、`temporary-site/{content/home.zh-CN.html,locales/{en,ja}.json}`，运行 `scripts/build_website_i18n.py` 重建三语首页 `temporary-site/{index.html,en/index.html,ja/index.html}`，未修改 `ptb-voxfigura-popup-seen-v1` 及公告 `id`。
+  - 同步更新 `tests/test_announcements_publication.py`、`frontend/tests/audit-fixes-20261205.test.ts` 与 `scripts/{verify_website.cjs,verify_website_languages.cjs}`，随后补发线上公告、3.2.0 更新清单、官网与 GitHub Release `v3.2.0` 并更新回执与三端验证结果。
+- **验证与未完成项**：`scripts/build_website_i18n.py --check`、`scripts/check_website_architecture.py`（0 违规、0 死 CSS）、`pytest tests/test_announcements_publication.py`（14/14）以及全范围统一门禁 `scripts/run_quality_gate.py --scope all --mode full`（**15/15**）通过；随后已将公告 `v1.json`（`sha256: cdd252441bf50ec26b93f03febb5993a61f941a3ad57e8d5d4d9f0a4288c5cb2`，回执 `output/validation/announcements/publish-voxfigura-direct-20261207.json`）、`stable/latest.json`（`d2ad4164...`）、`preview/latest.json`（`58a642d6...`）、三语官网 `r106eea7ece5e0d6f`（`index_sha256: 5dd75456...`，回执 `output/validation/website/website-700dd6fe31e34b549a546190ffadd3a1`）及 GitHub Release `v3.2.0` 正文全部上线，公网 `WEBSITE_ORIGIN` 三语验证、公告/清单 HTTPS 回读与 `gh release view v3.2.0` 通过（已归档的不可变目录 `releases/windows-x64/3.2.0/ptb-release.json` 依 `deployment/publish_release.py` 规则保持原样不变），已同步推送至 `origin/main`。
 
 ## 3.2.0 · 2026-12-06
 

@@ -28,8 +28,9 @@ def test_production_first_notice_matches_confirmed_input_method_launch():
     vox = feed['items'][0]
     assert vox['id'] == 'voxfigura-1-0-0-launched'
     assert vox['minVersion'] == '3.1.0'
-    assert vox['action']['url'] == 'https://www.phonetictoolbox.com/#voxfigura'
-    assert 'https://www.zhihu.com/hackathon/project/159?activity_code=zhihu_hackathon_2026_p3' in vox['body']
+    assert vox['action']['url'] == 'https://www.phonetictoolbox.com/voxfigura/'
+    assert 'https://www.phonetictoolbox.com/voxfigura/' in vox['body']
+    assert 'zhihu.com/hackathon' not in vox['body']
     assert 'https://b23.tv/4boLpJ7' in vox['body']
     assert len(vox['images']) == 3
     assert feed['items'][1]['id'] == 'ipa-ime-0-1-5-launched'
