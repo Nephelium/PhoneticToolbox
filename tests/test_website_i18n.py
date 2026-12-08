@@ -79,15 +79,16 @@ class WebsiteLanguages(unittest.TestCase):
         arch = importlib.util.module_from_spec(arch_spec)
         arch_spec.loader.exec_module(arch)
         for language in ("en", "ja"):
-            with self.subTest(language=language):
-                js_text = (i18n.SITE / language / "site.js").read_text("utf-8")
-                self.assertEqual(arch.find_w1_js_concat_issues(js_text, language), [])
+            for js_name in ("site.js", "site-stats.js"):
+                with self.subTest(language=language, js_name=js_name):
+                    js_text = (i18n.SITE / language / js_name).read_text("utf-8")
+                    self.assertEqual(arch.find_w1_js_concat_issues(js_text, language), [])
 
     def test_sync_website_from_public_maps_language_assets_and_strips_shell(self):
         sync_spec = importlib.util.spec_from_file_location("website_sync", ROOT / "scripts/sync_website_from_public.py")
         sync_mod = importlib.util.module_from_spec(sync_spec)
         sync_spec.loader.exec_module(sync_mod)
-        for asset in ("site-languages.css", "site-languages.js", "site.css", "site.js", "ime-downloads.css", "ime-downloads.js"):
+        for asset in ("site-languages.css", "site-languages.js", "site.css", "site.js", "ime-downloads.css", "ime-downloads.js", "site-stats.css", "site-stats.js"):
             url = f"https://www.phonetictoolbox.com/site-releases/r0000000000000000/{asset}?v=abcdef123456"
             self.assertEqual(sync_mod.local_name(url), asset)
         base = (

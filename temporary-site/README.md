@@ -8,7 +8,7 @@
 - **教程清单（SSOT）**：`content/tutorials.json`，与 `contracts/modules.json` 严格一致；当前上线 17 / 20 个视频频道（含 1 个工具箱介绍 + 16 个模块教程，另 3 个模块标记为录制中；语谱图转音频保留专题与本期教程两集）。
 - **方法与引用（SSOT）**：由 `scripts/build_website_expansion.py` 直接读取 `frontend/src/generated/sources.json` 与 `contracts/modules.json` 生成全部 440 条公开来源（不再正则抓取 `registry.ts`）。
 - **多语言目录**：`locales/en.json`、`locales/ja.json` 维护英文和日文翻译（含更新小记完整三语正文、本地化 Apple 官方支持链接及 `%s` 参数模板）。
-- **样式与脚本**：`site.css`、`site.js`、`site-languages.css/js`、`ime-downloads.css/js` 均为可读多行源码；生成文件为 `index.html`、`en/{index.html,site.js,ime-downloads.js}`、`ja/{index.html,site.js,ime-downloads.js}`。
+- **样式与脚本**：`site.css`、`site.js`、`site-stats.css/js`、`site-languages.css/js`、`ime-downloads.css/js` 均为可读多行源码；生成文件为 `index.html`、`en/{index.html,site.js,site-stats.js,ime-downloads.js}`、`ja/{index.html,site.js,site-stats.js,ime-downloads.js}`。
 
 ## 当前发布版本与入口
 

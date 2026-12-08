@@ -31,8 +31,9 @@ def build():
     directories = [row['directory'] for row in available_languages()[1:]]
     source_names = [
         'site.css', 'site.js', 'ime-downloads.css', 'ime-downloads.js',
+        'site-stats.css', 'site-stats.js',
         'site-languages.css', 'site-languages.js']
-    source_names.extend(directory+'/'+name for directory in directories for name in ['index.html','site.js','ime-downloads.js'])
+    source_names.extend(directory+'/'+name for directory in directories for name in ['index.html','site.js','ime-downloads.js','site-stats.js'])
     files = {name: (SITE / name).read_bytes() for name in source_names}
     html = (SITE / 'index.html').read_text('utf-8')
     names = set(re.findall(r'(?:src|href|poster)="(assets/[^"?#]+)', html))

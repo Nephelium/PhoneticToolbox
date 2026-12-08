@@ -11,7 +11,7 @@
     "max_js_bytes": 45000,
     "require_video_preload_none": true,
     "required_publish_suffixes": [".webp", ".woff2"],
-    "required_publish_css_scans": ["site.css", "site-languages.css", "ime-downloads.css"]
+    "required_publish_css_scans": ["site.css", "site-languages.css", "ime-downloads.css", "site-stats.css"]
   },
   "cold_load_assets": [
     "assets/hero-lettering.svg",

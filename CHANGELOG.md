@@ -6,6 +6,18 @@
 
 ## 未发布
 
+### 2026-12-08 · 官网「工具箱的日常」统计板块视觉重设计、平滑曲线与动态 Y 轴缩放
+
+- **用户可见更新**：
+  - **重构官网「工具箱的日常」排版与视觉细节**：将原本与数字重叠的绘图区拆分为独立的暖白内嵌图窗（`chart-stage`，桌面高度 `212px`），配齐四项指标图标、状态角标、选中时段变化胶囊（`+Δ`）、分段式时间胶囊切换条（最近 24 小时 / 最近 7 天 / 最近 30 天 / 全部记录）、防遮挡磨砂悬浮读数卡片以及统一底部时间轴条；卡片图例改为可点按胶囊并移至大数字右侧对齐，支持单条曲线聚焦对比与悬停高亮。
+  - **平滑连续曲线**：将原折线阶梯（`H/V`）改为平台中点化简、自适应分箱合并与 Fritsch–Carlson 单调三次 Hermite 样条（`C` 贝塞尔命令），保留真实采样缺口并在悬停/键盘浏览时保持原始整点数值不变。
+  - **按选中时段自适应 `[min, max]` Y 轴并守护恒定序列**：Y 轴上下界随所选时段与可见/聚焦曲线的真实最小值到最大值动态缩放，附带左栏极值刻度；当数值恒定（`min === max`）或仅单点时自动居中绘制平线（`y = 92`），避免零除错误或异常坐标。
+- **开发修改记录**：
+  - 按 `ime-downloads.{css,js}` 模块化方式将统计样式与脚本独立拆分为 `temporary-site/site-stats.css` 与 `temporary-site/site-stats.js`，从 `temporary-site/site.css` 与 `temporary-site/site.js` 移出旧统计代码；同步接入 `scripts/build_website_i18n.py`、`scripts/sync_website_from_public.py`、`deployment/temporary-site/publish.py`、`scripts/check_website_architecture.py`、`contracts/website-asset-budget.json` 与 `tests/test_website_i18n.py`。
+  - 更新 `temporary-site/content/home.zh-CN.html`（`stats-chart-summary` 右置图例容器及 `0 0 480 184` 视图框）、`temporary-site/locales/{en,ja}.json`、`temporary-site/README.md` 并重建三语产物 `temporary-site/{index.html,en/,ja/}`；在 `scripts/verify_website.cjs` 增补平滑贝塞尔命令（无 `H` 阶梯）、无 `NaN`/`Infinity`、时段动态 `[min, max]`、恒定序列居中安全、图例单线聚焦、四端宽度头图不重叠、桌面端图例右置与图窗高度以及图标 SVG 隔离校验。
+  - 涉及文件：`temporary-site/{content/home.zh-CN.html,site-stats.css,site-stats.js,site.css,site.js,locales/{en,ja}.json,README.md,index.html,en/,ja/}`、`scripts/{build_website_i18n.py,check_website_architecture.py,sync_website_from_public.py,verify_website.cjs}`、`deployment/temporary-site/publish.py`、`contracts/website-asset-budget.json`、`tests/test_website_i18n.py`、`CHANGELOG.md`、`docs/plans/task-ledger.json`。
+- **验证与未完成项**：`scripts/build_website_i18n.py --check`、`scripts/check_website_architecture.py`（0 违规、0 死 CSS）、`scripts/validate_docs.py`（0 错误）、全量官网门禁 `scripts/run_quality_gate.py --scope website --mode full`（**4/4**：`check_website_architecture`、`website_unit_tests`、`verify_website`、`verify_website_languages` 全部通过）以及读取真实线上统计数据的 Chromium 多时段与交互截图核验全部通过；已通过 `deployment/temporary-site/publish.py --apply` 原子上线三语官网 `r551939ac9dc14b7a`（251 文件，`index_sha256: 55120a9b8fefd7045003086da19f57226adef9be319a6c9b59792526148bc5f5`，回执 `output/validation/website/website-ffde662766b144cba900b01dcfbd5587`；`papers_catalog_unchanged: true`、`feedback_pid_unchanged: true`、`nginx_configuration_changed: false`），公网 7 项核心资源 HTTPS 回读（`/`、`/en/`、`/ja/` 与四份 `site-stats` 资源）全部 HTTP 200 且字节/SHA-256 与清单一致，`WEBSITE_ORIGIN=https://www.phonetictoolbox.com/ node scripts/verify_website_languages.cjs`（回执 `output/validation/website/languages-1796750861717`）与 `scripts/sync_website_from_public.py` 只读基线核对（186 文件、0 差异）全部通过，随后经文档与快速官网门禁核验并随本批改动提交推送至 `origin/main`。未验证项：未在 Safari 及实体移动设备上验收。
+
 ### 2026-12-07 · 公告、3.2.0 更新说明、三语官网与 GitHub Release 的 VoxFigura 链接改用官网直达入口
 
 - **用户可见更新**：

@@ -278,7 +278,7 @@ def outputs(catalog):
         localized_html = localized_html.replace("https://support.apple.com/zh-cn/102445", apple_url)
     # Share media and CSS. Interactive localized strings are compiled separately.
     localized_html = re.sub(
-        r'((?:src|href|poster)=")((?:assets/|site\.css|ime-downloads\.css)[^"]*)',
+        r'((?:src|href|poster)=")((?:assets/|site\.css|ime-downloads\.css|site-stats\.css)[^"]*)',
         r"\1../\2",
         localized_html,
     )
@@ -289,7 +289,7 @@ def outputs(catalog):
     )
     localized_html = language_controls(localized_html, catalog.language)
     result = {SITE / "index.html": chinese, SITE / catalog.language / "index.html": localized_html}
-    for file in ("site.js", "ime-downloads.js"):
+    for file in ("site.js", "ime-downloads.js", "site-stats.js"):
         result[SITE / catalog.language / file] = javascript(SITE / file, catalog)
     return result
 

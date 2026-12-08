@@ -26,6 +26,8 @@ MAINTAINED_TOPLEVEL = {
     "site.js",
     "ime-downloads.css",
     "ime-downloads.js",
+    "site-stats.css",
+    "site-stats.js",
     "site-languages.css",
     "site-languages.js",
 }
@@ -34,7 +36,7 @@ MAINTAINED_TOPLEVEL = {
 def normalize_names(text: str) -> str:
     text = PREFIX.sub("", text)
     text = re.sub(
-        r"((?:site|site-languages|ime-downloads)\.(?:css|js))\?v=[0-9a-f]{8,16}",
+        r"((?:site|site-languages|ime-downloads|site-stats)\.(?:css|js))\?v=[0-9a-f]{8,16}",
         r"\1",
         text,
     )

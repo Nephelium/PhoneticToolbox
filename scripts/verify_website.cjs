@@ -1340,6 +1340,62 @@ async function main(){
   assert.equal(await page.locator('[data-chart="downloads"] .chart-line').count(),3);
   assert.equal(await page.locator('[data-chart="web"] .chart-line').count(),2);
   assert.equal(await page.locator('[data-chart="stars"] .chart-line').count(),2);
+  assert(await page.locator('.stats-chart-icon svg').evaluateAll(es=>es.every(s=>s.children.length>=1&&s.getAttribute('viewBox')==='0 0 24 24')));
+  assert(await page.locator('.chart-plot svg').evaluateAll(es=>es.every(s=>s.getAttribute('viewBox')==='0 0 480 184'&&s.querySelector('.chart-line'))));
+  const pathAudit=await page.locator('.site-stats svg').evaluateAll(svgs=>svgs.map(svg=>{
+    const paths=[...svg.querySelectorAll('path')].map(p=>p.getAttribute('d')||'');
+    const nums=[...svg.querySelectorAll('ellipse,line')].flatMap(el=>['cx','cy','rx','ry','x1','x2','y1','y2'].map(k=>el.getAttribute(k)).filter(Boolean));
+    return {paths,nums};
+  }));
+  for(const row of pathAudit){
+    assert(row.paths.every(d=>d&&!/NaN|Infinity/.test(d)));
+    assert(row.nums.every(v=>Number.isFinite(Number(v))));
+  }
+  for(const d of await page.locator('.site-stats .chart-line').evaluateAll(es=>es.map(e=>e.getAttribute('d')||''))){
+    assert(!/H\d/.test(d),'Smooth curves must not draw H-step staircases: '+d);
+  }
+  await page.route(statUrl,r=>r.fulfill({json:{schema:1,startedAt:'2026-10-12T10:23:30Z',updatedAt:new Date(tNow*1000).toISOString(),pageViews:10824,downloads:{total:1730,windows:987,macos:168,portable:471,installer:516,ime:575},webUses:334,github:{count:52},historyUpdatedAt:new Date(tNow*1000).toISOString(),voxfigura:{pageViews:147,downloads:198,webUses:94,github:{count:53}}}}));
+  await page.route(histUrl,r=>r.fulfill({json:{schema:1,updatedAt:new Date(tNow*1000).toISOString(),points:[[tNow-4*86400,5000,500,100,40,80,200],[tNow-3600,10700,980,330,52,165,570],[tNow-2400,10750,983,331,52,166,572],[tNow-1200,10800,985,332,52,167,573],[tNow,10824,987,334,52,168,575]]}}));
+  await page.route(vfHistUrl,r=>r.fulfill({json:{schema:1,updatedAt:new Date(tNow*1000).toISOString(),points:[[tNow-4*86400,10,50,20,30],[tNow-3600,120,180,80,51],[tNow-2400,132,185,86,52],[tNow-1200,140,190,90,53],[tNow,147,198,94,53]]}}));
+  await page.goto(url,{waitUntil:'domcontentloaded'});
+  await page.locator('.site-stats').scrollIntoViewIfNeeded();
+  await page.waitForFunction(()=>document.querySelectorAll('.site-stats .chart-line').length===9&&document.querySelectorAll('.site-stats .chart-empty[hidden]').length===4,{},{timeout:5000});
+  await page.locator('[data-stats-period="1"]').click();
+  assert.equal(await page.locator('[data-stats-range]').inputValue(),'1');
+  for(const {pf,d} of await page.locator('.site-stats .chart-line').evaluateAll(es=>es.map(e=>({pf:e.dataset.platform,d:e.getAttribute('d')||''})))){
+    assert(!/H\d/.test(d),'Smooth curves must not draw H-step staircases: '+d);
+    if(pf!=='ptb-stars')assert(/C/.test(d),'Continuous multi-point curves must use cubic Bezier commands ('+pf+'): '+d);
+  }
+  assert.equal(await page.locator('[data-chart="views"] [data-axis-min]').innerText(),'120');
+  assert.equal(await page.locator('[data-chart="views"] [data-axis-max]').innerText(),'10,824');
+  assert.equal(await page.locator('[data-chart="views"] [data-stat-delta="views"]').innerText(),'+151');
+  await page.locator('[data-chart="views"] [data-legend-series="ptb-views"]').click();
+  assert.equal(await page.locator('[data-chart="views"] [data-legend-series="ptb-views"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('[data-chart="views"] .chart-line').count(),1);
+  assert.equal(await page.locator('[data-chart="views"] [data-axis-min]').innerText(),'10,700');
+  assert.equal(await page.locator('[data-chart="views"] [data-axis-max]').innerText(),'10,824');
+  assert.equal(await page.locator('[data-chart="views"] [data-stat-delta="views"]').innerText(),'+124');
+  await page.locator('[data-chart="views"] [data-legend-series="ptb-views"]').click();
+  assert.equal(await page.locator('[data-chart="views"] .chart-line').count(),2);
+  await page.locator('[data-chart="stars"] [data-legend-series="ptb-stars"]').click();
+  assert.equal(await page.locator('[data-chart="stars"] .chart-line').count(),1);
+  assert.equal(await page.locator('[data-chart="stars"] [data-axis-max]').innerText(),'');
+  assert.equal(await page.locator('[data-chart="stars"] [data-axis-mid]').innerText(),'52');
+  assert.equal(await page.locator('[data-chart="stars"] [data-axis-min]').innerText(),'');
+  assert.equal(Number(await page.locator('[data-chart="stars"] .chart-dot').getAttribute('cy')),92);
+  assert.equal(await page.locator('[data-chart="stars"] [data-stat-delta="stars"]').innerText(),'0');
+  assert(!/NaN|Infinity/.test(await page.locator('[data-chart="stars"] .chart-line').getAttribute('d')));
+  await page.locator('[data-chart="stars"] [data-legend-series="ptb-stars"]').click();
+  for(const width of [1440,768,390,320]){
+    await page.setViewportSize({width,height:1000});await ready();
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    const cardsLayout=await page.locator('.stats-chart').evaluateAll(es=>es.map(c=>{const h=c.querySelector('.stats-chart-head').getBoundingClientRect(),s=c.querySelector('.chart-stage').getBoundingClientRect(),t=c.querySelector('.stats-chart-total').getBoundingClientRect(),d=c.querySelector('.stats-chart-detail').getBoundingClientRect();return {headBottom:h.bottom,stageTop:s.top,stageHeight:s.height,totalRight:t.right,detailLeft:d.left};}));
+    assert(cardsLayout.every(x=>x.headBottom<=x.stageTop+1),JSON.stringify({width,cardsLayout}));
+    if(width===1440)assert(cardsLayout.every(x=>x.stageHeight>=200&&x.detailLeft>=x.totalRight-1),JSON.stringify({width,cardsLayout}));
+  }
+  await page.setViewportSize({width:1600,height:1000});
+  await page.locator('[data-stats-period="all"]').click();
+  assert.equal(await page.locator('[data-stats-range]').inputValue(),'all');
   await page.locator('.site-stats').screenshot({path:path.join(out,'site-stats-combined.png'),animations:'disabled'});
   await page.unroute(vfHistUrl);await page.unroute(histUrl);await page.unroute(statUrl);
   await page.reload();await ready();

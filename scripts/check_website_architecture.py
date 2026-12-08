@@ -130,12 +130,13 @@ def check_i18n_and_w1(root: Path, site: Path) -> tuple[list[dict], dict]:
             debt['outdated_monolingual_claims'][f'temporary-site/locales/{lang}.json'] = hits
 
     for lang in ('en', 'ja'):
-        js_path = site / f'{lang}/site.js'
-        if not js_path.is_file():
-            continue
-        hits = find_w1_js_concat_issues(js_path.read_text('utf-8'), lang)
-        if hits:
-            debt['w1_js_concat_counts'][f'temporary-site/{lang}/site.js'] = len(hits)
+        for js_name in ('site.js', 'site-stats.js'):
+            js_path = site / f'{lang}/{js_name}'
+            if not js_path.is_file():
+                continue
+            hits = find_w1_js_concat_issues(js_path.read_text('utf-8'), lang)
+            if hits:
+                debt['w1_js_concat_counts'][f'temporary-site/{lang}/{js_name}'] = len(hits)
     return hard, debt
 
 
@@ -273,7 +274,7 @@ def check_asset_budgets_and_publish(root: Path, site: Path) -> tuple[list[dict],
             if not re.search(r'\bpreload\s*=\s*["\']none["\']', match.group(0), re.I):
                 hard.append({'rule_id': 'WEB-ASSET-BUDGET', 'path': 'temporary-site/index.html', 'line': 0, 'message': f'video tag missing preload="none": {match.group(0)[:80]}'})
 
-    for name in ('site.css', 'site-languages.css', 'ime-downloads.css'):
+    for name in ('site.css', 'site-languages.css', 'ime-downloads.css', 'site-stats.css'):
         p = site / name
         if not p.is_file():
             continue
@@ -289,7 +290,7 @@ def check_asset_budgets_and_publish(root: Path, site: Path) -> tuple[list[dict],
         if len(raw) > 4000 and avg > targets['max_css_avg_line_bytes']:
             debt['css_avg_line_bytes'][name] = avg
 
-    for name in ('site.js', 'site-languages.js', 'ime-downloads.js'):
+    for name in ('site.js', 'site-languages.js', 'ime-downloads.js', 'site-stats.js'):
         p = site / name
         if not p.is_file():
             continue
@@ -324,7 +325,7 @@ def check_dead_css_and_preview(site: Path) -> dict:
     ]
     js_parts = [
         (site / rel).read_text('utf-8')
-        for rel in ('site.js', 'site-languages.js', 'ime-downloads.js')
+        for rel in ('site.js', 'site-languages.js', 'ime-downloads.js', 'site-stats.js')
         if (site / rel).is_file()
     ]
     used_classes: set[str] = set()
@@ -332,7 +333,7 @@ def check_dead_css_and_preview(site: Path) -> dict:
         for match in re.finditer(r'\bclass="([^"]+)"', doc):
             used_classes.update(match.group(1).split())
     js_tokens = set(re.findall(r'[A-Za-z][A-Za-z0-9_-]+', '\n'.join(js_parts)))
-    for css_name in ('site.css', 'site-languages.css', 'ime-downloads.css'):
+    for css_name in ('site.css', 'site-languages.css', 'ime-downloads.css', 'site-stats.css'):
         p = site / css_name
         if not p.is_file():
             continue

@@ -1322,6 +1322,8 @@
     "页面浏览区分统计 PhoneticToolbox 与 VoxFigura（含官网实验室、国内在线版与 GitHub Pages，排除可识别爬虫）。下载发起合并显示 PhoneticToolbox（已合并 Windows 便携/安装版与 macOS 版）、国际音标输入法（合计四平台）及 VoxFigura（含官网直链与 GitHub Releases）；整文件或首个分块请求计数，续传不重复，不代表安装人数。网页版使用按成功新建临时工作区计数。官网记录每分钟更新，GitHub 下载与 Star 约每 {0} 分钟采样，缺失时段保留空缺。": "ページ閲覧は PhoneticToolbox と VoxFigura（公式サイト・国内オンライン版・GitHub Pages を含み、既知のクローラーを除外）を 2 本の線で表示します。ダウンロード要求は PhoneticToolbox（Windows ポータブル/インストーラー版と macOS 版を統合）、IPA 入力メソッド（4 プラットフォーム合算）、VoxFigura（直リンクと GitHub Releases）の 3 本で表示し、単一ファイルまたは最初の分割要求のみを計上します。ウェブ版の利用は一時ワークスペースの新規作成数です。サイト記録は毎分更新され、GitHub のダウンロードと Star は約 {0} 分ごとに取得し、欠損区間は空白のまま残します。",
     "当前网页版使用来源": "現在のウェブ版利用内訳",
     "当前仓库星标数": "現在のリポジトリ別 Star 数",
+    "所选时段变化": "選択期間の変化",
+    "点击单独查看曲线，再次点击恢复全部": "クリックで単独表示、再クリックで全表示",
     "页面浏览、网页版使用与 GitHub Star 均区分统计 PhoneticToolbox 与 VoxFigura（含官网实验室、国内在线版与 GitHub Pages，排除可识别爬虫）；网页版使用按各自在线工作区打开与新建会话计数。下载发起合并显示 PhoneticToolbox（已合并 Windows 便携/安装版与 macOS 版）、国际音标输入法（合计四平台）及 VoxFigura（含官网直链与 GitHub Releases）；整文件或首个分块请求计数，续传不重复，不代表安装人数。官网记录每分钟更新，GitHub 下载与 Star 约每 {0} 分钟采样，缺失时段保留空缺。": "ページ閲覧・ウェブ版利用・GitHub Star はいずれも PhoneticToolbox と VoxFigura（公式サイト・国内オンライン版・GitHub Pages を含み、既知のクローラーを除外）を分けて表示します。ダウンロード要求は PhoneticToolbox（Windows ポータブル/インストーラー版と macOS 版を統合）、IPA 入力メソッド（4 プラットフォーム合算）、VoxFigura（直リンクと GitHub Releases）の 3 本で表示し、単一ファイルまたは最初の分割要求のみを計上します。サイト記録は毎分更新され、GitHub のダウンロードと Star は約 {0} 分ごとに取得し、欠損区間は空白のまま残します。"
   },
   "fragments": {
